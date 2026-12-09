@@ -426,6 +426,17 @@ struct ToastSlot: View {
                 .padding(.horizontal, Gap.cardPad)
                 .frame(minHeight: Metric.field)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                // 提示條浮在內容上面。分析頁底下常常也是白卡，白疊白分不出來，看起來像字直接寫在圖上，
+                // 所以加一圈細線和陰影，讓它看得出是浮起來的一張（深色時陰影看不到，靠細線）。
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                        .strokeBorder(Theme.separator, lineWidth: Metric.hairline)
+                }
+                .shadow(
+                    color: DomyTokens.Neutral.shadow.opacity(DomyTokens.Elevation.level2.opacity),
+                    radius: DomyTokens.Elevation.level2.radius,
+                    y: DomyTokens.Elevation.level2.y
+                )
                 .transition(.opacity)
             }
         }
