@@ -11,6 +11,9 @@ struct BudgetModeView: View {
     let onBudget: () -> Void
     let onPick: (CategoryPick) -> Void
 
+    /// 要開的「如果少花一點」。
+    @State private var whatIfTarget: WhatIfTarget?
+
     var body: some View {
         let daily = Analysis.daily(
             month: report.month, today: model.today, transactions: model.transactions, days: model.days
@@ -26,6 +29,7 @@ struct BudgetModeView: View {
             }
             categoryLine
         }
+        .sheet(item: $whatIfTarget) { WhatIfSheet(base: $0.base) }
     }
 
     // MARK: - 主角
@@ -55,7 +59,7 @@ struct BudgetModeView: View {
             .accessibilityHidden(true)
             AnalysisSmall(AnalysisText.budgetDetail(status))
             if let text = AnalysisText.yearlyPaid(status) { AnalysisSmall(text) }
-            if report.isCurrent { budgetButton(Words.AnalysisModes.changeBudget) }
+            if report.isCurrent { actions(Words.AnalysisModes.changeBudget) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -77,7 +81,7 @@ struct BudgetModeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if report.isCurrent { budgetButton(Words.Analysis.setBudget) }
+            if report.isCurrent { actions(Words.Analysis.setBudget) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -96,6 +100,35 @@ struct BudgetModeView: View {
         }
         .buttonStyle(.row)
         .accessibilityIdentifier("budgetButton")
+    }
+
+    /// 預算那一列，下面隔一條線接「如果少花一點」。這個月以前沒有記滿一個月就沒有第二列。
+    private func actions(_ budgetTitle: String) -> some View {
+        VStack(spacing: 0) {
+            budgetButton(budgetTitle)
+            if model.whatIf != nil {
+                RowDivider()
+                whatIfButton
+            }
+        }
+    }
+
+    /// 樣子跟上面那一列一樣。點下去那一刻才算，開著的時候數字不跟著變。
+    private var whatIfButton: some View {
+        Button {
+            if let base = model.whatIf { whatIfTarget = WhatIfTarget(base: base) }
+        } label: {
+            HStack(spacing: Gap.item) {
+                Text(Words.WhatIf.title).font(Typo.subheadline.font)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(Typo.footnote.font)
+            }
+            .foregroundStyle(Theme.accent)
+            .frame(minHeight: Metric.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        .accessibilityIdentifier("whatIfEntry")
     }
 
     // MARK: - 每天

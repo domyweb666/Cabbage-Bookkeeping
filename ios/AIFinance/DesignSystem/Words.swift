@@ -170,6 +170,16 @@ enum Words {
         static let fixedHint = "房租、保費這種固定的設一次，還能花會先扣掉。"
     }
 
+    /// 如果少花一點：從分析頁「還能花」那張卡進去（多米 2026-12-09）。
+    /// 有數字的句子在 FinanceCore/WhatIf.swift 的 WhatIfText。
+    enum WhatIf {
+        static let title = "如果少花一點"
+        static let fixedTitle = "固定支出，關掉就是不再付"
+        static let cutLabel = "每月少花"
+        /// 還沒調的時候，金額下面那一句。
+        static let hint = "按減號試試看，這裡就算給你看。"
+    }
+
     enum Fixed {
         static let title = "固定支出"
         static let add = "新增固定支出"

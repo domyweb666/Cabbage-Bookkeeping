@@ -68,6 +68,8 @@ final class LedgerModel {
     @ObservationIgnored private var cachedRecent: [MonthTotal]?
     @ObservationIgnored private var cachedRange: UsualRange??
     @ObservationIgnored private var cachedHome: HomeFigures?
+    /// 「如果少花一點」的起點。外層 nil 是還沒算過。
+    @ObservationIgnored private var cachedWhatIf: WhatIfBase??
 
     /// saved 是開 app 時在背景讀好的（AIFinanceApp.load）。讀失敗就是 failure，整個不給記。
     init(store: LocalStore, saved: Result<SavedData, any Error>) {
@@ -139,6 +141,18 @@ final class LedgerModel {
         return made
     }
 
+    /// 「如果少花一點」的起點：平常每月花多少、每月固定支出、預算、存錢還差多少。
+    /// 這個月以前沒有一個有紀錄的完整月份就是 nil，入口不出現。
+    var whatIf: WhatIfBase? {
+        if let cachedWhatIf { return cachedWhatIf }
+        let made = WhatIf.base(
+            today: today, transactions: transactions, budgets: budgets, fixed: fixed, book: book, days: days,
+            savings: savings
+        )
+        cachedWhatIf = .some(made)
+        return made
+    }
+
     /// 紀錄、預算、固定支出、分類、帳本或今天變了就呼叫：挑出目前那本的，明細重排，算過的數字丟掉。
     private func changed() {
         ledgerList = Ledgers.alive(savedLedgers)
@@ -158,6 +172,7 @@ final class LedgerModel {
         cachedRecent = nil
         cachedRange = nil
         cachedHome = nil
+        cachedWhatIf = nil
     }
 
     func category(of row: Txn) -> TxCategory { book.category(of: row) }
