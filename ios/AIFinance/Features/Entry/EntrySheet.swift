@@ -1,6 +1,11 @@
 import FinanceCore
 import SwiftUI
 
+/// 連續記帳勾著沒有。記在手機上，下次開記一筆還在。
+enum ContinuousEntry {
+    static let storageKey = "baicai.continuousEntry"
+}
+
 /// 記一筆：按金額、點分類、記下。改一筆也用同一個畫面。
 /// 多米 2026-11-27：記一筆改回彈出視窗（常駐分頁太擠、打備註時版面會跳），開 app 時自動彈出來。
 struct EntrySheet: View {
@@ -33,6 +38,12 @@ struct EntrySheet: View {
     @State private var scannedText: String?
     @State private var invoice: InvoiceQR?
     @State private var repeatedInvoice: InvoiceQR?
+    /// 連續記帳（多米 2026-12-09）：勾著的時候，記下之後不收起來，清成下一筆接著記。只有記新的才有。
+    @AppStorage(ContinuousEntry.storageKey) private var continuous = false
+    /// 這次打開連續記了幾筆。記過就把「取消」換成「關閉」，也用來把分類格捲回最上面。
+    @State private var savedCount = 0
+    /// 剛記下那一筆的提示。還在、而且下一筆還沒開始填，就顯示在金額卡上。
+    @State private var savedToast: Toast.ID?
     @FocusState private var noteFocused: Bool
 
     private static let contentID = "entryContent"
@@ -62,6 +73,15 @@ struct EntrySheet: View {
         return form != opened
     }
 
+    /// 記下之後留在這一頁接著記。改一筆不會。
+    private var keepsGoing: Bool { original == nil && continuous }
+
+    /// 連續記帳剛記下的那一筆。開始填下一筆、按了復原、提示時間到，就是 nil。
+    private var justSaved: Toast? {
+        guard let toast = model.toast, toast.id == savedToast, !isDirty else { return nil }
+        return toast
+    }
+
     /// 可以選到的最後一天是今天。
     private var latestDate: Date { model.days.date(of: model.today) ?? Date() }
 
@@ -85,6 +105,10 @@ struct EntrySheet: View {
                     .onChange(of: categoryId) { _, id in
                         guard let id, !isLarge else { return }
                         withAnimation(scrollMotion) { proxy.scrollTo(id) }
+                    }
+                    // 連續記帳清成下一筆，格子捲回最上面。
+                    .onChange(of: savedCount) { _, _ in
+                        withAnimation(scrollMotion) { proxy.scrollTo(Self.contentID, anchor: .top) }
                     }
                     .scrollDismissesKeyboard(.interactively)
                     // 分類超過一個畫面時閃一下捲軸，看得出下面還有。
@@ -191,7 +215,9 @@ struct EntrySheet: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(Words.cancel) { dismiss() }
+            // 連續記過幾筆之後叫「關閉」：寫「取消」會讓人以為剛記的也不算。
+            // 不用「完成」，打備註時右邊已經有一顆收鍵盤的「完成」。
+            Button(savedCount > 0 ? Words.close : Words.cancel) { dismiss() }
                 .accessibilityIdentifier("entryCancel")
         }
         ToolbarItem(placement: .principal) {
@@ -245,8 +271,42 @@ struct EntrySheet: View {
         .padding(.horizontal, Gap.cardPad)
         .padding(.vertical, Gap.group)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .overlay { savedNotice }
+        .animation(reduceMotion ? nil : Motion.change, value: justSaved)
         .padding(.horizontal, Gap.screenMargin)
         .padding(.top, Gap.item)
+    }
+
+    /// 連續記帳時視窗不收，明細上的提示條看不到，所以剛記下的那一筆（含復原）蓋在金額卡上。
+    /// 這時金額卡本來就是空的；一開始填下一筆就讓開。
+    @ViewBuilder
+    private var savedNotice: some View {
+        if let toast = justSaved {
+            HStack(spacing: Gap.group) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(Typo.title3.font)
+                    .foregroundStyle(Theme.accent)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .accessibilityHidden(true)
+                Text(toast.message)
+                    .font(Typo.subheadline.font)
+                    .foregroundStyle(Theme.primaryText)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("entrySavedText")
+                Spacer(minLength: 0)
+                if toast.undo != nil {
+                    Button(Words.Ledger.undo) { model.undo(toast) }
+                        .font(Typo.subheadline.font.weight(.semibold))
+                        .frame(minWidth: Metric.touch, minHeight: Metric.touch)
+                        .accessibilityIdentifier("entryUndo")
+                }
+            }
+            .padding(.horizontal, Gap.cardPad)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .transition(.opacity)
+        }
     }
 
     /// 固定在格子上面，分類捲到哪裡都按得到「編輯」。
@@ -305,7 +365,14 @@ struct EntrySheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            noteField
+            // 連續記帳排在備註右邊，正好在「記下」那一欄上面。字放到很大時改排到備註下面。
+            let row = isLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Gap.group))
+                : AnyLayout(HStackLayout(spacing: Gap.group))
+            row {
+                noteField
+                continuousButton
+            }
             // 收據照片記完再補，所以只在改一筆出現。打備註時讓位。
             if let original, !noteFocused {
                 ReceiptStrip(txnId: original.id)
@@ -374,6 +441,28 @@ struct EntrySheet: View {
         }
     }
 
+    /// 連續記帳的勾選，樣子跟「一次性」同一套。改一筆沒有這顆。
+    @ViewBuilder
+    private var continuousButton: some View {
+        if original == nil {
+            Button {
+                continuous.toggle()
+            } label: {
+                Label(Words.Entry.continuous, systemImage: continuous ? "checkmark.circle.fill" : "circle")
+                    .font(Typo.subheadline.font)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(continuous ? Theme.accent : Theme.secondaryText)
+                    .frame(minHeight: Metric.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.press)
+            .accessibilityAddTraits(continuous ? .isSelected : [])
+            .accessibilityHint(Words.Entry.continuousHint)
+            .accessibilityIdentifier("entryContinuous")
+        }
+    }
+
     private func load() {
         guard opened == nil else { return }
         let start = original.map { EntryForm(editing: $0, book: model.book) } ?? EntryForm(today: model.today)
@@ -398,7 +487,26 @@ struct EntrySheet: View {
             _ = try? InvoiceLog.shared.record(invoice)
         }
         onSaved()
-        dismiss()
+        guard keepsGoing else {
+            dismiss()
+            return
+        }
+        startNext()
+    }
+
+    /// 連續記帳：留在這一頁，清成下一筆。日期和支出收入留著，其他清掉（規則在 EntryForm.next）。
+    private func startNext() {
+        let next = form.next()
+        savedToast = model.toast?.id
+        invoice = nil
+        noteFocused = false
+        pad = AmountPad()
+        categoryId = next.categoryId
+        note = next.note
+        isOneOff = next.isOneOff
+        // 清好的樣子當成新的起點：還沒動就可以往下滑掉。
+        opened = next
+        savedCount += 1
     }
 
     /// 按「掃發票」。畫面測試沒有相機，帶了 -invoiceQR 就當作掃到那串。

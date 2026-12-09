@@ -327,6 +327,56 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["entrySave"].isEnabled)
     }
 
+    /// 連續記帳（多米 2026-12-09）：勾了之後記下不收起來，清成下一筆，剛記的那筆顯示在金額卡上、可以復原；
+    /// 按「關閉」才回明細。勾選會記住，下次開記一筆還勾著；拿掉之後又是記下就收。
+    func testContinuousEntry() {
+        launch()
+        openEntry()
+        let keep = app.buttons["entryContinuous"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 10))
+        XCTAssertFalse(keep.isSelected, "預設不勾")
+        keep.tap()
+        XCTAssertTrue(keep.isSelected)
+        press("1", "8", "8")
+        app.buttons["category_飲食"].tap()
+        settledShot("100-連續記帳-勾了")
+        app.buttons["entrySave"].tap()
+
+        XCTAssertTrue(wait("entrySavedText", contains: "記好了。飲食這個月共 NT$188"))
+        XCTAssertTrue(app.buttons["entrySave"].exists, "勾了連續記帳，記下之後不收起來")
+        XCTAssertFalse(app.buttons["entrySave"].isEnabled, "清成下一筆，還沒填不能記")
+        XCTAssertEqual(any("entryAmount").label, "0", "金額清掉")
+        XCTAssertEqual(app.buttons["entryCancel"].label, "關閉", "記過就不叫取消")
+        settledShot("101-連續記帳-記下後")
+
+        // 開始填下一筆，剛才那則提示讓開。
+        press("3", "0")
+        XCTAssertTrue(disappears(any("entrySavedText")), "開始填下一筆，提示要讓開")
+        app.buttons["category_交通"].tap()
+        settledShot("102-連續記帳-下一筆")
+        app.buttons["entrySave"].tap()
+        XCTAssertTrue(wait("entrySavedText", contains: "記好了。交通這個月共 NT$30"))
+
+        // 復原只收回剛記的那一筆。
+        app.buttons["entryUndo"].tap()
+        XCTAssertTrue(disappears(any("entrySavedText")))
+        cancelEntry()
+        XCTAssertTrue(row("飲食", "NT$188").waitForExistence(timeout: 10), "第一筆在明細")
+        XCTAssertFalse(row("交通", "NT$30").exists, "復原掉的那筆不在")
+        XCTAssertTrue(wait("monthTotal", contains: "NT$188"))
+
+        // 勾選記住了；拿掉之後記下就收起來。
+        openEntry()
+        XCTAssertTrue(app.buttons["entryContinuous"].isSelected, "下次開還勾著")
+        app.buttons["entryContinuous"].tap()
+        XCTAssertFalse(app.buttons["entryContinuous"].isSelected)
+        press("5", "0")
+        app.buttons["category_交通"].tap()
+        app.buttons["entrySave"].tap()
+        entryClosed()
+        XCTAssertTrue(row("交通", "NT$50").waitForExistence(timeout: 10))
+    }
+
     /// 開 app 自己彈出記一筆（不帶 -noAutoEntry）；記下後收起來，提示條和復原在明細上。
     func testLaunchOpensEntry() {
         app.launchArguments.removeAll { $0 == "-noAutoEntry" }

@@ -38,6 +38,13 @@ public struct EntryForm: Hashable, Sendable {
         )
     }
 
+    /// 連續記帳：這一筆記下之後，接著記的下一筆。
+    /// 日期和支出收入留著（一次補好幾筆通常是同一天），金額、分類、備註、一次性清掉。
+    /// 分類不留：留著的話忘了換就會記錯類，清掉至少要再點一次才記得下去。
+    public func next() -> EntryForm {
+        EntryForm(type: type, amount: 0, occurredOn: occurredOn, categoryId: nil, note: "", isOneOff: false)
+    }
+
     /// 可以記下的內容。金額或分類還沒填是 nil。
     public var fields: TxnFields? {
         guard amount > 0, let categoryId else { return nil }

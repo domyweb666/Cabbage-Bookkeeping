@@ -43,6 +43,17 @@ final class EntryFormTests: XCTestCase {
         XCTAssertEqual(form(note: String(repeating: "長", count: 101)).note.count, 100)
     }
 
+    /// 連續記帳的下一筆：日期和支出收入留著，其他清掉，而且不算動過。
+    func testNextKeepsDayAndKind() {
+        let saved = form(type: .income, amount: 500, day: "2026-11-20", categoryId: food.id, note: "便當")
+        let next = saved.next()
+        XCTAssertEqual(next, form(type: .income, day: "2026-11-20"))
+        XCTAssertNil(next.fields, "下一筆要重新填金額和分類")
+
+        let oneOff = form(amount: 900, categoryId: food.id, isOneOff: true).next()
+        XCTAssertEqual(oneOff, EntryForm(today: today), "一次性不帶到下一筆")
+    }
+
     func testOpeningAnOldRecord() {
         let old = row(food.id)
         let opened = EntryForm(editing: old, book: CategoryBook())

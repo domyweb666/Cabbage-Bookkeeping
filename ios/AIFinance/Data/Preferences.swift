@@ -24,5 +24,6 @@ enum Preferences {
         UserDefaults.standard.removeObject(forKey: VeggieHaptics.storageKey)
         UserDefaults.standard.removeObject(forKey: ledgerKey)
         UserDefaults.standard.removeObject(forKey: AnalysisMode.storageKey)
+        UserDefaults.standard.removeObject(forKey: ContinuousEntry.storageKey)
     }
 }
