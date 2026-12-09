@@ -3,6 +3,32 @@
 > 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
 
+## 2026-12-09 連續記帳做完（ledger-calendar，984095d，CI 48257352563 全綠）；財務模擬等多米選方向
+
+- 多米兩件事：1. 想做財務模擬（方向沒定）2. 記一筆加「連續記帳」勾選，記下後不要彈回去。
+- 連續記帳：勾選在備註欄右邊（`entryContinuous`），樣子跟「一次性」同一套，只有記新的才有。勾著時記下不收視窗，清成下一筆：日期和支出收入留著，金額、分類、備註、一次性清掉（規則在 `EntryForm.next()`，有單元測試）。剛記的那筆（含復原）蓋在金額卡上（`entrySavedText`、`entryUndo`），一開始填下一筆就讓開。記過之後左上角從「取消」變「關閉」。勾選存 UserDefaults `baicai.continuousEntry`，下次開還在。
+- 畫面測試 `testContinuousEntry` 過了，截圖 103–105 看過（CI 那次的檔名還是 100–102，之後才改號，改號沒再跑 CI）。真機沒試。沒併 main、沒出 TestFlight。
+- 自己定的小決定（多米沒說，可以改）：分類不留（怕忘了換記錯類）、勾選會記住、關閉的字用「關閉」。
+- 財務模擬：給了多米四個方向（少花一點會怎樣／大筆的買不買得起／存到目標要多久／長期資產試算），推薦第一個，等他選。選完先過 domi-uiux-core／vibe-grill-me 把範圍釘住再動工，沒選之前不寫程式。
+
+## 2026-11-28 傍晚 Mobbin 改版研究：做完了，等多米看畫布選方向（沒動程式、沒 commit）
+
+- 四份都寫好了：`.uiux/改版研究-2026-11-28/` 01-現況分析.md、02-Mobbin參考.md／.json（30 個參考）、03-改善方向.md（I1–I12，評審挑戰過）、04-改版提案報告.md（交付總表）。
+- 畫布「白菜記帳 改版提案」https://claude.ai/artifact/2cKrDdggYkjD1AiDEda655 一共 17 張畫板：封面、明細 A／B、記一筆 A／B、記一筆可以點的原型、分析、設定、設計代號等。其中 A3-Ledger-Dark、B1-Entry-After、B4-Entry-Note、C2-Analysis-Daily、D3-Large-Text 第一次發布撞到同時存檔，已經重送成功（畫布第 14～18 版），17 張都在畫布上，跟 canvas.json 對得上。
+- 要多米決定：明細 A／B、記一筆 A／B（B 版動到定案 5、6）；另外七件列在 04 報告「要多米選的」（隱私權政策網址、AI 自己定的三個細節、看法改名、改一筆刪除要不要問、房租轉固定支出、主色要不要往酒紅靠、最大字級備案）。
+- I1（隱私說明寫「App 也不連網路」，但其實有廣告）是送審風險，建議先修。
+- 已知瑕疵：畫板沒做渲染檢查，說明區可能超出畫板底部；分頁列選中色不一致；月曆四階和新分類色還沒過 contrast.py。
+- 注意：ledger-calendar 分支把記一筆做成分頁列的一格，跟定案 1 對不上（只讀，沒動）。Mobbin 每次回傳都附用量提醒（beta 期間不限）。
+- 下一步：多米看畫布選完 → 依 04 報告「下一步」切片實作（另開分支，先 commit 這四份研究檔，指定檔名）。
+
+## （舊）2026-11-28 下午 Mobbin 改版研究（進行中，不動程式）
+
+- 多米貼了任務：用 Mobbin MCP 研究、找 5～10 項改善、用 Claude Design 做改版原型，確認方向前不准改 SwiftUI。多米說「跑完直接做下去」。
+- 產出都在 `.uiux/改版研究-2026-11-28/`：現況截圖/（CI 45972328181 的 90 張）、01-現況分析.md（工作流 wf_c213450b-4aa 寫）、02-Mobbin參考.md／.json（工作流 wf_c06fce6a-663 寫）、03-改善方向.md、04-改版提案報告.md（下一個工作流寫）。
+- 新畫布「白菜記帳 改版提案」https://claude.ai/artifact/2cKrDdggYkjD1AiDEda655（25 張現況截圖已上傳，blob 對照在 scratchpad 的 canvas-assets.json）；舊的現況畫布 443tfNbnKAAcyP23k5uAw7 不動。
+- 設計系統不套「Domy 桌面設計系統」（它寫明是桌面用），照 app 自己的 DomyTokens 畫。
+- 接續：01 和 02 都寫好後，跑設計工作流 `Workflow({scriptPath: "<scratchpad>/baicai-redesign-design.js", args: {now: "<RFC3339>"}})`（排優先序＋評審、畫布索引與封面、各畫板平行製作發布、寫 04 報告）。Mobbin 回傳有 ai_usage_notice（用量偏高、beta 期間不限），要原文轉給多米。
+
 ## 2026-11-28 TestFlight 0.2.0（7）：sheet-entry 已快轉併 main（469c0aa），run 46117878811 上傳成功，等多米真機
 
 ## 2026-11-27 下午 sheet-entry

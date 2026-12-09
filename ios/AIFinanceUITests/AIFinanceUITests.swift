@@ -339,7 +339,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(keep.isSelected)
         press("1", "8", "8")
         app.buttons["category_飲食"].tap()
-        settledShot("100-連續記帳-勾了")
+        settledShot("103-連續記帳-勾了")
         app.buttons["entrySave"].tap()
 
         XCTAssertTrue(wait("entrySavedText", contains: "記好了。飲食這個月共 NT$188"))
@@ -347,13 +347,13 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["entrySave"].isEnabled, "清成下一筆，還沒填不能記")
         XCTAssertEqual(any("entryAmount").label, "0", "金額清掉")
         XCTAssertEqual(app.buttons["entryCancel"].label, "關閉", "記過就不叫取消")
-        settledShot("101-連續記帳-記下後")
+        settledShot("104-連續記帳-記下後")
 
         // 開始填下一筆，剛才那則提示讓開。
         press("3", "0")
         XCTAssertTrue(disappears(any("entrySavedText")), "開始填下一筆，提示要讓開")
         app.buttons["category_交通"].tap()
-        settledShot("102-連續記帳-下一筆")
+        settledShot("105-連續記帳-下一筆")
         app.buttons["entrySave"].tap()
         XCTAssertTrue(wait("entrySavedText", contains: "記好了。交通這個月共 NT$30"))
 
