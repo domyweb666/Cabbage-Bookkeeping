@@ -106,6 +106,10 @@ final class WhatIfTests: XCTestCase {
         let entry = app.buttons["whatIfEntry"]
         XCTAssertTrue(entry.waitForExistence(timeout: 30))
         scrollTo(entry)
+        // 分頁列浮在內容上面。那一列壓在它附近時，點下去會點到分頁列的「記一筆」（大字時遇過），
+        // 所以先捲到螢幕上面三分之二再點。
+        let limit = app.windows.firstMatch.frame.height * 0.66
+        for _ in 0..<4 where entry.frame.maxY > limit { app.swipeUp(velocity: .slow) }
         entry.tap()
         // 第一下被吃掉、還停在分析頁，就再點一次。
         let save = app.buttons["whatIfSave"]
