@@ -125,12 +125,19 @@ public enum WhatIf {
 
         // 一次性的不是平常；固定支出自動記的另外列在下面，不算進分類。
         let counted = rows.filter { $0.type == .expense && !$0.isOneOff && $0.fixed == nil }
-        let lines = Dictionary(grouping: counted) { book.category(of: $0) }
-            .map { category, items -> WhatIfCategory in
-                WhatIfCategory(category: category, usual: rounded(sum(items), over: months.count))
-            }
-            .filter { $0.usual > 0 }
-            .sorted { $0.usual == $1.usual ? $0.name < $1.name : $0.usual > $1.usual }
+        // 一步一步寫，連成一串編譯器推不出型別。
+        let grouped: [TxCategory: [Txn]] = Dictionary(grouping: counted) { (row: Txn) -> TxCategory in
+            book.category(of: row)
+        }
+        var lines: [WhatIfCategory] = []
+        for (category, items) in grouped {
+            let usual: Int = rounded(sum(items), over: months.count)
+            if usual > 0 { lines.append(WhatIfCategory(category: category, usual: usual)) }
+        }
+        lines.sort { (a: WhatIfCategory, b: WhatIfCategory) -> Bool in
+            if a.usual == b.usual { return a.name < b.name }
+            return a.usual > b.usual
+        }
 
         let monthly = fixed.filter { $0.endedOn == nil && !$0.schedule.isYearly && $0.amount > 0 }
             .sorted { ($0.schedule.monthDay, $0.createdAt) < ($1.schedule.monthDay, $1.createdAt) }
