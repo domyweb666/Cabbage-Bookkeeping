@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>44pt 校正方塊</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 160px; box-sizing: border-box; padding: 20px; display: flex; align-items: center; gap: 16px; background: #ffffff; color: #1c1c1c; font-family: -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif">
+<div aria-hidden="true" style="flex: 0 0 44px; height: 44px; box-sizing: border-box; outline: 1.5px dashed #7a7a7a; background: #e4e4e4"></div>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 17px; line-height: 22px; font-weight: 600">這一格是 44pt</div>
+<div style="margin-top: 4px; font-size: 13px; line-height: 18px; color: #5f5f5f">在手機上拿尺量，大約 7 公釐才是真實大小。虛線框是手指點得到的範圍。</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":160}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

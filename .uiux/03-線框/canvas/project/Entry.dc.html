@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>如果少花一點：入口在分析頁</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.wf{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#1c1c1c;-webkit-font-smoothing:antialiased}
+.wf button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+.hit{outline:1.5px dashed #7a7a7a}
+.sec{color:#5f5f5f}
+.num{font-variant-numeric:tabular-nums}
+.seg{flex:1;height:32px;border-radius:16px;font-size:15px}
+.tab{flex:1;height:49px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px}
+.tab i{display:block;width:24px;height:24px;border-radius:6px;background:#9a9a9a}
+</style>
+</helmet>
+<div class="wf" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #f1f1f1">
+
+<h1 style="margin: 0; padding: 64px 20px 16px; font-size: 34px; line-height: 41px; font-weight: 700">分析</h1>
+
+<div style="margin: 0 16px; padding: 2px; display: flex; background: #dcdcdc; border-radius: 18px">
+<button class="seg">一句話</button>
+<button class="seg" aria-pressed="true" style="background: #ffffff; font-weight: 600">還能花</button>
+<button class="seg">月曆</button>
+<button class="seg">圓餅</button>
+</div>
+
+<div style="margin: 12px 16px 12px; height: 44px; display: flex; align-items: center; justify-content: space-between">
+<button aria-label="上個月" style="width: 44px; height: 44px; font-size: 24px">‹</button>
+<div class="num" style="font-size: 17px; font-weight: 600">2026 年 11 月</div>
+<button aria-label="下個月" class="sec" style="width: 44px; height: 44px; font-size: 24px">›</button>
+</div>
+
+<div style="margin: 0 16px; padding: 16px 16px 4px; background: #ffffff; border-radius: 20px">
+<div class="sec" style="font-size: 15px; line-height: 20px">還能花</div>
+<div class="num" style="font-size: 34px; line-height: 41px; font-weight: 700">NT$910</div>
+<div class="num" style="margin-top: 4px; font-size: 20px; line-height: 25px; font-weight: 600">剩 6 天，每天 NT$151。</div>
+<div aria-hidden="true" style="margin-top: 12px; height: 8px; border-radius: 4px; background: #2a2a2a"></div>
+<div class="sec num" style="margin-top: 10px; font-size: 13px; line-height: 18px">預算 NT$24,000，花了 NT$23,090。</div>
+<button style="margin-top: 8px; width: 100%; height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: 17px">
+<span>改每月預算</span><span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+<div style="height: 1px; background: #e4e4e4"></div>
+<button class="hit" style="width: 100%; height: 48px; display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 600">
+<span>如果少花一點</span><span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+</div>
+
+<div style="margin: 16px 16px 0; padding: 16px; background: #ffffff; border-radius: 20px">
+<div class="sec" style="font-size: 15px; line-height: 20px">每天花多少</div>
+<div class="num" style="margin-top: 6px; font-size: 17px; line-height: 22px; font-weight: 600">最多的一天是 11/1，NT$9,190。</div>
+<div aria-hidden="true" style="margin-top: 12px; height: 160px; border-radius: 8px; background: #e4e4e4"></div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding-bottom: 34px; display: flex; background: #ffffff; border-top: 1px solid #d0d0d0">
+<button class="tab"><i aria-hidden="true"></i>設定</button>
+<button class="tab"><i aria-hidden="true" style="border-radius: 12px; background: #2a2a2a"></i>記一筆</button>
+<button class="tab"><i aria-hidden="true"></i>明細</button>
+<button class="tab" aria-pressed="true" style="font-weight: 700"><i aria-hidden="true" style="background: #2a2a2a"></i>分析</button>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

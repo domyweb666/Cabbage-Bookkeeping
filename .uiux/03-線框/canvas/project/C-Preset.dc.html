@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>如果少花一點：C 先選一個數字</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.wf{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#1c1c1c;-webkit-font-smoothing:antialiased}
+.wf button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+.hit{outline:1.5px dashed #7a7a7a}
+.sec{color:#5f5f5f}
+.num{font-variant-numeric:tabular-nums}
+.chip{height:56px;border-radius:16px;font-size:20px;font-weight:700}
+.row{width:100%;height:52px;padding:0 12px 0 16px !important;box-sizing:border-box;display:flex;align-items:center;gap:12px;text-align:left}
+</style>
+</helmet>
+<div class="wf" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #bdbdbd">
+<div style="position: absolute; left: 0; right: 0; top: 47px; bottom: 0; background: #f1f1f1; border-radius: 28px 28px 0 0; display: flex; flex-direction: column">
+
+<div style="height: 56px; flex-shrink: 0; position: relative; display: flex; align-items: center; padding: 0 16px">
+<button class="hit" style="height: 44px; min-width: 60px; font-size: 17px">關閉</button>
+<div style="position: absolute; left: 80px; right: 80px; text-align: center; font-size: 17px; font-weight: 600">如果少花一點</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow: hidden">
+
+<h1 style="margin: 8px 20px 12px; font-size: 22px; line-height: 28px; font-weight: 700">每月想少花多少？</h1>
+
+<div style="margin: 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<button class="hit chip num" style="background: #ffffff">NT$1,000</button>
+<button class="hit chip num" style="background: #ffffff">NT$2,000</button>
+<button class="hit chip num" aria-pressed="true" style="background: #2a2a2a; color: #ffffff">NT$3,000</button>
+<button class="hit chip num" style="background: #ffffff">NT$5,000</button>
+</div>
+
+<div style="margin: 16px 16px 0; padding: 16px; background: #ffffff; border-radius: 20px">
+<div class="num" style="font-size: 17px; line-height: 22px; font-weight: 700">一年就是 NT$36,000。</div>
+<div style="margin-top: 4px; font-size: 15px; line-height: 20px">存錢照現在要 5 個月，這樣 4 個月就到。</div>
+</div>
+
+<div class="sec" style="margin: 20px 20px 8px; font-size: 13px; line-height: 18px">從花最多的開始省，點一類可以自己改</div>
+<div style="margin: 0 16px; background: #ffffff; border-radius: 20px">
+
+<button class="hit row">
+<span style="flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">飲食</span>
+<span class="num" style="font-size: 17px; white-space: nowrap"><span class="sec">8,200 →</span> <strong>6,900</strong></span>
+<span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+<div style="margin: 0 16px; height: 1px; background: #e4e4e4"></div>
+
+<button class="hit row">
+<span style="flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">購物</span>
+<span class="num" style="font-size: 17px; white-space: nowrap"><span class="sec">4,600 →</span> <strong>3,900</strong></span>
+<span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+<div style="margin: 0 16px; height: 1px; background: #e4e4e4"></div>
+
+<button class="hit row">
+<span style="flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">娛樂</span>
+<span class="num" style="font-size: 17px; white-space: nowrap"><span class="sec">3,100 →</span> <strong>2,600</strong></span>
+<span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+<div style="margin: 0 16px; height: 1px; background: #e4e4e4"></div>
+
+<button class="hit row">
+<span style="flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">交通</span>
+<span class="num" style="font-size: 17px; white-space: nowrap"><span class="sec">2,400 →</span> <strong>2,100</strong></span>
+<span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+<div style="margin: 0 16px; height: 1px; background: #e4e4e4"></div>
+
+<button class="hit row">
+<span style="flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">日用</span>
+<span class="num" style="font-size: 17px; white-space: nowrap"><span class="sec">1,800 →</span> <strong>1,600</strong></span>
+<span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+<div style="margin: 0 16px; height: 1px; background: #e4e4e4"></div>
+
+<button class="hit row">
+<span style="flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">固定支出</span>
+<span class="sec" style="font-size: 17px; white-space: nowrap">3 項都照付</span>
+<span class="sec" aria-hidden="true" style="font-size: 20px">›</span>
+</button>
+
+</div>
+</div>
+
+<div style="flex-shrink: 0; padding: 12px 16px 34px; background: #f1f1f1; border-top: 1px solid #d0d0d0">
+<button class="hit num" style="width: 100%; height: 56px; border-radius: 16px; background: #2a2a2a; color: #ffffff; font-size: 17px; font-weight: 600">把每月預算改成 NT$21,000</button>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
