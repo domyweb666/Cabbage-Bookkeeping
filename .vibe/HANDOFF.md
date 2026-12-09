@@ -20,7 +20,7 @@
 - 改畫板：改 `canvas/project/` 的檔，Artifact publish 帶 url、root=`.uiux/03-線框/canvas`。
 - 2026-12-09 多米選 B 加減鍵（自己看畫布選，沒給人測，閘門紀錄寫「降級」）。已實作：FinanceCore `WhatIf.swift`（平常＝最近最多三個有自己記支出的完整月份月平均，不含一次性與固定支出自動記的，四捨五入到 100；前五類；每月固定支出開關；存錢那句；新預算）＋ `WhatIfTests.swift`；畫面 `Features/WhatIf/WhatIfSheet.swift`；入口在 `BudgetModeView` 還能花卡（`whatIfEntry`，只在看這個月、算得出來時出現）；`LedgerModel.whatIf`；畫面測試 `AIFinanceUITests/WhatIfTests.swift`（截圖 106–111）。
 - CI：第一次編譯錯（WhatIf.swift 一長串推不出型別，已拆開）；第二次 48281520595 只剩大字那條紅（點入口點到浮在上面的分頁列），已改測試先捲離底部；第三次 48289877464 全綠（WhatIfTests 四條都過）。截圖 106–111 看過：一般字級、深色、大字都正常，大字時結果卡移到最上面、按鈕字折兩行放得下。
-- 看到但沒改的：存成預算後的提示條（109）是白底沒陰影，壓在分析頁「每天花多少」白卡上，看起來像字直接疊在長條圖上。分析頁其他提示條（補大概的數字）本來就這樣，不是這次弄出來的。
+- 提示條白疊白（109 看起來像字疊在長條圖上）：多米說修，已在共用的 ToastSlot（LedgerView.swift）加細線（Theme.separator）和 Elevation.level2 陰影，每頁都跟著變。CI 48311895896 全綠，截圖 04、109 看過，看得出是浮起來的一張。還沒出版，下一次 TestFlight 才會有。
 - 注意：gh run watch 輪詢太密會把 GitHub API 額度（每小時 5000）用光，watch 用 --interval 120。
 - 都還沒上真機、沒併 main、沒出 TestFlight。
 - 子代理自己定的：預算減到 0 不能存（setBudget(0) 等於不訂預算）、存錢目標過期不顯示那句、入口只在看這個月時出現、存預算後沒有復原。LedgerModel.swift 690 行，離 SwiftLint 700 的錯誤線剩 10 行。
