@@ -63,29 +63,19 @@ final class LedgersSavingsTests: XCTestCase {
         for key in keys { app.buttons["key_\(key)"].tap() }
     }
 
-    /// 點系統原生分頁列的一頁（設定、明細、分析），沒選中就再點，最多三次。
+    /// 側邊選單換頁（設定、明細、分析）。
     private func showTab(_ label: String) {
-        let tab = app.tabBars.buttons[label]
-        XCTAssertTrue(tab.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            tab.tap()
-            if tab.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
-        }
+        app.goTo(label)
     }
 
-    /// 月份、總額卡、換帳本、存錢那一條在「明細」分頁。
+    /// 月份、總額卡、換帳本、存錢那一條在主畫面。
     private func showLedger() {
-        showTab("明細")
+        app.goTo("home")
     }
 
-    /// 點分頁列「記一筆」記一筆支出或收入，記下後視窗收起來、回到明細。
+    /// 點主畫面的「記一筆」記一筆支出或收入，記下後視窗收起來、回到主畫面。
     private func record(_ keys: [String], category: String, income: Bool = false) {
-        showLedger()
-        let add = app.tabBars.buttons["記一筆"]
-        XCTAssertTrue(add.waitForExistence(timeout: 30))
-        add.tap()
-        XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
+        app.openEntryFromHome()
         if income {
             app.buttons["收入"].tap()
             XCTAssertTrue(app.buttons["category_\(category)"].waitForExistence(timeout: 10))
@@ -107,7 +97,7 @@ final class LedgersSavingsTests: XCTestCase {
         let entry = app.buttons["ledgersRow"]
         XCTAssertTrue(entry.waitForExistence(timeout: 30))
         entry.tap()
-        // CI 的模擬器忙的時候，剛換分頁的第一下會被吃掉，還停在設定頁就再點一次。
+        // CI 的模擬器忙的時候，剛換頁的第一下會被吃掉，還停在設定頁就再點一次。
         let add = app.buttons["ledgerAdd"]
         if !add.waitForExistence(timeout: 10), entry.exists { entry.tap() }
         XCTAssertTrue(add.waitForExistence(timeout: 30))

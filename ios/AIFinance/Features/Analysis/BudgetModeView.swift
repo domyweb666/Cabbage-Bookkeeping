@@ -2,8 +2,8 @@ import Charts
 import FinanceCore
 import SwiftUI
 
-/// 看法「還能花」（畫布 K2）：還能花當主角，下面每天一根長條，分類收成一行。
-/// 沒訂預算時主角改用一句話的結論。數字都從 report 來，跟記帳頁、小工具上的一樣。
+/// 預算頁的內容（以前是分析頁的看法「還能花」，畫布 K2）：還能花當主角，下面每天一根長條、
+/// 分類預算、固定支出、存錢。沒訂預算時主角改用一句話的結論。數字都從 report 來，跟主畫面、小工具上的一樣。
 struct BudgetModeView: View {
     @Environment(LedgerModel.self) private var model
 
@@ -27,9 +27,10 @@ struct BudgetModeView: View {
             if let answer = AnalysisText.dailyAnswer(daily) {
                 dailyCard(daily, answer: answer)
             }
-            categoryLine
             // 當月分類預算（多米 2026-12-10）。
             CategoryBudgetCard(month: report.month)
+            fixedRow
+            SavingsCard()
         }
         .sheet(item: $whatIfTarget) { WhatIfSheet(base: $0.base) }
     }
@@ -59,7 +60,7 @@ struct BudgetModeView: View {
                 scale: max(status.budget, status.spent + status.reserved)
             )
             .accessibilityHidden(true)
-            AnalysisSmall(AnalysisText.budgetDetail(status))
+            AnalysisSmall(AnalysisText.budgetDetail(status)).accessibilityIdentifier("budgetDetail")
             if let text = AnalysisText.yearlyPaid(status) { AnalysisSmall(text) }
             if report.isCurrent { actions(Words.AnalysisModes.changeBudget) }
         }
@@ -146,23 +147,46 @@ struct BudgetModeView: View {
         .card()
     }
 
-    // MARK: - 分類收成一行
+    // MARK: - 固定支出
 
-    @ViewBuilder
-    private var categoryLine: some View {
-        // 有觀察就去觀察的那一類，跟那一句講的一樣。
-        if let text = AnalysisText.categoryAnswer(report),
-           let target = report.observation?.category.id ?? report.categories.first?.id {
-            VStack(alignment: .leading, spacing: Gap.tight) {
-                AnalysisCardTitle(AnalysisText.categoryTitle)
-                AnalysisLinkRow(text: text) {
-                    onPick(CategoryPick(month: report.month, categoryId: target))
-                }
-                .accessibilityIdentifier("categoryOneLine")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
+    /// 每月、每年固定要付的。訂預算時會先留給它們，所以放在預算頁。
+    private var fixedRow: some View {
+        NavigationLink {
+            FixedListView()
+        } label: {
+            VeggieRow(icon: "calendar.badge.clock", title: Words.Fixed.title, accessory: .push)
         }
+        .buttonStyle(.row)
+        .card()
+        .accessibilityIdentifier("budgetFixedRow")
+    }
+}
+
+/// 側邊選單裡的「預算」那一頁：這個月的還能花、分類預算、固定支出、存錢。
+struct BudgetPage: View {
+    @Environment(LedgerModel.self) private var model
+    @State private var showBudget = false
+    @State private var path: [CategoryPick] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            let report = model.report(month: model.days.monthStart(of: model.today))
+            DomyPage(background: Theme.background, bottomInset: Theme.pageBottom) {
+                if model.loadFailed {
+                    EmptyMessage(title: Words.Failure.loadTitle, message: Words.Failure.loadMessage)
+                } else {
+                    BudgetModeView(report: report, onBudget: { showBudget = true }, onPick: { path.append($0) })
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { PageTopBar(Words.Menu.budget) }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .bottom) {
+                ToastSlot().padding(.horizontal, Gap.screenMargin).padding(.bottom, Gap.group)
+            }
+            .navigationDestination(for: CategoryPick.self) { CategoryDetailView(pick: $0) }
+            .sheet(isPresented: $showBudget) { BudgetSheet() }
+        }
+        .onAppear { model.refreshToday() }
     }
 }
 

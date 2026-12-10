@@ -53,6 +53,9 @@ enum Theme {
     /// 分類格沒選到時的淡色底，選到才換成實心（多米 2026-12-10：用顏色分出類型）。
     static let tintSoftOpacity: Double = 0.16
 
+    /// 主畫面記一筆底下那圈主色的光。
+    static let entryGlow: Double = 0.3
+
     /// 放在分類色塊上的圖示。
     static let onTint = Color(domyLight: 0xFFFFFF, domyDark: 0x1D1D1F)
 
@@ -71,6 +74,8 @@ enum Theme {
         static let cellIconHeight: CGFloat = 38
         /// 選到的那一格外面一圈。
         static let cellRing: CGFloat = 2
+        /// 主畫面最下面的記一筆。
+        static let entryButton: CGFloat = 56
         /// 預算進度條的高度。
         static let progress: CGFloat = 8
         /// 分類色塊。

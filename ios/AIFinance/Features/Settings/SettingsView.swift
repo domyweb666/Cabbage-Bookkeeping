@@ -22,7 +22,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            DomyPage(title: Words.Settings.title, background: Theme.background, bottomInset: 0) {
+            DomyPage(background: Theme.background, bottomInset: 0) {
                 appSection
                 generalSection
                 dataSection
@@ -30,7 +30,7 @@ struct SettingsView: View {
                 VeggieFooter(config: config, logo: Image("AppLogo")) { model.notice($0) }
                     .buttonStyle(.plain)
             }
-            .coversStatusBar()
+            .safeAreaInset(edge: .top, spacing: 0) { PageTopBar(Words.Settings.title) }
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 ToastSlot().padding(.horizontal, Gap.screenMargin)
@@ -72,19 +72,6 @@ struct SettingsView: View {
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("ledgersRow")
-            RowDivider()
-            // 成就（多米 2026-12-10）。
-            NavigationLink {
-                AchievementsView(items: model.achievements)
-            } label: {
-                let items = model.achievements
-                VeggieRow(
-                    icon: "trophy", title: Words.Achievements.title,
-                    value: "\(AchievementProgress.unlockedCount(items)) / \(items.count)", accessory: .push
-                )
-            }
-            .buttonStyle(.row)
-            .accessibilityIdentifier("achievementsRow")
             RowDivider()
             NavigationLink {
                 CategoryPickerView(showsDone: false)

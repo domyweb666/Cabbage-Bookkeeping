@@ -91,6 +91,11 @@ struct EntrySheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 amount
+                // 多米 2026-12-10：「買了什麼」放上面，緊接在金額下面。打字時鍵盤從下面升起來，不會把這一格推來推去。
+                noteField
+                    .padding(.horizontal, Gap.screenMargin)
+                    .padding(.top, Gap.item)
+                    .padding(.bottom, Gap.tight)
                 categoryHeader
                 ScrollViewReader { proxy in
                     ScrollView { scrolled }
@@ -116,19 +121,13 @@ struct EntrySheet: View {
                     // 分類超過一個畫面時閃一下捲軸，看得出下面還有。
                     .scrollIndicatorsFlash(onAppear: true)
                     .scrollIndicatorsFlash(trigger: type)
-                    // 鍵盤升完再捲到底，備註欄才不會貼著鍵盤。
-                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                        guard noteFocused, typeSize.isAccessibilitySize else { return }
-                        withAnimation(scrollMotion) { proxy.scrollTo(Self.contentID, anchor: .bottom) }
-                    }
                 }
 
-                // 分類再多，日期和備註都固定在鍵盤上面看得到。
+                // 分類再多，日期和連續記帳都固定在鍵盤上面看得到。
                 if !typeSize.isAccessibilitySize {
                     details
                         .padding(.horizontal, Gap.screenMargin)
                         .padding(.top, Gap.item)
-                        .padding(.bottom, noteFocused ? Gap.group : 0)
                 }
 
                 // 打備註時讓位給系統鍵盤。
@@ -205,7 +204,7 @@ struct EntrySheet: View {
             VStack(spacing: Gap.section) {
                 categoryGrid
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-                // 字放到很大時位置不夠，日期和備註跟著一起捲。
+                // 字放到很大時位置不夠，日期和連續記帳跟著一起捲。
                 details
             }
             .padding(.horizontal, Gap.screenMargin)
@@ -253,6 +252,57 @@ struct EntrySheet: View {
 
     /// 這一筆是什麼、多少錢。
     private var amount: some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            amountRow
+            if let hint = budgetHint {
+                Text(hint.text)
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(hint.isOver ? Theme.destructive : Theme.secondaryText)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityIdentifier("entryBudgetHint")
+            }
+        }
+        .padding(.horizontal, Gap.cardPad)
+        .padding(.vertical, Gap.group)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .overlay { savedNotice }
+        .animation(reduceMotion ? nil : Motion.change, value: justSaved)
+        .padding(.horizontal, Gap.screenMargin)
+        .padding(.top, Gap.item)
+    }
+
+    /// 記這一筆之後，這個月還能花多少、那一類還剩多少（多米 2026-12-10：記帳時提醒超出或還剩多少能花）。
+    /// 只算這個月的支出；沒訂預算就不講。改一筆時先把原本那筆加回去再算。
+    private var budgetHint: (text: String, isOver: Bool)? {
+        guard type == .expense else { return nil }
+        let thisMonth = model.days.monthStart(of: model.today)
+        let day = model.days.day(of: date)
+        guard model.days.monthStart(of: day) == thisMonth else { return nil }
+        var back = 0
+        var backInCategory = 0
+        if let original, original.type == .expense, model.days.monthStart(of: original.occurredOn) == thisMonth {
+            back = original.amount
+            if original.categoryId == categoryId { backInCategory = original.amount }
+        }
+        var parts: [String] = []
+        var isOver = false
+        if let status = model.home.budget {
+            let after = status.left + back - pad.value
+            isOver = after < 0
+            parts.append(Words.Entry.budgetAfter(after))
+        }
+        if let category = model.book.find(categoryId),
+           let line = model.categoryBudgets().first(where: { $0.category.id == category.id }) {
+            let after = line.left + backInCategory - pad.value
+            isOver = isOver || after < 0
+            parts.append(Words.Entry.categoryAfter(category.name, after))
+        }
+        return parts.isEmpty ? nil : (parts.joined(separator: "，"), isOver)
+    }
+
+    private var amountRow: some View {
         HStack(spacing: Gap.group) {
             PickedCategory(category: model.book.find(categoryId))
             Spacer(minLength: 0)
@@ -272,13 +322,6 @@ struct EntrySheet: View {
             // 位置不夠的時候先縮分類名，金額最後才縮。
             .layoutPriority(1)
         }
-        .padding(.horizontal, Gap.cardPad)
-        .padding(.vertical, Gap.group)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay { savedNotice }
-        .animation(reduceMotion ? nil : Motion.change, value: justSaved)
-        .padding(.horizontal, Gap.screenMargin)
-        .padding(.top, Gap.item)
     }
 
     /// 連續記帳時視窗不收，明細上的提示條看不到，所以剛記下的那一筆（含復原）蓋在金額卡上。
@@ -354,20 +397,17 @@ struct EntrySheet: View {
 
     private var details: some View {
         VStack(spacing: Gap.group) {
-            // 多米 2026-12-10：「一次性」拿掉了，這一排只剩日期。舊紀錄的一次性記號照樣留著不動。
-            HStack(spacing: Gap.group) {
-                datePicker
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: Metric.touch)
-            // 連續記帳排在備註右邊，正好在「記下」那一欄上面。字放到很大時改排到備註下面。
+            // 多米 2026-12-10：「一次性」拿掉了（舊紀錄的記號照樣留著不動），連續記帳搬到這一排右邊，
+            // 正好在數字鍵盤上面、「記下」那一欄的正上方。字放到很大時改成上下兩排。
             let row = isLarge
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Gap.group))
                 : AnyLayout(HStackLayout(spacing: Gap.group))
             row {
-                noteField
+                datePicker
+                if !isLarge { Spacer(minLength: 0) }
                 continuousButton
             }
+            .frame(minHeight: Metric.touch)
             // 收據照片記完再補，所以只在改一筆出現。打備註時讓位。
             if let original, !noteFocused {
                 ReceiptStrip(txnId: original.id)

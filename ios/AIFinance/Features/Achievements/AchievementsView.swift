@@ -4,28 +4,33 @@ import SwiftUI
 // 成就（多米 2026-12-10）。這個檔的畫面只認得 FinanceCore 的 Achievement，不認得記帳，
 // 其他蔬菜 app 要加成就時可以整份搬去用（或之後一起放進 VeggieKit），規則換成自己的就好。
 
-/// 成就頁：上面拿到幾個，下面一格一個，鎖著的灰色、帶進度。
+/// 成就的內容：上面拿到幾個，下面一格一個，鎖著的灰色、帶進度。不含捲動和標題，放進哪一頁都行。
 struct AchievementsView: View {
     let items: [Achievement]
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.group), count: 3)
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Gap.section) {
-                Text(Words.Achievements.summary(AchievementProgress.unlockedCount(items), of: items.count))
-                    .font(Typo.headline.font)
-                    .foregroundStyle(Theme.primaryText)
-                    .accessibilityIdentifier("achievementSummary")
-                LazyVGrid(columns: columns, spacing: Gap.section) {
-                    ForEach(items) { AchievementBadge(item: $0) }
-                }
+        VStack(alignment: .leading, spacing: Gap.section) {
+            Text(Words.Achievements.summary(AchievementProgress.unlockedCount(items), of: items.count))
+                .font(Typo.headline.font)
+                .foregroundStyle(Theme.primaryText)
+                .accessibilityIdentifier("achievementSummary")
+            LazyVGrid(columns: columns, spacing: Gap.section) {
+                ForEach(items) { AchievementBadge(item: $0) }
             }
-            .padding(Gap.screenMargin)
         }
-        .background(Theme.background.ignoresSafeArea())
-        .navigationTitle(Words.Achievements.title)
-        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// 側邊選單裡的「成就」那一頁。
+struct AchievementsPage: View {
+    @Environment(LedgerModel.self) private var model
+
+    var body: some View {
+        MenuPage(Words.Menu.achievements) {
+            AchievementsView(items: model.achievements)
+        }
     }
 }
 

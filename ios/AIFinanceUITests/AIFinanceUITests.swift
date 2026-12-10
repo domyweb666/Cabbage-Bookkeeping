@@ -58,34 +58,19 @@ final class AIFinanceUITests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    /// 系統原生分頁列的一顆（設定、記一筆、明細、分析）。
-    private func tab(_ label: String) -> XCUIElement {
-        app.tabBars.buttons[label]
-    }
-
-    /// 點分頁列的一頁。CI 的模擬器偶爾吃掉第一下，沒選中就再點，最多三次。
+    /// 換頁走側邊選單（2026-12-10 拿掉分頁列）。字沿用以前分頁列的「明細、分析、設定」。
     private func showTab(_ label: String) {
-        let button = tab(label)
-        XCTAssertTrue(button.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            button.tap()
-            if button.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
-        }
+        app.goTo(label)
     }
 
-    /// 月份、總額卡、每天的明細在「明細」分頁。
+    /// 月份、總額卡、每天的明細在主畫面。
     private func showLedger() {
-        showTab("明細")
+        app.goTo("home")
     }
 
-    /// 記一筆是彈出視窗：點分頁列的「記一筆」，等「記下」出現。
+    /// 記一筆是彈出視窗：點主畫面最下面的「記一筆」，等「記下」出現。
     private func openEntry() {
-        showLedger()
-        let add = app.tabBars.buttons["記一筆"]
-        XCTAssertTrue(add.waitForExistence(timeout: 30))
-        add.tap()
-        XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
+        app.openEntryFromHome()
     }
 
     /// 按「取消」關掉記一筆，什麼都不記。填了東西也是直接關（只有往下滑會被擋）。
@@ -145,13 +130,9 @@ final class AIFinanceUITests: XCTestCase {
         showTab("設定")
         let row = app.buttons["categoriesRow"]
         XCTAssertTrue(row.waitForExistence(timeout: 30))
-        // 大字時一列很高，「常用分類」可能被擠到分頁列後面，點下去其實點到分頁列（testCategoriesInLargeText 偶爾紅的原因）。
-        // 先捲到按得到，再點；CI 的模擬器忙的時候剛換分頁的第一下也會被吃掉，還停在設定頁就再點，最多三次。
+        // 先捲到按得到，再點；CI 的模擬器忙的時候剛換頁的第一下也會被吃掉，還停在設定頁就再點，最多三次。
         let first = app.buttons["pick_飲食"]
         scrollTo(row)
-        // 保險起見自己比位置：這一列的中間要在分頁列上面。
-        let bar = app.tabBars.firstMatch
-        for _ in 0..<4 where bar.exists && row.frame.midY > bar.frame.minY - 12 { app.swipeUp(velocity: .slow) }
         for _ in 0..<3 {
             if first.exists { break }
             // 已經推進常用分類頁、只是還在載入時，設定那一列還在但被蓋住、點不到，這時只等不點（2026-11-26 CI 45818119916）。
@@ -388,38 +369,41 @@ final class AIFinanceUITests: XCTestCase {
         app.buttons["category_飲食"].tap()
         app.buttons["entrySave"].tap()
         entryClosed()
-        XCTAssertTrue(tab("明細").isSelected, "收起來後停在明細")
+        XCTAssertTrue(app.buttons["homeEntry"].exists, "收起來後停在主畫面")
         XCTAssertTrue(wait("toastText", contains: "記好了。飲食這個月共 NT$60"))
         XCTAssertTrue(row("飲食", "NT$60").waitForExistence(timeout: 10))
         app.buttons["undoButton"].firstMatch.tap()
         XCTAssertTrue(shows("還沒有紀錄"))
     }
 
-    /// 帶 -noAutoEntry 開 app：停在明細，不彈記一筆；分頁列四格設定、記一筆、明細、分析。
+    /// 帶 -noAutoEntry 開 app：停在主畫面，不彈記一筆；沒有分頁列，大字標題也拿掉了（多米 2026-12-10）。
     func testNoAutoEntryStaysOnLedger() {
         launch()
         XCTAssertTrue(app.buttons["monthTitle"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["entrySave"].waitForExistence(timeout: 5), "帶 -noAutoEntry 不自動彈出")
-        XCTAssertTrue(tab("明細").isSelected, "開 app 停在明細")
-        XCTAssertEqual(app.tabBars.buttons.count, 4, "分頁列四格")
-        XCTAssertTrue(tab("設定").exists)
-        XCTAssertTrue(tab("記一筆").exists)
-        XCTAssertTrue(tab("分析").exists)
-        shot("99-分頁列-記一筆醒目")
+        XCTAssertTrue(app.buttons["homeEntry"].exists, "主畫面最下面有記一筆")
+        XCTAssertTrue(app.buttons["menuButton"].exists, "左上角有選單鈕")
+        XCTAssertEqual(app.tabBars.count, 0, "沒有分頁列")
+        shot("99-主畫面-記一筆醒目")
+        app.buttons["menuButton"].tap()
+        for page in ["home", "analysis", "budget", "achievements", "settings"] {
+            XCTAssertTrue(app.buttons["menu_\(page)"].waitForExistence(timeout: 10), "側邊選單有 \(page)")
+        }
+        shot("99b-側邊選單")
+        app.buttons["menu_settings"].tap()
+        XCTAssertTrue(wait("pageTitle", contains: "設定"), "設定頁頂列寫小小的頁名")
     }
 
-    /// 在設定頁點分頁列的記一筆：彈出視窗、分頁不切過去；記下後回到明細。
+    /// 在設定頁換回主畫面點記一筆：記下後停在主畫面。
     func testEntryTabFromSettingsLandsOnLedger() {
         launch()
         showTab("設定")
-        tab("記一筆").tap()
-        XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30), "點記一筆要彈出視窗")
-        XCTAssertFalse(app.tabBars.firstMatch.isHittable, "記一筆視窗蓋住分頁列")
+        openEntry()
         press("6", "0")
         app.buttons["category_飲食"].tap()
         app.buttons["entrySave"].tap()
         entryClosed()
-        XCTAssertTrue(tab("明細").isSelected, "記下後切到明細")
+        XCTAssertTrue(app.buttons["homeEntry"].exists, "記下後停在主畫面")
         XCTAssertTrue(row("飲食", "NT$60").waitForExistence(timeout: 10))
     }
 
@@ -462,19 +446,15 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(wait("comparisonText", contains: "平常到 25 號是"))
         shot("11-分析-上半")
 
-        scrollTo(any("observationLink"))
-        XCTAssertTrue(wait("categoryAnswer", contains: "飲食到 25 號 NT$6,670"))
-        shot("12-分析-分類")
-        any("observationLink").tap()
+        // 分析頁收成月份、一句話、一張圖、分類預算（多米 2026-12-10）。預設是長條，點一條進那一類的明細。
+        scrollTo(any("bar_飲食"))
+        shot("12-分析-長條")
+        any("bar_飲食").tap()
         XCTAssertTrue(wait("categoryDetailHeader", contains: "37 筆，共 NT$6,670"))
         shot("13-分類明細")
         app.navigationBars.buttons.firstMatch.tap()
 
-        scrollTo(any("biggestAnswer"))
-        app.swipeUp()
-        shot("14-分析-下半")
-
-        // 捲到最底：最後一張卡要整個露出來，不被分頁列和廣告位蓋住（2026-11-27 懸浮分頁列改回原生的原因）。
+        // 捲到最底：最後一張卡要整個露出來，不被廣告位蓋住。
         for _ in 0..<4 { app.swipeUp() }
         Thread.sleep(forTimeInterval: 1)
         shot("97-分析-捲到底")
@@ -514,27 +494,30 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(wait("comparisonText", contains: "中間有幾天沒記"))
     }
 
+    /// 月初看上個月：左邊的箭頭切過去。月初回顧卡 2026-12-10 跟著分析頁一起收掉。
     func testRecapAtTheStartOfTheMonth() {
         launch(demo: "steady", today: "2026-11-03")
         openAnalysis()
-        XCTAssertTrue(any("recapCard").waitForExistence(timeout: 30))
-        shot("16-分析-月初回顧")
-        any("recapCard").tap()
+        app.buttons["previousMonth"].tap()
         XCTAssertTrue(app.staticTexts["2026 年 10 月"].waitForExistence(timeout: 10))
         XCTAssertTrue(wait("comparisonText", contains: "平常一個月是"))
         shot("17-分析-上個月")
     }
 
+    /// 預算頁（側邊選單）訂每月預算。
     func testBudget() {
         launch(demo: "fresh")
-        openAnalysis()
-        any("budgetButton").tap()
+        showTab("預算")
+        XCTAssertTrue(app.buttons["budgetButton"].waitForExistence(timeout: 30))
+        app.buttons["budgetButton"].tap()
         XCTAssertTrue(any("budgetHint").waitForExistence(timeout: 30))
         app.textFields["budgetAmount"].tap()
         app.textFields["budgetAmount"].typeText("10000")
         shot("18-訂預算")
         app.buttons["budgetSave"].tap()
-        XCTAssertTrue(wait("budgetButton", contains: "預算還剩 NT$2,995，每天 NT$499。"))
+        XCTAssertTrue(wait("budgetHero", contains: "2,995"))
+        XCTAssertTrue(wait("budgetDays", contains: "每天 NT$499"))
+        shot("18b-預算頁")
         showLedger()
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$2,995"))
     }
@@ -578,9 +561,10 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(wait("monthTotal", contains: "NT$24,590"))
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$8,511"))
         shot("43-明細-先扣固定支出")
-        openAnalysis()
-        XCTAssertTrue(wait("reservedText", contains: "已經先留 NT$2,899 給固定支出。"))
-        shot("44-分析-先留固定支出")
+        XCTAssertTrue(wait("homeReminder", contains: "還能花 NT$8,511"))
+        showTab("預算")
+        XCTAssertTrue(wait("budgetDetail", contains: "已經先留 NT$2,899 給固定支出。"))
+        shot("44-預算-先留固定支出")
     }
 
     /// 新增一項、今天到期的當場記；左滑刪掉可以復原。
@@ -846,7 +830,7 @@ final class AIFinanceUITests: XCTestCase {
         shot("32-記一筆-改過名字")
         cancelEntry()
         openAnalysis()
-        scrollTo(any("line_吃飯"))
+        scrollTo(any("bar_吃飯"))
     }
 
     /// 打到一半：往下滑、從左邊滑都走不掉，按「取消」才走，而且什麼都沒存。

@@ -42,24 +42,14 @@ final class ReceiptInvoiceTests: XCTestCase {
         return app.buttons.containing(NSPredicate(format: format, argumentArray: fragments)).firstMatch
     }
 
-    /// 記一筆是彈出視窗：點分頁列的「記一筆」，等「記下」出現。
+    /// 記一筆是彈出視窗：點主畫面的「記一筆」，等「記下」出現。
     private func openEntry() {
-        showLedger()
-        let add = app.tabBars.buttons["記一筆"]
-        XCTAssertTrue(add.waitForExistence(timeout: 30))
-        add.tap()
-        XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
+        app.openEntryFromHome()
     }
 
-    /// 點系統原生分頁列的「明細」，沒選中就再點，最多三次。
+    /// 回到主畫面。
     private func showLedger() {
-        let tab = app.tabBars.buttons["明細"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            tab.tap()
-            if tab.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
-        }
+        app.goTo("home")
     }
 
     private func disappears(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {

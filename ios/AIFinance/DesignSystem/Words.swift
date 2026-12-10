@@ -23,11 +23,29 @@ enum Words {
     static let ok = "好"
     static let currency = "NT$"
 
-    enum Tab {
-        static let entry = "記一筆"
-        static let ledger = "明細"
+    /// 主畫面的提醒（多米 2026-12-10：記帳裡要提醒超出或還剩多少能花）。
+    enum Home {
+        static func budgetLabel(_ status: BudgetStatus) -> String { status.left < 0 ? "超出預算" : "還能花" }
+        static func reminder(_ status: BudgetStatus) -> String {
+            if status.left < 0 { return "這個月已經超出預算 \(Money.format(-status.left))。" }
+            if let perDay = status.perDay {
+                return "還能花 \(Money.format(status.left))，剩 \(status.daysLeft) 天，每天約 \(Money.format(perDay))。"
+            }
+            return "還能花 \(Money.format(status.left))。"
+        }
+    }
+
+    /// 側邊選單（多米 2026-12-10，取代下面的分頁列）。
+    enum Menu {
+        static let appName = "白菜記帳"
+        static let home = "主畫面"
         static let analysis = "分析"
+        static let budget = "預算"
+        static let achievements = "成就"
         static let settings = "設定"
+        static let open = "打開選單"
+        static let close = "收起選單"
+        static let entry = "記一筆"
     }
 
     enum Failure {
@@ -56,6 +74,7 @@ enum Words {
         static let emptyTitle = "還沒有紀錄"
         static let emptyMessage = "按下面的「記一筆」，選金額和分類就好。"
         static let delete = "刪除"
+        static let edit = "修改"
         static let otherCategory = "其他"
 
         static func deleted(_ title: String) -> String { "已刪除「\(title)」" }
@@ -83,6 +102,13 @@ enum Words {
             case .other: return "這筆花在哪？"
             case .income: return "哪裡來的？"
             }
+        }
+        /// 金額下面的提醒（多米 2026-12-10）。
+        static func budgetAfter(_ left: Int) -> String {
+            left < 0 ? "記完超出預算 \(Money.format(-left))" : "記完還能花 \(Money.format(left))"
+        }
+        static func categoryAfter(_ name: String, _ left: Int) -> String {
+            left < 0 ? "\(name)超出 \(Money.format(-left))" : "\(name)還剩 \(Money.format(left))"
         }
         /// 勾著的時候，記下之後留在記一筆接著記（多米 2026-12-09）。
         static let continuous = "連續記帳"

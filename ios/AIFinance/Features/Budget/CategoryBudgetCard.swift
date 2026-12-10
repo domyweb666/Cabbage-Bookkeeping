@@ -10,6 +10,8 @@ struct CategoryBudgetCard: View {
     var month: String?
     /// 沒有任何分類預算時要不要出現（主畫面不出現，預算頁出現）。
     var showsWhenEmpty = true
+    /// 自己包成一張卡。放在清單的一格裡時不用。
+    var isCard = true
 
     @State private var editing: TxCategory?
     @State private var picking = false
@@ -57,7 +59,7 @@ struct CategoryBudgetCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
+            .modifier(CardIf(isOn: isCard))
             .sheet(item: $editing) { BudgetSheet(category: $0) }
             .sheet(isPresented: $picking, onDismiss: {
                 // 選好一類，等這張收好再開那一類的預算。
@@ -70,6 +72,14 @@ struct CategoryBudgetCard: View {
                 }
             }
         }
+    }
+}
+
+private struct CardIf: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn { content.card() } else { content }
     }
 }
 
