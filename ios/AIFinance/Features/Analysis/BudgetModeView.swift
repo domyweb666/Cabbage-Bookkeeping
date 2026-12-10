@@ -1,6 +1,7 @@
 import Charts
 import FinanceCore
 import SwiftUI
+import VeggieKit
 
 /// 預算頁的內容（以前是分析頁的看法「還能花」，畫布 K2）：還能花當主角，下面每天一根長條、
 /// 分類預算、固定支出、存錢。沒訂預算時主角改用一句話的結論。數字都從 report 來，跟主畫面、小工具上的一樣。

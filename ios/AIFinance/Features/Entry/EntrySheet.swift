@@ -476,7 +476,8 @@ struct EntrySheet: View {
 
     private func load() {
         guard opened == nil else { return }
-        let start = original.map { EntryForm(editing: $0, book: model.book) } ?? EntryForm(today: day.map { min($0, model.today) } ?? model.today)
+        let newDay = day.map { min($0, model.today) } ?? model.today
+        let start = original.map { EntryForm(editing: $0, book: model.book) } ?? EntryForm(today: newDay)
         opened = start
         type = start.type
         pad = AmountPad(value: start.amount)

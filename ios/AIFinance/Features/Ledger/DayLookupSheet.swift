@@ -43,7 +43,9 @@ struct DayLookupSheet: View {
                         }
                     }
                 } header: {
-                    Text(Words.DayLookup.header(day: model.title(for: day), count: items.count, total: section?.expenseTotal ?? 0))
+                    Text(Words.DayLookup.header(
+                        day: model.title(for: day), count: items.count, total: section?.expenseTotal ?? 0
+                    ))
                         .font(Typo.footnote.font.monospacedDigit())
                         .foregroundStyle(Theme.secondaryText)
                         .textCase(nil)

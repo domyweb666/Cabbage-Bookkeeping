@@ -61,16 +61,20 @@ struct CategoryBudgetCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(CardIf(isOn: isCard))
             .sheet(item: $editing) { BudgetSheet(category: $0) }
-            .sheet(isPresented: $picking, onDismiss: {
-                // 選好一類，等這張收好再開那一類的預算。
-                editing = picked
-                picked = nil
-            }) {
-                CategoryBudgetPicker { category in
-                    picked = category
-                    picking = false
-                }
-            }
+            // 選好一類，等這張收好再開那一類的預算。
+            .sheet(isPresented: $picking, onDismiss: { openPicked() }, content: { picker() })
+        }
+    }
+
+    private func openPicked() {
+        editing = picked
+        picked = nil
+    }
+
+    private func picker() -> some View {
+        CategoryBudgetPicker { category in
+            picked = category
+            picking = false
         }
     }
 }
