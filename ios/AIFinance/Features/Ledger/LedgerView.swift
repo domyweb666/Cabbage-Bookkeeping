@@ -349,8 +349,6 @@ struct TxnRow: View {
         if let dayText { parts.append(dayText) }
         if !item.note.isEmpty, dayText == nil { parts.append(category.name) }
         if let source = AnalysisText.source(of: item) { parts.append(source) }
-        // 每年固定的一定是一次性，不重複寫。
-        if item.isOneOff, item.fixed?.isYearly != true { parts.append(Words.Ledger.oneOff) }
         return parts.joined(separator: " · ")
     }
 

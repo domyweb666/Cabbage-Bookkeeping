@@ -24,10 +24,17 @@ struct PieModeView: View {
                 AnalysisAnswer(AnalysisText.headline(report), id: "pieAnswer")
             } else {
                 AnalysisAnswer(AnalysisText.categoryAnswer(report) ?? AnalysisText.headline(report), id: "pieAnswer")
-                chart(slices, colors: colors)
-                VStack(spacing: 0) {
-                    ForEach(slices) { slice in
-                        row(slice, color: colors[slice.id] ?? Theme.band)
+                // 多米 2026-12-10：分類的字放在圓餅旁邊，一眼對得起來。字放很大時位置不夠，才改回圖在上、字在下。
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Gap.group))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: Gap.group))
+                layout {
+                    chart(slices, colors: colors)
+                        .frame(width: typeSize.isAccessibilitySize ? nil : PieSize.side)
+                    VStack(spacing: 0) {
+                        ForEach(slices) { slice in
+                            row(slice, color: colors[slice.id] ?? Theme.band)
+                        }
                     }
                 }
                 if showAll, report.categories.count - 1 > Analysis.pieTop {
@@ -68,28 +75,30 @@ struct PieModeView: View {
         .accessibilityIdentifier("pieChart")
     }
 
-    // MARK: - 下面的列
+    // MARK: - 旁邊的列
 
     private func row(_ slice: PieSlice, color: Color) -> some View {
         Button {
             open(slice)
         } label: {
-            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: Gap.group) {
+            HStack(alignment: .center, spacing: Gap.item) {
                 Circle()
                     .fill(color)
                     .frame(width: PieSize.swatch, height: PieSize.swatch)
                     .accessibilityHidden(true)
-                if typeSize.isAccessibilitySize {
-                    // 字放大時名字一行、金額和佔比一行，不擠在同一排。
-                    VStack(alignment: .leading, spacing: Gap.tight) {
-                        Text(name(of: slice)).foregroundStyle(Theme.primaryText)
-                        figures(slice)
+                // 旁邊位置窄：名字和佔比一行，金額一行。
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: Gap.tight) {
+                        Text(name(of: slice))
+                            .foregroundStyle(Theme.primaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                        Text(Words.AnalysisModes.percent(slice.percent))
+                            .font(Typo.footnote.font.monospacedDigit())
+                            .foregroundStyle(Theme.secondaryText)
                     }
-                    Spacer(minLength: 0)
-                } else {
-                    Text(name(of: slice)).foregroundStyle(Theme.primaryText)
-                    Spacer(minLength: Gap.item)
-                    figures(slice)
+                    AmountText(text: Money.format(slice.amount), font: Typo.footnote.font)
                 }
                 Image(systemName: "chevron.right")
                     .font(Typo.caption.font)
@@ -97,7 +106,7 @@ struct PieModeView: View {
                     .accessibilityHidden(true)
             }
             .font(Typo.subheadline.font)
-            .frame(minHeight: Metric.row)
+            .frame(minHeight: Metric.touch)
             .contentShape(Rectangle())
         }
         .buttonStyle(.row)
@@ -105,15 +114,6 @@ struct PieModeView: View {
         .accessibilityLabel(Words.AnalysisModes.slice(name: name(of: slice), amount: slice.amount, percent: slice.percent))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("slice_\(name(of: slice))")
-    }
-
-    private func figures(_ slice: PieSlice) -> some View {
-        HStack(spacing: Gap.item) {
-            AmountText(text: Money.format(slice.amount), font: Typo.subheadline.font.weight(.medium))
-            Text(Words.AnalysisModes.percent(slice.percent))
-                .font(Typo.subheadline.font.monospacedDigit())
-                .foregroundStyle(Theme.secondaryText)
-        }
     }
 
     // MARK: - 動作與小工具
@@ -160,7 +160,9 @@ struct PieModeView: View {
 
 /// 圓餅的尺寸，只有這個檔用。
 private enum PieSize {
-    static let height: CGFloat = 220
+    static let height: CGFloat = 168
+    /// 圖放左邊時的寬度，右邊留給分類的字。
+    static let side: CGFloat = 168
     /// 中間挖空的比例（甜甜圈）。
     static let inner: CGFloat = 0.58
     /// 兩塊之間的縫。

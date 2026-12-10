@@ -49,6 +49,8 @@ struct AnalysisView: View {
                         BudgetModeView(
                             report: report, onBudget: { showBudget = true }, onPick: { path.append($0) }
                         )
+                    case .bar:
+                        BarModeView(report: report, onPick: { path.append($0) })
                     case .calendar:
                         CalendarModeView(report: report)
                     case .pie:

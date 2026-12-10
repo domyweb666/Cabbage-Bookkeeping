@@ -19,6 +19,8 @@ struct EntrySheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let mode: Mode
+    /// 記新的時預先填好的日子（查某一天按「記在這一天」，多米 2026-12-10）。沒給就是今天。
+    var day: String?
     /// 記下之後要做的事。分頁列的記一筆用它切回明細（多米 2026-11-28）。
     var onSaved: () -> Void = {}
 
@@ -47,7 +49,7 @@ struct EntrySheet: View {
     @FocusState private var noteFocused: Bool
 
     private static let contentID = "entryContent"
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.group), count: 4)
 
     private var original: Txn? {
         if case .edit(let row) = mode { return row }
@@ -172,6 +174,8 @@ struct EntrySheet: View {
             }
         }
         .tint(Theme.accent)
+        // 連續記帳時視窗不收，新成就的小卡也要在這裡看得到。
+        .achievementBanner()
         .interactiveDismissDisabled(isDirty)
         .sheet(isPresented: $showCategories) {
             NavigationStack { CategoryPickerView(kind: type, showsDone: true) }
@@ -334,7 +338,7 @@ struct EntrySheet: View {
     }
 
     private var categoryGrid: some View {
-        LazyVGrid(columns: columns, spacing: isLarge ? Gap.group : Gap.tight) {
+        LazyVGrid(columns: columns, spacing: isLarge ? Gap.section : Gap.group) {
             ForEach(model.book.choices(type, keeping: original?.categoryId)) { category in
                 CategoryCell(category: category, isSelected: category.id == categoryId) {
                     if categoryId != category.id { Haptics.selected() }
@@ -345,26 +349,17 @@ struct EntrySheet: View {
                 .accessibilityIdentifier("category_\(category.name)")
             }
         }
-        .padding(Gap.item)
+        .padding(Gap.group)
     }
 
     private var details: some View {
         VStack(spacing: Gap.group) {
-            // 字放大到一排放不下時，改成上下兩排。
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Gap.group) {
-                    datePicker
-                    Spacer(minLength: 0)
-                    oneOffButton
-                }
-                // 收入沒有「一次性」，高度也不變，日期才不會跳。
-                .frame(minHeight: Metric.touch)
-                VStack(alignment: .leading, spacing: Gap.group) {
-                    datePicker
-                    oneOffButton
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // 多米 2026-12-10：「一次性」拿掉了，這一排只剩日期。舊紀錄的一次性記號照樣留著不動。
+            HStack(spacing: Gap.group) {
+                datePicker
+                Spacer(minLength: 0)
             }
+            .frame(minHeight: Metric.touch)
             // 連續記帳排在備註右邊，正好在「記下」那一欄上面。字放到很大時改排到備註下面。
             let row = isLarge
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Gap.group))
@@ -417,31 +412,7 @@ struct EntrySheet: View {
             .accessibilityIdentifier("entryDate")
     }
 
-    @ViewBuilder
-    private var oneOffButton: some View {
-        if type == .expense {
-            Button {
-                isOneOff.toggle()
-            } label: {
-                // 說明寫在同一排，勾了也不會多一行把分類格擠掉。
-                Label(
-                    isOneOff ? Words.Entry.oneOffOn : Words.Ledger.oneOff,
-                    systemImage: isOneOff ? "checkmark.circle.fill" : "circle"
-                )
-                    .font(Typo.subheadline.font)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(isOneOff ? Theme.accent : Theme.secondaryText)
-                    .frame(minHeight: Metric.touch)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press)
-            .accessibilityAddTraits(isOneOff ? .isSelected : [])
-            .accessibilityIdentifier("entryOneOff")
-        }
-    }
-
-    /// 連續記帳的勾選，樣子跟「一次性」同一套。改一筆沒有這顆。
+    /// 連續記帳的勾選。改一筆沒有這顆。
     @ViewBuilder
     private var continuousButton: some View {
         if original == nil {
@@ -465,7 +436,7 @@ struct EntrySheet: View {
 
     private func load() {
         guard opened == nil else { return }
-        let start = original.map { EntryForm(editing: $0, book: model.book) } ?? EntryForm(today: model.today)
+        let start = original.map { EntryForm(editing: $0, book: model.book) } ?? EntryForm(today: day.map { min($0, model.today) } ?? model.today)
         opened = start
         type = start.type
         pad = AmountPad(value: start.amount)
@@ -587,16 +558,22 @@ struct CategoryCell: View {
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: Gap.tight) {
+                // 每一類都帶自己的顏色：沒選是淡色底配有色圖示，選到變實心再加一圈，一眼分得出類型和選了哪一格。
                 Image(systemName: category.icon)
-                    .font(Typo.body.font)
+                    .font(Typo.title3.font)
                     // 色塊大小固定，圖示放大到這裡為止，不撐出去。
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .foregroundStyle(isSelected ? Theme.onTint : Theme.primaryText)
+                    .foregroundStyle(isSelected ? Theme.onTint : Theme.tint(category.tint))
                     .frame(width: Theme.Part.cellIconWidth, height: Theme.Part.cellIconHeight)
                     .background(
-                        isSelected ? Theme.tint(category.tint) : Theme.background,
+                        isSelected ? Theme.tint(category.tint) : Theme.tint(category.tint).opacity(Theme.tintSoftOpacity),
                         in: RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous)
                     )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Theme.badgeRadius + Theme.Part.cellRing, style: .continuous)
+                            .strokeBorder(isSelected ? Theme.tint(category.tint) : .clear, lineWidth: Theme.Part.cellRing)
+                            .padding(-Theme.Part.cellRing * 2)
+                    }
                 Text(category.name)
                     .font(Typo.footnote.font.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(Theme.primaryText)

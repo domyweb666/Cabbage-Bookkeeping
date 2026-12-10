@@ -25,5 +25,6 @@ enum Preferences {
         UserDefaults.standard.removeObject(forKey: ledgerKey)
         UserDefaults.standard.removeObject(forKey: AnalysisMode.storageKey)
         UserDefaults.standard.removeObject(forKey: ContinuousEntry.storageKey)
+        UserDefaults.standard.removeObject(forKey: AchievementSeen.storageKey)
     }
 }

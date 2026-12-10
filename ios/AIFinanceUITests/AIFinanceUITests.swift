@@ -295,7 +295,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(wait("monthTotal", contains: "NT$7,035"), "復原後要回來")
     }
 
-    /// 記一筆：沒動過可以往下滑掉；勾了一次性就滑不掉，要按「取消」。
+    /// 記一筆：沒動過可以往下滑掉；按了金額就滑不掉，要按「取消」。「一次性」已經拿掉（多米 2026-12-10）。
     func testTouchedEntryCannotBeSwipedAway() {
         launch()
         openEntry()
@@ -303,11 +303,10 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(disappears(app.buttons["entrySave"]), "沒動過可以滑掉")
 
         openEntry()
-        scrollTo(app.buttons["entryOneOff"])
-        app.buttons["entryOneOff"].tap()
-        XCTAssertTrue(app.buttons["entryOneOff"].isSelected)
+        XCTAssertFalse(app.buttons["entryOneOff"].exists, "記一筆沒有「一次性」")
+        press("3")
         dragDown(from: any("entryAmount"))
-        XCTAssertFalse(disappears(app.buttons["entrySave"], timeout: 3), "勾了一次性就滑不掉")
+        XCTAssertFalse(disappears(app.buttons["entrySave"], timeout: 3), "按了金額就滑不掉")
         cancelEntry()
     }
 

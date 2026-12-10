@@ -73,6 +73,19 @@ struct SettingsView: View {
             .buttonStyle(.row)
             .accessibilityIdentifier("ledgersRow")
             RowDivider()
+            // 成就（多米 2026-12-10）。
+            NavigationLink {
+                AchievementsView(items: model.achievements)
+            } label: {
+                let items = model.achievements
+                VeggieRow(
+                    icon: "trophy", title: Words.Achievements.title,
+                    value: "\(AchievementProgress.unlockedCount(items)) / \(items.count)", accessory: .push
+                )
+            }
+            .buttonStyle(.row)
+            .accessibilityIdentifier("achievementsRow")
+            RowDivider()
             NavigationLink {
                 CategoryPickerView(showsDone: false)
             } label: {

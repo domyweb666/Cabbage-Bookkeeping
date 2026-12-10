@@ -10,6 +10,8 @@ extension Words {
         static let budget = "還能花"
         static let calendar = "月曆"
         static let pie = "圓餅"
+        static let bar = "長條"
+        static let barTitle = "各類花多少"
 
         static let changeBudget = "改每月預算"
         static let pieTitle = "各類佔多少"

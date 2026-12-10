@@ -138,19 +138,30 @@ public struct Budget: Codable, Identifiable, Hashable, Sendable {
     public let createdAt: Date
     /// 哪一本帳的預算。nil 是「我的帳本」（多帳本以前訂的，舊資料沒有這欄）。
     public let ledgerId: UUID?
+    /// 分類預算（多米 2026-12-10）：哪一類的。nil 是整本帳每個月的預算，舊資料都沒有這欄。
+    public let categoryId: UUID?
 
-    public init(id: UUID = UUID(), month: String, amount: Int, createdAt: Date, ledgerId: UUID? = nil) {
+    public init(
+        id: UUID = UUID(), month: String, amount: Int, createdAt: Date, ledgerId: UUID? = nil, categoryId: UUID? = nil
+    ) {
         self.id = id
         self.month = month
         self.amount = amount
         self.createdAt = createdAt
         self.ledgerId = ledgerId
+        self.categoryId = categoryId
     }
 
-    /// 某個月適用的預算，沒訂就是 nil。
+    /// 某個月適用的每月預算，沒訂就是 nil。分類預算不算在這裡。
     public static func amount(for month: String, in budgets: [Budget]) -> Int? {
+        amount(for: month, category: nil, in: budgets)
+    }
+
+    /// 某個月某一類適用的預算。category 是 nil 時就是整本帳的每月預算。
+    /// 跟每月預算一樣：從訂的那個月起一直有效，直到改掉或訂成 0。
+    public static func amount(for month: String, category: UUID?, in budgets: [Budget]) -> Int? {
         let latest = budgets
-            .filter { $0.month <= month }
+            .filter { $0.categoryId == category && $0.month <= month }
             .max { ($0.month, $0.createdAt) < ($1.month, $1.createdAt) }
         guard let latest, latest.amount > 0 else { return nil }
         return latest.amount

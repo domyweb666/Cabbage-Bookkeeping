@@ -28,6 +28,8 @@ struct BudgetModeView: View {
                 dailyCard(daily, answer: answer)
             }
             categoryLine
+            // 當月分類預算（多米 2026-12-10）。
+            CategoryBudgetCard(month: report.month)
         }
         .sheet(item: $whatIfTarget) { WhatIfSheet(base: $0.base) }
     }

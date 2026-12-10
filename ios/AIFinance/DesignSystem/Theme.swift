@@ -50,6 +50,9 @@ enum Theme {
         }
     }
 
+    /// 分類格沒選到時的淡色底，選到才換成實心（多米 2026-12-10：用顏色分出類型）。
+    static let tintSoftOpacity: Double = 0.16
+
     /// 放在分類色塊上的圖示。
     static let onTint = Color(domyLight: 0xFFFFFF, domyDark: 0x1D1D1F)
 
@@ -62,10 +65,14 @@ enum Theme {
 
     /// 這個 app 才有的尺寸。
     enum Part {
-        /// 分類格。三排剛好連日期、備註都看得到。
-        static let cell: CGFloat = 56
-        static let cellIconWidth: CGFloat = 48
-        static let cellIconHeight: CGFloat = 32
+        /// 分類格。多米 2026-12-10 說太擠，格子和色塊都放大一點。
+        static let cell: CGFloat = 68
+        static let cellIconWidth: CGFloat = 52
+        static let cellIconHeight: CGFloat = 38
+        /// 選到的那一格外面一圈。
+        static let cellRing: CGFloat = 2
+        /// 預算進度條的高度。
+        static let progress: CGFloat = 8
         /// 分類色塊。
         static let badge: CGFloat = 40
         /// 還沒選分類時的虛線框。

@@ -128,7 +128,12 @@ private struct RootView: View {
         .sheet(isPresented: $showEntry) {
             EntrySheet(mode: .new) { page = .ledger }
         }
+        // 成就（多米 2026-12-10）：紀錄或預算變了就看有沒有新拿到的。
+        .achievementBanner()
+        .onChange(of: model.allTransactions) { _, _ in AchievementCenter.shared.check(model.achievements) }
+        .onChange(of: model.budgets) { _, _ in AchievementCenter.shared.check(model.achievements) }
         .onAppear {
+            AchievementCenter.shared.check(model.achievements)
             if AppConfig.current.autoEntry, !model.loadFailed { EntryRequest.shared.ask() }
             openEntryIfAsked()
         }
