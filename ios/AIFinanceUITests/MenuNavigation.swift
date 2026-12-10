@@ -40,6 +40,8 @@ extension XCUIApplication {
         let add = buttons["homeEntry"]
         XCTAssertTrue(add.waitForExistence(timeout: 30))
         add.tap()
+        // CI 的模擬器偶爾吃掉第一下，沒彈出來就再點一次。
+        if !buttons["entrySave"].waitForExistence(timeout: 10), add.exists, add.isHittable { add.tap() }
         XCTAssertTrue(buttons["entrySave"].waitForExistence(timeout: 30))
     }
 }

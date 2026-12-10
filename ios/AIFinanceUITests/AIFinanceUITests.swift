@@ -691,7 +691,8 @@ final class AIFinanceUITests: XCTestCase {
         launchOnDisk()
         openEntry()
         press("7", "7")
-        app.buttons["category_娛樂"].tap()
+        // 買了什麼移到金額下面之後，格子露出來的排數少一點，後面的可能要捲。
+        lateCategory("娛樂").tap()
         app.buttons["entrySave"].tap()
         entryClosed()
         XCTAssertTrue(row("娛樂", "NT$77").waitForExistence(timeout: 30))

@@ -172,6 +172,8 @@ struct SideMenu: View {
         .frame(width: MenuSize.width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.background.ignoresSafeArea())
+        // 先包成一個容器再給名字，不然名字會蓋到每一列上（每一列的 menu_ 名字就不見了）。
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("sideMenu")
     }
