@@ -102,14 +102,18 @@ private struct RootView: View {
                 .accessibilityHidden(menuOpen)
             SideMenu(page: $page, isOpen: $menuOpen)
         }
-        .sheet(isPresented: $showEntry) {
+        .sheet(isPresented: $showEntry, onDismiss: checkAchievements) {
             EntrySheet(mode: .new) { page = .home }
         }
         // 成就（多米 2026-12-10）：紀錄或預算變了就看有沒有新拿到的。
+        // 記一筆的視窗開著時先不跳，等視窗收好再跳，小卡才看得到，也不會卡住收視窗的動畫。
         .achievementBanner()
-        .onChange(of: model.allTransactions) { _, _ in AchievementCenter.shared.check(model.achievements) }
-        .onChange(of: model.budgets) { _, _ in AchievementCenter.shared.check(model.achievements) }
-        .onChange(of: page) { _, _ in model.refreshToday() }
+        .onChange(of: model.allTransactions) { _, _ in checkAchievements() }
+        .onChange(of: model.budgets) { _, _ in checkAchievements() }
+        .onChange(of: page) { _, _ in
+            model.refreshToday()
+            checkAchievements()
+        }
         .onAppear {
             AchievementCenter.shared.check(model.achievements)
             if AppConfig.current.autoEntry, !model.loadFailed { EntryRequest.shared.ask() }
@@ -145,6 +149,13 @@ private struct RootView: View {
         case .achievements: AchievementsPage()
         case .settings: SettingsView()
         }
+    }
+
+    /// 看有沒有新拿到的成就。有視窗開著時先不跳，等下次（收記一筆的視窗、換頁、再記一筆）再看；
+    /// 沒慶祝過的會留著，不會漏掉。
+    private func checkAchievements() {
+        guard !showEntry, !hasPresentedScreen else { return }
+        AchievementCenter.shared.check(model.achievements)
     }
 
     /// 要開記一筆（開 app、小工具、控制中心、主畫面的大按鈕）。已經有別的畫面開著就不打斷，免得填到一半的不見。

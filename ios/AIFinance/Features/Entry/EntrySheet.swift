@@ -173,8 +173,6 @@ struct EntrySheet: View {
             }
         }
         .tint(Theme.accent)
-        // 連續記帳時視窗不收，新成就的小卡也要在這裡看得到。
-        .achievementBanner()
         .interactiveDismissDisabled(isDirty)
         .sheet(isPresented: $showCategories) {
             NavigationStack { CategoryPickerView(kind: type, showsDone: true) }

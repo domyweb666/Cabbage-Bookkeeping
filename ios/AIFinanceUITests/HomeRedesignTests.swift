@@ -128,6 +128,25 @@ final class HomeRedesignTests: XCTestCase {
 
     // MARK: - 成就
 
+    /// 第一次記帳：記下之後視窗收起來，才從上面跳出「第一筆」的小卡；畫面不能卡住。
+    func testFirstRecordShowsAchievementAfterTheSheetCloses() {
+        app.launchArguments += ["-achievements"]
+        app.launch()
+        app.openEntryFromHome()
+        app.buttons["key_5"].tap()
+        app.buttons["key_0"].tap()
+        app.buttons["category_飲食"].tap()
+        app.buttons["entrySave"].tap()
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.buttons["entrySave"]
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 15), .completed, "記下之後視窗要收起來")
+        XCTAssertTrue(any("achievementBanner").waitForExistence(timeout: 10), "視窗收好之後跳出成就小卡")
+        XCTAssertTrue(wait("achievementBanner", contains: "第一筆"))
+        shot("126-成就小卡")
+        XCTAssertTrue(app.buttons["homeEntry"].waitForExistence(timeout: 10), "跳小卡時主畫面照常可以用")
+    }
+
     func testAchievementsPage() {
         launch(demo: "steady")
         app.goTo("achievements")

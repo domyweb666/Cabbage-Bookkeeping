@@ -120,41 +120,46 @@ private struct AchievementBanner: ViewModifier {
     private let center = AchievementCenter.shared
 
     func body(content: Content) -> some View {
+        // 動畫只套在小卡自己身上，不碰後面那頁（後面那頁可能正在收記一筆的視窗）。
         content.overlay(alignment: .top) {
-            if let item = center.current {
-                Button { center.dismiss() } label: {
-                    HStack(spacing: Gap.group) {
-                        Image(systemName: item.icon)
-                            .font(Typo.title3.font)
-                            .foregroundStyle(Theme.onAccent)
-                            .frame(width: AchievementSize.bannerIcon, height: AchievementSize.bannerIcon)
-                            .background(Theme.accent, in: Circle())
-                        VStack(alignment: .leading, spacing: Gap.tight) {
-                            Text(Words.Achievements.new)
-                                .font(Typo.caption.font.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
-                            Text(item.title)
-                                .font(Typo.headline.font)
-                                .foregroundStyle(Theme.primaryText)
-                            Text(item.detail)
-                                .font(Typo.footnote.font)
-                                .foregroundStyle(Theme.secondaryText)
-                                .lineLimit(2)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(Gap.cardPad)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-                    .shadow(color: .black.opacity(AchievementSize.shadow), radius: Gap.group, y: Gap.tight)
-                }
-                .buttonStyle(.press)
-                .padding(.horizontal, Gap.screenMargin)
-                .padding(.top, Gap.item)
-                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                .accessibilityIdentifier("achievementBanner")
+            ZStack(alignment: .top) {
+                if let item = center.current { banner(item) }
             }
+            .animation(reduceMotion ? nil : Motion.change, value: center.current)
         }
-        .animation(reduceMotion ? nil : Motion.change, value: center.current)
+    }
+
+    private func banner(_ item: Achievement) -> some View {
+        Button { center.dismiss() } label: {
+            HStack(spacing: Gap.group) {
+                Image(systemName: item.icon)
+                    .font(Typo.title3.font)
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: AchievementSize.bannerIcon, height: AchievementSize.bannerIcon)
+                    .background(Theme.accent, in: Circle())
+                VStack(alignment: .leading, spacing: Gap.tight) {
+                    Text(Words.Achievements.new)
+                        .font(Typo.caption.font.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                    Text(item.title)
+                        .font(Typo.headline.font)
+                        .foregroundStyle(Theme.primaryText)
+                    Text(item.detail)
+                        .font(Typo.footnote.font)
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Gap.cardPad)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .shadow(color: .black.opacity(AchievementSize.shadow), radius: Gap.group, y: Gap.tight)
+        }
+        .buttonStyle(.press)
+        .padding(.horizontal, Gap.screenMargin)
+        .padding(.top, Gap.item)
+        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+        .accessibilityIdentifier("achievementBanner")
     }
 }
 

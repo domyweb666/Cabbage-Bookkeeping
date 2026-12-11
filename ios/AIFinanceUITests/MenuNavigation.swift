@@ -22,6 +22,7 @@ extension XCUIApplication {
         if id == "home", buttons["homeEntry"].exists, !buttons["menuDim"].exists { return }
         let row = buttons["menu_\(id)"]
         let menu = buttons["menuButton"].firstMatch
+        backToTopPage(menu)
         for _ in 0..<3 {
             if row.exists { break }
             XCTAssertTrue(menu.waitForExistence(timeout: 30), "每一頁左上角都要有選單鈕")
@@ -32,6 +33,16 @@ extension XCUIApplication {
         row.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, "點了之後選單要收起來")
+    }
+
+    /// 選單鈕只在每一頁的最上層。推進去的頁（帳本清單、常用分類、存錢）先按左上角返回，最多四層。
+    private func backToTopPage(_ menu: XCUIElement) {
+        for _ in 0..<4 {
+            if menu.waitForExistence(timeout: 2) { return }
+            let back = navigationBars.buttons.element(boundBy: 0)
+            guard back.exists else { return }
+            back.tap()
+        }
     }
 
     /// 主畫面最下面的大顆「記一筆」，點了等「記下」出現。
