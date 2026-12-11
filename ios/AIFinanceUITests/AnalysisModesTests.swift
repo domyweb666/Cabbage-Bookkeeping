@@ -42,15 +42,9 @@ final class AnalysisModesTests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    /// 系統原生分頁列的「分析」。CI 的模擬器偶爾吃掉第一下，沒選中就再點，最多三次。
+    /// 側邊選單的「分析」。
     private func openAnalysis() {
-        let tab = app.tabBars.buttons["分析"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            tab.tap()
-            if tab.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
-        }
+        app.goTo("analysis")
         XCTAssertTrue(any("analysisTotal").waitForExistence(timeout: 30))
     }
 
@@ -73,21 +67,25 @@ final class AnalysisModesTests: XCTestCase {
         ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     }
 
-    // MARK: - 四種看法
+    // MARK: - 三種圖
 
+    /// 分析頁（多米 2026-12-10 收簡單）：最上面一句話，下面一張圖，圖可以切長條、圓餅、月曆。
     func testFourModes() {
         launch(demo: "steady")
         openAnalysis()
 
-        // 預設是一句話：最上面一句結論，下面是平常範圍。
+        // 最上面一張卡：花了多少、跟平常比。
         XCTAssertTrue(wait("comparisonText", contains: "平常到 25 號是"))
-        shot("70-看法-一句話")
+        XCTAssertTrue(wait("pageTitle", contains: "分析"), "頂列只寫小小的頁名")
+        shot("70-分析-一句話")
 
-        choose("還能花")
-        XCTAssertTrue(any("budgetHero").waitForExistence(timeout: 30))
-        XCTAssertTrue(any("budgetDays").waitForExistence(timeout: 10))
-        XCTAssertTrue(any("dailyAnswer").waitForExistence(timeout: 10))
-        shot("71-看法-還能花")
+        // 預設是長條（多米 2026-12-10 加回來）：一類一條，點一條進那一類。
+        XCTAssertTrue(wait("barAnswer", contains: "NT$"))
+        XCTAssertTrue(app.buttons["bar_飲食"].waitForExistence(timeout: 10))
+        shot("77-看法-長條")
+        let modes = app.segmentedControls["analysisMode"]
+        XCTAssertTrue(modes.waitForExistence(timeout: 10))
+        XCTAssertEqual(modes.buttons.count, 3, "看法只剩長條、月曆、圓餅")
 
         choose("月曆")
         XCTAssertTrue(wait("calendarAnswer", contains: "最多的一天是"))

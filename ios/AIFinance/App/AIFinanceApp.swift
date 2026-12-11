@@ -77,15 +77,15 @@ struct AIFinanceApp: App {
     }
 }
 
-/// 分頁列四格：設定、記一筆、明細、分析，系統原生分頁列，開 app 停在明細。
-/// 記一筆那格是醒目的實心圓，點了彈出記一筆視窗，記下後切到明細（多米 2026-11-28）。
+/// 一個主畫面加側邊選單（多米 2026-12-10，取代原本下面四格的分頁列）。開 app 停在主畫面。
+/// 記一筆是主畫面最下面的大按鈕，點了彈出記一筆視窗。
 /// 開 app 也自動彈出來（2026-11-27），離開超過 5 分鐘再回來也會彈。
 private struct RootView: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
 
-    @State private var page: Page = .ledger
+    @State private var page: Page = .home
+    @State private var menuOpen = false
     @State private var showEntry = false
     /// 什麼時候退到背景。離開夠久再回來，當作「重新打開」，自動彈記一筆。
     @State private var leftAt: Date?
@@ -94,41 +94,28 @@ private struct RootView: View {
     private static let reopenAfter: TimeInterval = 5 * 60
 
     var body: some View {
-        TabView(selection: selection) {
-            SettingsView()
-                .environment(\.isCurrentPage, page == .settings)
-                .tabItem { Label(Words.Tab.settings, systemImage: "gearshape.fill") }
-                .tag(Page.settings)
-            // 不是一頁，選不到：點了只彈記一筆視窗，分頁停在原本那頁。
-            Theme.background.ignoresSafeArea()
-                .tabItem {
-                    Label {
-                        Text(Words.Tab.entry)
-                    } icon: {
-                        Image(uiImage: entryIcon)
-                    }
-                }
-                .tag(Page.entry)
-            LedgerView()
-                .environment(\.isCurrentPage, page == .ledger)
-                .tabItem { Label(Words.Tab.ledger, systemImage: "list.bullet") }
-                .tag(Page.ledger)
-            // 分析頁每次記帳都會重算報表，沒選中就不建，切過來才建（它的 onAppear 會順便更新今天）。
-            Group {
-                if page == .analysis {
-                    AnalysisView()
-                } else {
-                    Theme.background.ignoresSafeArea()
-                }
-            }
-            .environment(\.isCurrentPage, page == .analysis)
-            .tabItem { Label(Words.Tab.analysis, systemImage: "chart.bar.fill") }
-            .tag(Page.analysis)
+        ZStack {
+            current
+                .environment(\.isCurrentPage, !menuOpen)
+                .environment(\.openMenu, { menuOpen = true })
+                // 選單開著時，後面那頁讀螢幕的人摸不到。
+                .accessibilityHidden(menuOpen)
+            SideMenu(page: $page, isOpen: $menuOpen)
         }
-        .sheet(isPresented: $showEntry) {
-            EntrySheet(mode: .new) { page = .ledger }
+        .sheet(isPresented: $showEntry, onDismiss: checkAchievements) {
+            EntrySheet(mode: .new) { page = .home }
+        }
+        // 成就（多米 2026-12-10）：紀錄或預算變了就看有沒有新拿到的。
+        // 記一筆的視窗開著時先不跳，等視窗收好再跳，小卡才看得到，也不會卡住收視窗的動畫。
+        .achievementBanner()
+        .onChange(of: model.allTransactions) { _, _ in checkAchievements() }
+        .onChange(of: model.budgets) { _, _ in checkAchievements() }
+        .onChange(of: page) { _, _ in
+            model.refreshToday()
+            checkAchievements()
         }
         .onAppear {
+            AchievementCenter.shared.check(model.achievements)
             if AppConfig.current.autoEntry, !model.loadFailed { EntryRequest.shared.ask() }
             openEntryIfAsked()
         }
@@ -152,49 +139,26 @@ private struct RootView: View {
         }
     }
 
-    /// 點分頁列：記一筆那格只彈視窗，不切過去。
-    private var selection: Binding<Page> {
-        Binding {
-            page
-        } set: { picked in
-            if picked == .entry {
-                Haptics.selected()
-                EntryRequest.shared.ask()
-            } else {
-                page = picked
-            }
+    /// 現在那一頁。分析頁每次記帳都會重算報表，只有看得到時才建。
+    @ViewBuilder
+    private var current: some View {
+        switch page {
+        case .home: LedgerView()
+        case .analysis: AnalysisView()
+        case .budget: BudgetPage()
+        case .achievements: AchievementsPage()
+        case .settings: SettingsView()
         }
     }
 
-    /// 記一筆那格的圖：實心主色圓配加號，不跟著分頁列的灰色走，一眼看得到（照多米貼的參考圖）。
-    /// 自己畫成點陣圖：給系統符號的話，分頁列會用符號自帶的多彩樣式重畫成綠色（2026-11-28 CI 截圖）。
-    /// 淺色、深色各一張，照外觀挑。不用 UIImageAsset，它會把倍率弄丟、圖變三倍大。
-    private static let entryIconLight = drawEntryIcon(
-        UIColor(Theme.accent).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), plus: .white)
-    private static let entryIconDark = drawEntryIcon(
-        UIColor(Theme.accent).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)),
-        plus: UIColor(Theme.onAccent).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)))
-
-    private var entryIcon: UIImage { colorScheme == .dark ? Self.entryIconDark : Self.entryIconLight }
-
-    private static func drawEntryIcon(_ fill: UIColor, plus: UIColor) -> UIImage {
-        let side: CGFloat = 26
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
-        let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
-            fill.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: side, height: side)).fill()
-            let arm: CGFloat = 12
-            let thick: CGFloat = 2.5
-            let mid = side / 2
-            plus.setFill()
-            UIBezierPath(roundedRect: CGRect(x: mid - arm / 2, y: mid - thick / 2, width: arm, height: thick), cornerRadius: thick / 2).fill()
-            UIBezierPath(roundedRect: CGRect(x: mid - thick / 2, y: mid - arm / 2, width: thick, height: arm), cornerRadius: thick / 2).fill()
-        }
-        return image.withRenderingMode(.alwaysOriginal)
+    /// 看有沒有新拿到的成就。有視窗開著時先不跳，等下次（收記一筆的視窗、換頁、再記一筆）再看；
+    /// 沒慶祝過的會留著，不會漏掉。
+    private func checkAchievements() {
+        guard !showEntry, !hasPresentedScreen else { return }
+        AchievementCenter.shared.check(model.achievements)
     }
 
-    /// 要開記一筆（開 app、小工具、控制中心、分頁列那格）。已經有別的畫面開著就不打斷，免得填到一半的不見。
+    /// 要開記一筆（開 app、小工具、控制中心、主畫面的大按鈕）。已經有別的畫面開著就不打斷，免得填到一半的不見。
     private func openEntryIfAsked() {
         let request = EntryRequest.shared
         guard request.asked else { return }

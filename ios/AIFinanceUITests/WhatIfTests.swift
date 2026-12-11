@@ -55,27 +55,6 @@ final class WhatIfTests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    /// 系統原生分頁列的「分析」。CI 的模擬器偶爾吃掉第一下，沒選中就再點，最多三次。
-    private func openAnalysis() {
-        let tab = app.tabBars.buttons["分析"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            tab.tap()
-            if tab.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
-        }
-        XCTAssertTrue(any("analysisTotal").waitForExistence(timeout: 30))
-    }
-
-    /// 標題下面那一排。
-    private func choose(_ title: String) {
-        // 找不到那一排的名字時，退回用字找按鈕。
-        let control = app.segmentedControls["analysisMode"]
-        let button = control.waitForExistence(timeout: 30) ? control.buttons[title] : app.buttons[title].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 30))
-        button.tap()
-    }
-
     /// 往下捲到看得到、按得到為止。
     private func scrollTo(_ element: XCUIElement) {
         for _ in 0..<6 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
@@ -93,10 +72,9 @@ final class WhatIfTests: XCTestCase {
         query.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
     }
 
-    /// 到分析頁、切到「還能花」。
+    /// 到預算頁（多米 2026-12-10：還能花從分析頁搬到側邊選單的「預算」）。
     private func openBudgetMode() {
-        openAnalysis()
-        choose("還能花")
+        app.goTo("budget")
         XCTAssertTrue(any("budgetHero").waitForExistence(timeout: 30))
     }
 
@@ -106,12 +84,8 @@ final class WhatIfTests: XCTestCase {
         let entry = app.buttons["whatIfEntry"]
         XCTAssertTrue(entry.waitForExistence(timeout: 30))
         scrollTo(entry)
-        // 分頁列浮在內容上面。那一列壓在它附近時，點下去會點到分頁列的「記一筆」（大字時遇過），
-        // 所以先捲到螢幕上面三分之二再點。
-        let limit = app.windows.firstMatch.frame.height * 0.66
-        for _ in 0..<4 where entry.frame.maxY > limit { app.swipeUp(velocity: .slow) }
         entry.tap()
-        // 第一下被吃掉、還停在分析頁，就再點一次。
+        // 第一下被吃掉、還停在預算頁，就再點一次。
         let save = app.buttons["whatIfSave"]
         if !save.waitForExistence(timeout: 10), entry.exists, entry.isHittable { entry.tap() }
         XCTAssertTrue(save.waitForExistence(timeout: 30))
@@ -159,10 +133,10 @@ final class WhatIfTests: XCTestCase {
         XCTAssertTrue(wait("whatIfSave", contains: "NT$33,500"))
         settledShot("108-如果少花一點-關固定支出")
 
-        // 存成每月預算：視窗關掉，回到分析頁，底下出一則提示。
+        // 存成每月預算：視窗關掉，回到預算頁，底下出一則提示。
         app.buttons["whatIfSave"].tap()
         XCTAssertTrue(disappears(app.buttons["whatIfSave"], timeout: 30), "存好之後視窗要關掉")
-        XCTAssertTrue(any("budgetHero").waitForExistence(timeout: 30), "關掉後回到分析頁")
+        XCTAssertTrue(any("budgetHero").waitForExistence(timeout: 30), "關掉後回到預算頁")
         XCTAssertTrue(wait("toastText", contains: "每月預算改成 NT$33,500"))
         settledShot("109-如果少花一點-存成預算")
     }

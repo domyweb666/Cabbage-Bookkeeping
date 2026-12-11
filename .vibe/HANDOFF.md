@@ -1,7 +1,18 @@
-# Handoff: QC-0015 畫面六項與效能三項已併 main（PR #6），功能提議等多米選
+# Handoff: 白菜記帳改版（主畫面＋側邊選單、預算提醒、分析頁收簡單、分類預算、成就），分支 redesign-home-1210
 
-> 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
+> 更新：2026-12-11｜分支 redesign-home-1210｜草稿 PR #7
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
+
+
+## 2026-12-10 晚上 改版（redesign-home-1210）：主畫面加側邊選單、記帳預算提醒、分析頁收簡單、分類預算、成就
+
+- 來源：多米 12-10 給的十一個 app 清單第 4 點（白菜記帳）。在 thread 裡逐點寫了理解，多米回「你都理解對，都ok」。
+- 做了：拿掉一次性；分類格分大類上色、間距加大；買了什麼移到金額下面；連續記帳跟日期同一排；記一筆金額下面講記完還能花或超出多少（`entryBudgetHint`）；拿掉分頁列，主畫面加側邊選單（`SideMenu.swift`，`menuButton`、`menu_<頁>`）；頁面只留細頂列（`PageTopBar`）；主畫面大顆記一筆（`homeEntry`）、提醒（`homeReminder`）；長按改預算、改刪一筆；查某一天「記在這一天」（`dayLookupAdd`）；當月分類預算（`Budget.categoryId`）；分析頁只留月份、一句話、一張圖（長條、圓餅、月曆）、分類預算；預算頁（還能花、每天、分類預算、固定支出、存錢）；成就（FinanceCore `Achievements.swift` 通用模型＋`BaicaiAchievements`，畫面 `Features/Achievements/`，可搬到 VeggieKit）。
+- 畫面測試：換頁改走 `MenuNavigation.swift` 的 `app.goTo(...)`、`app.openEntryFromHome()`；新測試 `HomeRedesignTests.swift`（截圖 120–125）。
+- 多米 12-10 說做好後上傳 TestFlight。
+- 12-11：CI 48879352916（8094176）全綠。最後修的兩件：從推進去的頁換頁要先返回（`goTo` 的 `backToTopPage`）；成就小卡只留最外層一張，記一筆視窗開著時不跳、收好才跳（存在手機上的第一筆會卡住視窗），測試 `testFirstRecordShowsAchievementAfterTheSheetCloses`（截圖 126）。
+- TestFlight workflow 只准 main（`ios/ci/require_ready.sh`），要上傳得先合併 PR #7。等多米說要合併。
+- 子代理自己定的（多米沒說，可以改）：成就只算自己手記的；畫面測試預設不跳成就（`-achievements` 才跳）；分析頁拿掉月初回顧、最大的三筆、最近幾個月；存錢卡移到預算頁。
 
 ## 2026-12-09 TestFlight 0.2.0（9）已上傳（main 3b38384，run 48323819868）：只比（8）多提示條細線陰影，等多米真機
 

@@ -47,10 +47,10 @@ final class LedgerModel {
     /// 明細的每一天。紀錄變了才重排，不在每次重畫時排（效能，2026-11-26）。
     private(set) var sections: [DaySection] = []
 
-    // 全部帳本的資料。只在這個檔裡用，畫面拿上面那幾個。
+    // 全部帳本的資料。只在這個檔裡改，畫面拿上面那幾個；成就看全部帳本（LedgerModel+Achievements）。
     /// 全部帳本的紀錄。要被觀察：匯出鈕、帳本選單上的金額看的是它。
-    private var allTransactions: [Txn] = []
-    @ObservationIgnored private var allBudgets: [Budget] = []
+    private(set) var allTransactions: [Txn] = []
+    @ObservationIgnored private(set) var allBudgets: [Budget] = []
     @ObservationIgnored private var allFixed: [FixedExpense] = []
     /// 存過的帳本，刪掉的也在。
     @ObservationIgnored private var savedLedgers: [Ledger] = []
@@ -240,11 +240,12 @@ final class LedgerModel {
         }
     }
 
-    /// 訂這個月起的預算。0 代表不訂。
-    func setBudget(_ amount: Int) -> Bool {
+    /// 訂這個月起的預算。0 代表不訂。給了分類就是那一類的預算（多米 2026-12-10）。
+    func setBudget(_ amount: Int, category: UUID? = nil) -> Bool {
         guard !loadFailed else { return false }
         let budget = Budget(
-            month: days.monthStart(of: today), amount: amount, createdAt: Date(), ledgerId: currentLedgerId
+            month: days.monthStart(of: today), amount: amount, createdAt: Date(), ledgerId: currentLedgerId,
+            categoryId: category
         )
         do {
             try store.save(budget)

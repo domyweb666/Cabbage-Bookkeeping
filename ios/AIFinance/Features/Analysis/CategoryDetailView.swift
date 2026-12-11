@@ -55,9 +55,11 @@ struct CategoryDetailView: View {
 }
 
 /// 訂每月預算。從這個月起生效，之前的月份不變。
+/// 給了分類就是訂那一類的預算（多米 2026-12-10：當月分類預算），畫面一樣，只是不放固定支出那一列。
 struct BudgetSheet: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    var category: TxCategory?
 
     @State private var text = ""
     /// 打開時的金額，用來看有沒有動過。
@@ -75,7 +77,7 @@ struct BudgetSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Gap.group) {
                     // 過去實際花多少，放在要決定的這一刻。
-                    Text(AnalysisText.budgetHint(model.monthlyRange))
+                    Text(hint)
                         .font(Typo.subheadline.font)
                         .foregroundStyle(Theme.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -91,7 +93,7 @@ struct BudgetSheet: View {
                     .font(Typo.title2.font.weight(.regular).monospacedDigit())
                     .card()
 
-                    fixedRow
+                    if category == nil { fixedRow }
 
                     if hadBudget {
                         Button(Words.Budget.clear) { save(0) }
@@ -104,7 +106,7 @@ struct BudgetSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle(Words.Budget.title)
+            .navigationTitle(category.map { Words.Budget.categoryTitle($0.name) } ?? Words.Budget.title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $showFixed) {
                 FixedListView()
@@ -131,7 +133,8 @@ struct BudgetSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .onAppear {
-            if let current = Budget.amount(for: model.days.monthStart(of: model.today), in: model.budgets) {
+            let month = model.days.monthStart(of: model.today)
+            if let current = Budget.amount(for: month, category: category?.id, in: model.budgets) {
                 text = String(current)
                 savedText = text
                 hadBudget = true
@@ -169,7 +172,14 @@ struct BudgetSheet: View {
         }
     }
 
+    /// 每月預算看平常一個月花多少；分類預算看這一類這個月花了多少。
+    private var hint: String {
+        guard let category else { return AnalysisText.budgetHint(model.monthlyRange) }
+        let spent = model.report(month: model.today).categories.first { $0.category.id == category.id }?.total ?? 0
+        return Words.Budget.categoryHint(category.name, spent: spent)
+    }
+
     private func save(_ amount: Int) {
-        if model.setBudget(amount) { dismiss() } else { saveFailed = true }
+        if model.setBudget(amount, category: category?.id) { dismiss() } else { saveFailed = true }
     }
 }

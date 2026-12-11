@@ -2,8 +2,10 @@ import FinanceCore
 import SwiftUI
 import UIKit
 
-/// 明細分頁：月份、本月支出、每天的明細。記一筆在分頁列（2026-11-28）。點月份跳月曆查某一天。
-/// 有兩本以上的帳時，月份旁邊多一顆換帳本；有在存錢時，總額卡下面多一條存錢。
+/// 主畫面（多米 2026-12-10：「我要有個主畫面」）。打開 app 就在這裡，由上到下：
+/// 一條細的頂列（選單鈕、月份、換帳本）→ 這個月花了多少、還能花多少、超出或還剩的提醒 → 分類預算 → 存錢 → 每天的明細
+/// → 最下面一顆醒目的「記一筆」。不放大字標題。
+/// 長按：上面那張卡改每月預算，分類預算那一列改那一類，一筆紀錄改或刪。點月份跳月曆查某一天。
 struct LedgerView: View {
     @Environment(LedgerModel.self) private var model
 
@@ -19,9 +21,10 @@ struct LedgerView: View {
         VStack(spacing: 0) {
             // 讀不出來的時候不顯示總數，0 元是錯的。
             if model.loadFailed {
+                topBar
                 EmptyMessage(title: Words.Failure.loadTitle, message: Words.Failure.loadMessage)
             } else {
-                title
+                topBar
                 if model.isEmpty {
                     summary
                         .card()
@@ -39,11 +42,12 @@ struct LedgerView: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
-        // 刪一筆、改一筆後的提示條（含復原），下面是橫幅廣告。兩個都沒有時不佔位置。
+        // 提示條（含復原）、記一筆、橫幅廣告。
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Gap.group) {
                 ToastSlot()
                     .padding(.horizontal, Gap.screenMargin)
+                if !model.loadFailed { entryButton }
                 AdSlot()
             }
             .padding(.vertical, Gap.group)
@@ -56,29 +60,19 @@ struct LedgerView: View {
         .sheet(isPresented: $showDayLookup) { DayLookupSheet() }
     }
 
-    /// 現在是哪個月。固定在上面，總額那張卡跟著捲。兩本以上時右邊是換帳本那顆，字放大排不下就放到下一排。
-    private var title: some View {
-        Group {
-            if model.hasManyLedgers {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: Gap.item) {
-                        monthTitle
-                        Spacer(minLength: Gap.item)
-                        LedgerChip { showNewLedger = true }
-                    }
-                    VStack(alignment: .leading, spacing: Gap.item) {
-                        monthTitle
-                        LedgerChip { showNewLedger = true }
-                    }
-                }
-            } else {
-                monthTitle
+    /// 最上面一條：選單鈕、月份（點了查某一天）、兩本以上時換帳本。
+    private var topBar: some View {
+        HStack(spacing: Gap.item) {
+            MenuButton()
+            monthTitle
+            Spacer(minLength: Gap.item)
+            if model.hasManyLedgers, !model.loadFailed {
+                LedgerChip { showNewLedger = true }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Gap.screenMargin)
-        .padding(.top, Gap.pageTop)
-        .padding(.bottom, Gap.group)
+        .padding(.horizontal, Gap.screenMargin - Gap.item)
+        .frame(minHeight: Metric.touch)
+        .padding(.bottom, Gap.item)
     }
 
     /// 點一下跳月曆，查某一天花了多少。旁邊的小箭頭讓人看得出點得下去。
@@ -87,17 +81,16 @@ struct LedgerView: View {
             model.refreshToday()
             showDayLookup = true
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Gap.item) {
-                Text(Days.shortMonth(of: model.today))
-                    .font(Typo.largeTitle.font)
+            HStack(alignment: .firstTextBaseline, spacing: Gap.tight) {
+                Text(model.days.monthTitle(of: model.today))
+                    .font(Typo.headline.font)
                     .foregroundStyle(Theme.primaryText)
-                Text(String(model.today.prefix(4)))
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
                 Image(systemName: "chevron.down")
-                    .font(Typo.subheadline.font.weight(.semibold))
+                    .font(Typo.footnote.font.weight(.semibold))
                     .foregroundStyle(Theme.accent)
             }
+            .frame(minHeight: Metric.touch)
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)
@@ -109,13 +102,56 @@ struct LedgerView: View {
         .accessibilityIdentifier("monthTitle")
     }
 
+    /// 記一筆：主畫面最下面、整排寬的實心按鈕，一眼就找得到（多米 2026-12-10：記一筆得凸顯一點）。
+    private var entryButton: some View {
+        Button {
+            Haptics.selected()
+            EntryRequest.shared.ask()
+        } label: {
+            Label(Words.Menu.entry, systemImage: "plus")
+                .font(Typo.title3.font.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: Theme.Part.entryButton)
+                .primaryFill()
+                .clipShape(Capsule())
+                .shadow(color: Theme.accent.opacity(Theme.entryGlow), radius: Gap.group, y: Gap.tight)
+        }
+        .buttonStyle(.press)
+        .padding(.horizontal, Gap.screenMargin)
+        .accessibilityIdentifier("homeEntry")
+    }
+
     @ViewBuilder
     private var summary: some View {
         let report = model.home
-        if report.budget == nil, !model.isEmpty {
-            summaryWithoutBudget(report)
-        } else {
-            summaryFigures(report)
+        VStack(alignment: .leading, spacing: Gap.group) {
+            if report.budget == nil, !model.isEmpty {
+                summaryWithoutBudget(report)
+            } else {
+                summaryFigures(report)
+            }
+            if let budget = report.budget { reminder(budget) }
+        }
+        .contentShape(Rectangle())
+        // 長按改每月預算（多米 2026-12-10）。
+        .contextMenu {
+            Button(report.budget == nil ? Words.Analysis.setBudget : Words.Budget.editMonthly, systemImage: "target") {
+                showBudget = true
+            }
+        }
+    }
+
+    /// 進度條和一句提醒：還能花多少、每天多少，或已經超出多少（多米 2026-12-10）。
+    private func reminder(_ budget: BudgetStatus) -> some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            BudgetProgress(
+                fraction: budget.budget > 0 ? Double(budget.spent + budget.reserved) / Double(budget.budget) : 1,
+                isOver: budget.left < 0
+            )
+            Text(Words.Home.reminder(budget))
+                .font(Typo.subheadline.font)
+                .foregroundStyle(budget.left < 0 ? Theme.destructive : Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("homeReminder")
         }
     }
 
@@ -169,7 +205,7 @@ struct LedgerView: View {
                 HStack {
                     caption(Words.Ledger.monthTotal)
                     Spacer(minLength: Gap.group)
-                    if let budget = report.budget { caption(AnalysisText.homeBudgetLabel(budget)) }
+                    if let budget = report.budget { caption(Words.Home.budgetLabel(budget)) }
                 }
                 HStack(alignment: .firstTextBaseline) {
                     monthAmount(report)
@@ -184,7 +220,7 @@ struct LedgerView: View {
                 }
                 if let budget = report.budget {
                     VStack(alignment: .leading, spacing: Gap.tight) {
-                        caption(AnalysisText.homeBudgetLabel(budget))
+                        caption(Words.Home.budgetLabel(budget))
                         budgetAmount(budget)
                     }
                 }
@@ -193,7 +229,7 @@ struct LedgerView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            Words.Ledger.monthSpoken(total: report.expense, budget: report.budget.map(AnalysisText.homeBudget))
+            Words.Ledger.monthSpoken(total: report.expense, budget: report.budget.map(Words.Home.reminder))
         )
         .accessibilityIdentifier("monthTotal")
     }
@@ -210,10 +246,14 @@ struct LedgerView: View {
             .minimumScaleFactor(0.6)
     }
 
+    /// 右邊的大數字：還能花多少；超過了改顯示超出多少，用提醒色。
     private func budgetAmount(_ budget: BudgetStatus) -> some View {
-        let amount = AnalysisText.homeBudgetAmount(budget)
-        return AmountText(text: Money.grouped(amount), value: amount, color: Theme.accentStrong, font: Typo.title3.font)
-            .lineLimit(1)
+        let amount = abs(budget.left)
+        return AmountText(
+            text: Money.grouped(amount), value: amount,
+            color: budget.left < 0 ? Theme.destructive : Theme.accentStrong, font: Typo.title3.font
+        )
+        .lineLimit(1)
     }
 
     /// 點存錢那一條打開的頁。
@@ -233,11 +273,22 @@ struct LedgerView: View {
 
     private var list: some View {
         let sections = model.sections
+        let categoryBudgets = model.categoryBudgets()
         return List {
             Section {
                 summary.listRowInsets(
                     EdgeInsets(top: Gap.cardPad, leading: Gap.cardPad, bottom: Gap.cardPad, trailing: Gap.cardPad)
                 )
+            }
+            // 有訂分類預算才出現（多米 2026-12-10：當月分類預算）。
+            if !categoryBudgets.isEmpty {
+                Section {
+                    CategoryBudgetCard(showsWhenEmpty: false, isCard: false)
+                        .listRowInsets(
+                            EdgeInsets(top: Gap.cardPad, leading: Gap.cardPad, bottom: Gap.cardPad, trailing: Gap.cardPad)
+                        )
+                }
+                .listSectionSpacing(Gap.group)
             }
             if let progress = model.savings {
                 Section {
@@ -257,6 +308,11 @@ struct LedgerView: View {
                             TxnRow(item: item)
                         }
                         .buttonStyle(.row)
+                        // 長按改或刪（多米 2026-12-10）。
+                        .contextMenu {
+                            Button(Words.Ledger.edit, systemImage: "pencil") { editing = item }
+                            Button(Words.Ledger.delete, systemImage: "trash", role: .destructive) { model.delete(item) }
+                        }
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
                                 model.delete(item)
@@ -349,8 +405,6 @@ struct TxnRow: View {
         if let dayText { parts.append(dayText) }
         if !item.note.isEmpty, dayText == nil { parts.append(category.name) }
         if let source = AnalysisText.source(of: item) { parts.append(source) }
-        // 每年固定的一定是一次性，不重複寫。
-        if item.isOneOff, item.fixed?.isYearly != true { parts.append(Words.Ledger.oneOff) }
         return parts.joined(separator: " · ")
     }
 

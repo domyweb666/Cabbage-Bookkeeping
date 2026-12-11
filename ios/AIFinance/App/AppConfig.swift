@@ -19,6 +19,8 @@ struct AppConfig {
     let showsAds: Bool
     /// 開 app 時自動彈出記一筆。畫面測試要從別頁開始時帶 -noAutoEntry 關掉。
     let autoEntry: Bool
+    /// 拿到成就時跳小卡。畫面測試預設不跳，免得蓋住上面的按鈕；要看帶 -achievements。
+    let showsAchievements: Bool
 
     static let current: AppConfig = {
         #if DEBUG
@@ -40,7 +42,8 @@ struct AppConfig {
             today: value(after: "-today"),
             toastSeconds: arguments.contains("-slowToast") ? 60 : 5,
             showsAds: !inMemory || arguments.contains("-showAds"),
-            autoEntry: !arguments.contains("-noAutoEntry")
+            autoEntry: !arguments.contains("-noAutoEntry"),
+            showsAchievements: !inMemory || arguments.contains("-achievements")
         )
     }()
 }

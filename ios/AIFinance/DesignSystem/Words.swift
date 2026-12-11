@@ -23,11 +23,29 @@ enum Words {
     static let ok = "好"
     static let currency = "NT$"
 
-    enum Tab {
-        static let entry = "記一筆"
-        static let ledger = "明細"
+    /// 主畫面的提醒（多米 2026-12-10：記帳裡要提醒超出或還剩多少能花）。
+    enum Home {
+        static func budgetLabel(_ status: BudgetStatus) -> String { status.left < 0 ? "超出預算" : "還能花" }
+        static func reminder(_ status: BudgetStatus) -> String {
+            if status.left < 0 { return "這個月已經超出預算 \(Money.format(-status.left))。" }
+            if let perDay = status.perDay {
+                return "還能花 \(Money.format(status.left))，剩 \(status.daysLeft) 天，每天約 \(Money.format(perDay))。"
+            }
+            return "還能花 \(Money.format(status.left))。"
+        }
+    }
+
+    /// 側邊選單（多米 2026-12-10，取代下面的分頁列）。
+    enum Menu {
+        static let appName = "白菜記帳"
+        static let home = "主畫面"
         static let analysis = "分析"
+        static let budget = "預算"
+        static let achievements = "成就"
         static let settings = "設定"
+        static let open = "打開選單"
+        static let close = "收起選單"
+        static let entry = "記一筆"
     }
 
     enum Failure {
@@ -56,8 +74,8 @@ enum Words {
         static let emptyTitle = "還沒有紀錄"
         static let emptyMessage = "按下面的「記一筆」，選金額和分類就好。"
         static let delete = "刪除"
+        static let edit = "修改"
         static let otherCategory = "其他"
-        static let oneOff = "一次性"
 
         static func deleted(_ title: String) -> String { "已刪除「\(title)」" }
 
@@ -85,7 +103,13 @@ enum Words {
             case .income: return "哪裡來的？"
             }
         }
-        static let oneOffOn = "一次性，不跟平常比"
+        /// 金額下面的提醒（多米 2026-12-10）。
+        static func budgetAfter(_ left: Int) -> String {
+            left < 0 ? "記完超出預算 \(Money.format(-left))" : "記完還能花 \(Money.format(left))"
+        }
+        static func categoryAfter(_ name: String, _ left: Int) -> String {
+            left < 0 ? "\(name)超出 \(Money.format(-left))" : "\(name)還剩 \(Money.format(left))"
+        }
         /// 勾著的時候，記下之後留在記一筆接著記（多米 2026-12-09）。
         static let continuous = "連續記帳"
         static let continuousHint = "勾起來，記下之後留在這一頁，接著記下一筆"
@@ -168,6 +192,34 @@ enum Words {
         static let save = "存預算"
         static let clear = "不訂預算"
         static let fixedHint = "房租、保費這種固定的設一次，還能花會先扣掉。"
+
+        /// 當月分類預算（多米 2026-12-10）。
+        static func categoryTitle(_ name: String) -> String { "\(name)的預算" }
+        static func categoryHint(_ name: String, spent: Int) -> String {
+            "這個月\(name)花了 \(Money.format(spent))。訂了之後從這個月起每個月都用這個數字。"
+        }
+        static let categorySection = "分類預算"
+        static let addCategory = "加一個分類預算"
+        static let pickCategory = "要訂哪一類？"
+        static func left(_ amount: Int) -> String { "還剩 \(Money.format(amount))" }
+        static func over(_ amount: Int) -> String { "超出 \(Money.format(amount))" }
+        static func used(_ spent: Int, of budget: Int) -> String { "\(Money.grouped(spent)) / \(Money.grouped(budget))" }
+        static let edit = "改預算"
+        static let editMonthly = "改每月預算"
+    }
+
+    /// 成就（多米 2026-12-10）。成就的名字和說明在 FinanceCore/Achievements.swift。
+    enum Achievements {
+        static let title = "成就"
+        static let new = "新成就"
+        static let unlocked = "拿到了"
+        static func summary(_ count: Int, of total: Int) -> String { "拿到 \(count) 個，一共 \(total) 個" }
+        static func progress(_ item: Achievement) -> String {
+            item.unit.isEmpty ? "還沒拿到" : "\(min(item.progress, item.goal)) / \(item.goal) \(item.unit)"
+        }
+        static func spoken(_ item: Achievement) -> String {
+            "\(item.title)，\(item.isUnlocked ? unlocked : progress(item))，\(item.detail)"
+        }
     }
 
     /// 如果少花一點：從分析頁「還能花」那張卡進去（多米 2026-12-09）。
