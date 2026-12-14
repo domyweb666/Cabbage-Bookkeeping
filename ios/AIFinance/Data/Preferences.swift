@@ -25,5 +25,7 @@ enum Preferences {
         UserDefaults.standard.removeObject(forKey: ledgerKey)
         UserDefaults.standard.removeObject(forKey: AnalysisMode.storageKey)
         UserDefaults.standard.removeObject(forKey: ContinuousEntry.storageKey)
+        // 成就拿到的、看過的、匯出過幾次也一起清（多米 2026-12-15）：清除所有資料之後成就歸零。
+        AchievementCenter.shared.forget()
     }
 }

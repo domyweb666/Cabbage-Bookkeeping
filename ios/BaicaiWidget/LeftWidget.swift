@@ -195,7 +195,7 @@ enum WidgetLook {
     static let minScale: CGFloat = 0.5
 }
 
-/// 小工具上的字。標題（還能花、預算、本月支出）從 FinanceCore 拿。
+/// 小工具上的字。標題（還能花、超出、本月支出）從 FinanceCore 拿。
 enum WidgetWords {
     static let name = "還能花多少"
     static let about = "看這個月還能花多少，點一下就記一筆。"

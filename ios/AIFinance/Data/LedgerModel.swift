@@ -47,10 +47,10 @@ final class LedgerModel {
     /// 明細的每一天。紀錄變了才重排，不在每次重畫時排（效能，2026-11-26）。
     private(set) var sections: [DaySection] = []
 
-    // 全部帳本的資料。只在這個檔裡用，畫面拿上面那幾個。
+    // 全部帳本的資料。畫面拿上面那幾個；LedgerModel+ 開頭的檔（預算、排序、成就）會用到這幾個。
     /// 全部帳本的紀錄。要被觀察：匯出鈕、帳本選單上的金額看的是它。
-    private var allTransactions: [Txn] = []
-    @ObservationIgnored private var allBudgets: [Budget] = []
+    var allTransactions: [Txn] = []
+    @ObservationIgnored var allBudgets: [Budget] = []
     @ObservationIgnored private var allFixed: [FixedExpense] = []
     /// 存過的帳本，刪掉的也在。
     @ObservationIgnored private var savedLedgers: [Ledger] = []
@@ -58,7 +58,7 @@ final class LedgerModel {
     /// 帳本選單上每本這個月花多少。紀錄變了就丟掉。
     @ObservationIgnored private var cachedLedgerTotals: [UUID: Int] = [:]
 
-    @ObservationIgnored private let store: LocalStore
+    @ObservationIgnored let store: LocalStore
     @ObservationIgnored private(set) var days = Days.local
     /// 最後一次給小工具的。一樣就不再送。外層 nil 是還沒送過。
     @ObservationIgnored private var published: WidgetSnapshot??
@@ -94,8 +94,12 @@ final class LedgerModel {
     }
 
     func refreshToday() {
-        days = Days.local
-        today = AppConfig.current.today ?? days.day(of: Date())
+        let now = Days.local
+        let day = AppConfig.current.today ?? now.day(of: Date())
+        // 日子和時區都沒變就不重排、不重算：開記一筆前會叫一次，重算會讓彈出來那一下頓住。
+        guard day != today || now.timeZone != days.timeZone else { return }
+        days = now
+        today = day
         changed()
         postFixed()
         publish()
@@ -154,7 +158,7 @@ final class LedgerModel {
     }
 
     /// 紀錄、預算、固定支出、分類、帳本或今天變了就呼叫：挑出目前那本的，明細重排，算過的數字丟掉。
-    private func changed() {
+    func changed() {
         ledgerList = Ledgers.alive(savedLedgers)
         // 上次那本被刪了（或資料壞了），回到第一本。
         if !ledgerList.contains(where: { $0.id == currentLedgerId }) {
@@ -240,24 +244,7 @@ final class LedgerModel {
         }
     }
 
-    /// 訂這個月起的預算。0 代表不訂。
-    func setBudget(_ amount: Int) -> Bool {
-        guard !loadFailed else { return false }
-        let budget = Budget(
-            month: days.monthStart(of: today), amount: amount, createdAt: Date(), ledgerId: currentLedgerId
-        )
-        do {
-            try store.save(budget)
-            allBudgets.append(budget)
-            changed()
-            publish()
-            Haptics.saved()
-            return true
-        } catch {
-            fail(Words.Failure.saveToast)
-            return false
-        }
-    }
+    // 訂預算（setBudget、saveBudgets）搬到 LedgerModel+Budget.swift（2026-12-15）。
 
     /// 補一段空窗的大概。記在「其他」，日期是那一段的最後一天。
     func addEstimate(range: DayRange, amount: Int) -> Bool {
@@ -337,7 +324,7 @@ final class LedgerModel {
         }
     }
 
-    private func write(_ row: Txn) -> Bool {
+    func write(_ row: Txn) -> Bool {
         guard !loadFailed else {
             fail(Words.Failure.loadToast)
             return false
@@ -359,7 +346,7 @@ final class LedgerModel {
     }
 
     /// 小工具看的那一份。讀不出來的時候給空的，免得它一直顯示舊的數字。
-    private func publish() {
+    func publish() {
         let next = loadFailed
             ? nil
             : WidgetSnapshot(today: today, transactions: transactions, budgets: budgets, fixed: fixed, savings: savings)
@@ -376,12 +363,12 @@ final class LedgerModel {
         show(Toast(message: message))
     }
 
-    private func fail(_ message: String) {
+    func fail(_ message: String) {
         Haptics.failed()
         show(Toast(message: message))
     }
 
-    private func show(_ toast: Toast) {
+    func show(_ toast: Toast) {
         self.toast = toast
         Task { [id = toast.id] in
             try? await Task.sleep(nanoseconds: AppConfig.current.toastSeconds * 1_000_000_000)

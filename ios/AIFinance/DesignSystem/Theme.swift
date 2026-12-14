@@ -66,6 +66,8 @@ enum Theme {
         static let cell: CGFloat = 56
         static let cellIconWidth: CGFloat = 48
         static let cellIconHeight: CGFloat = 32
+        /// 分類格裡圖示和字的距離。32 + 6 + 一行小字 18 = 56，剛好一格（多米 2026-12-15：格子太擠）。
+        static let cellGap: CGFloat = 6
         /// 分類色塊。
         static let badge: CGFloat = 40
         /// 還沒選分類時的虛線框。
@@ -74,6 +76,12 @@ enum Theme {
         static let keySide: CGFloat = 96
         /// 導覽列中間的支出／收入切換。
         static let kindPicker: CGFloat = 160
+        /// 成就的圖章：成就頁格子裡的、詳情上的大顆、橫幅上的小顆（多米 2026-12-15）。
+        static let stamp: CGFloat = 72
+        static let stampLarge: CGFloat = 144
+        static let stampSmall: CGFloat = 44
+        /// 新拿到還沒看過的小紅點。
+        static let dot: CGFloat = 8
     }
 }
 
@@ -83,6 +91,8 @@ enum Motion {
     static let press = Animation.snappy(duration: 0.15)
     static let change = Animation.snappy(duration: 0.25)
     static let changeReduced = Animation.easeInOut(duration: 0.2)
+    /// 拿到成就的橫幅從上面滑下來、收回去。減少動態時改用 changeReduced 淡入淡出。
+    static let banner = Animation.snappy(duration: 0.35)
     static let pressScale: CGFloat = 0.96
     static let pressOpacity: Double = 0.85
 }

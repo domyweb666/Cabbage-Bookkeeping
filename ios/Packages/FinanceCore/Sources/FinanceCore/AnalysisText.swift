@@ -208,18 +208,20 @@ public enum AnalysisText {
         return "下一次記在 \(parts[0]) 年 \(parts[1]) 月 \(parts[2]) 日。"
     }
 
-    /// F2 首頁本月支出下面的小字。多花的時候不在首頁說，改顯示預算金額。
+    /// F2 明細頁本月支出旁邊那一句，小工具也用。還有剩講還能花多少，超出就講超出多少。
+    /// 以前超出時改顯示預算金額，多米 2026-12-15 說「預算 20,000」看不出已經超出一萬八，改成直接講。
     public static func homeBudget(_ status: BudgetStatus) -> String {
         "\(homeBudgetLabel(status)) \(Money.format(homeBudgetAmount(status)))"
     }
 
-    /// 記帳頁把標籤和數字分開排。超過預算時不講超過，改顯示預算。
+    /// 明細頁把標籤和數字分開排。
     public static func homeBudgetLabel(_ status: BudgetStatus) -> String {
-        status.left >= 0 ? "還能花" : "預算"
+        status.isOver ? "超出" : "還能花"
     }
 
+    /// 還能花多少，或超出多少。都是正的數字。
     public static func homeBudgetAmount(_ status: BudgetStatus) -> Int {
-        status.left >= 0 ? status.left : status.budget
+        abs(status.left)
     }
 }
 
@@ -313,5 +315,46 @@ extension AnalysisText {
     /// K1 合起來的那一塊。不叫「其他」，免得跟「其他」這個分類搞混。
     public static func restSlice(_ count: Int) -> String {
         "其餘 \(count) 類"
+    }
+}
+
+// MARK: - 預算（L，2026-12-15）
+
+extension AnalysisText {
+    /// L1 明細頁總額卡最下面那一行。
+    public static func homeBudgetTotal(_ status: BudgetStatus) -> String {
+        "預算 \(Money.format(status.budget))"
+    }
+
+    /// L2 分類預算那一列右邊：還剩多少，或超出多少。
+    public static func categoryBudgetLeft(_ status: CategoryBudgetStatus) -> String {
+        status.isOver ? "超出 \(Money.format(-status.left))" : "還剩 \(Money.format(status.left))"
+    }
+
+    /// L3 進度條下面的小字。
+    public static func categoryBudgetDetail(_ status: CategoryBudgetStatus) -> String {
+        "花了 \(Money.format(status.spent))／預算 \(Money.format(status.budget))"
+    }
+
+    /// L4 讀螢幕的人聽到的一列：飲食，超出 NT$670，花了 NT$6,670，預算 NT$6,000。
+    public static func categoryBudgetSpoken(_ status: CategoryBudgetStatus) -> String {
+        let name = status.category.name
+        let spent = "花了 \(Money.format(status.spent))"
+        return "\(name)，\(categoryBudgetLeft(status))，\(spent)，預算 \(Money.format(status.budget))"
+    }
+
+    /// L5 預算視窗每一類名字下面的小字。
+    public static func budgetSpent(_ amount: Int) -> String {
+        amount > 0 ? "這個月花了 \(Money.format(amount))" : "這個月還沒花"
+    }
+
+    /// L6 預算視窗「整個月」沒填，但有填分類時。
+    public static func budgetFromCategories(_ sum: Int) -> String {
+        "沒填就用分類加起來的 \(Money.format(sum))。"
+    }
+
+    /// L7 整個月填得比各類加起來少。提醒一句，不擋。
+    public static func budgetBelowCategories(sum: Int, over: Int) -> String {
+        "分類加起來 \(Money.format(sum))，比整個月多 \(Money.format(over))。"
     }
 }

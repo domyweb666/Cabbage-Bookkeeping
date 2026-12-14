@@ -183,7 +183,7 @@ final class LeftToSpendTests: XCTestCase {
         let rent = item(12000, .monthly(day: 28), from: "2026-11-01")
         let status = report([tx(9000, "2026-11-01")], budget: 20000, fixed: [rent]).budget
         XCTAssertEqual(status.map(AnalysisText.budget), "預算 NT$20,000，固定支出還差 NT$1,000。")
-        XCTAssertEqual(status.map(AnalysisText.homeBudget), "預算 NT$20,000")
+        XCTAssertEqual(status.map(AnalysisText.homeBudget), "超出 NT$1,000")
     }
 
     func testPastMonthHasNothingPending() {

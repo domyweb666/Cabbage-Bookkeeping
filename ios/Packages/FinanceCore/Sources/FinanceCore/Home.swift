@@ -10,9 +10,11 @@ public struct HomeFigures: Hashable, Sendable {
         self.budget = budget
     }
 
-    /// 小工具上的標題與數字：有預算講還能花，沒有就講本月支出。
+    /// 小工具上的標題與數字：有預算講還能花（超出就講超出多少），沒有就講本月支出。
     public var label: String { budget.map(AnalysisText.homeBudgetLabel) ?? "本月支出" }
     public var amount: Int { budget.map(AnalysisText.homeBudgetAmount) ?? expense }
+    /// 有訂預算而且已經超出。小工具要換顏色時看這個。
+    public var isOver: Bool { budget?.isOver ?? false }
 }
 
 /// 給小工具的資料。存能重算的原料，換日、換月都由小工具自己算，不用等使用者打開 app。

@@ -263,9 +263,10 @@ final class AnalysisTests: XCTestCase {
         let over = report([tx(21000, "2026-11-01")], budgets: [budget])
         XCTAssertNil(over.budget?.perDay)
         XCTAssertEqual(AnalysisText.budget(over.budget!), "預算 NT$20,000，多花了 NT$1,000。")
-        XCTAssertEqual(AnalysisText.homeBudget(over.budget!), "預算 NT$20,000")
-        XCTAssertEqual(AnalysisText.homeBudgetLabel(over.budget!), "預算")
-        XCTAssertEqual(AnalysisText.homeBudgetAmount(over.budget!), 20000)
+        // 超出時直接講超出多少（多米 2026-12-15），不再改顯示預算金額。
+        XCTAssertEqual(AnalysisText.homeBudget(over.budget!), "超出 NT$1,000")
+        XCTAssertEqual(AnalysisText.homeBudgetLabel(over.budget!), "超出")
+        XCTAssertEqual(AnalysisText.homeBudgetAmount(over.budget!), 1000)
         XCTAssertNil(report([tx(1, "2026-10-01")], month: "2026-10", budgets: [budget]).budget, "訂之前的月份沒有預算")
     }
 

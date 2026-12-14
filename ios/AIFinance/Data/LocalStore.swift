@@ -156,6 +156,19 @@ final class LocalStore {
         try commit()
     }
 
+    /// 預算視窗一次存好幾筆（整個月的和各分類的）：存不成就一筆都不留。
+    func save(_ budgets: [Budget]) throws {
+        do {
+            for budget in budgets {
+                context.insert(StoredBudget(id: budget.id, payload: try encoder.encode(budget)))
+            }
+        } catch {
+            context.rollback()
+            throw error
+        }
+        try commit()
+    }
+
     func save(_ item: FixedExpense) throws {
         try upsert(item)
         try commit()

@@ -85,10 +85,9 @@ enum Words {
             case .income: return "哪裡來的？"
             }
         }
-        static let oneOffOn = "一次性，不跟平常比"
-        /// 勾著的時候，記下之後留在記一筆接著記（多米 2026-12-09）。
+        /// 開著的時候，記下之後留在記一筆接著記（多米 2026-12-09）。
         static let continuous = "連續記帳"
-        static let continuousHint = "勾起來，記下之後留在這一頁，接著記下一筆"
+        static let continuousHint = "開著的時候，記下之後留在這一頁，接著記下一筆"
         static let delete = "刪除"
         static let deleteTitle = "刪除這筆紀錄？"
         static let deleteConfirm = "刪除這筆"

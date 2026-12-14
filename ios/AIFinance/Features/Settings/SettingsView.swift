@@ -22,13 +22,18 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            DomyPage(title: Words.Settings.title, background: Theme.background, bottomInset: 0) {
+            // 最上面不放「設定」大標（多米 2026-12-15）：分頁列已經寫了在哪一頁。
+            DomyPage(background: Theme.background, bottomInset: 0) {
                 appSection
                 generalSection
                 dataSection
                 aboutSection
-                VeggieFooter(config: config, logo: Image("AppLogo")) { model.notice($0) }
-                    .buttonStyle(.plain)
+                VeggieFooter(config: config, logo: Image("AppLogo")) {
+                    model.notice($0)
+                    // 這個回呼只有長按版本號、複製好版本資訊時才會來。有一個秘密成就看這件事。
+                    AchievementCenter.shared.recordVersionCopied()
+                }
+                .buttonStyle(.plain)
             }
             .coversStatusBar()
             .toolbar(.hidden, for: .navigationBar)
@@ -99,6 +104,9 @@ struct SettingsView: View {
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("savingsRow")
+            // 成就放這一區最後一列（多米 2026-12-15）：是紀念品，不擠到上面每天會用的幾列。
+            RowDivider()
+            AchievementsEntry()
         }
     }
 
@@ -170,6 +178,8 @@ struct SettingsView: View {
     private func export() {
         do {
             exportFile = ExportFile(url: try model.exportCSV())
+            // 匯出檔做好了，記一次（成就「留一手」）。橫幅會等分享面板收了才出來。
+            AchievementCenter.shared.recordExport()
         } catch {
             alertText = Words.Failure.export
         }

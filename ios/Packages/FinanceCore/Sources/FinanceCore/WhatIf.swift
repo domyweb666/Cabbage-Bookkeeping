@@ -156,7 +156,7 @@ public enum WhatIf {
             usualTotal: lines.reduce(0) { $0 + $1.usual },
             months: months.count,
             monthlyKeep: (income - expense) / months.count,
-            budget: Budget.amount(for: days.monthStart(of: today), in: budgets),
+            budget: Budget.monthAmount(for: days.monthStart(of: today), in: budgets),
             savingsRemaining: remaining
         )
     }

@@ -81,6 +81,10 @@ public struct BudgetStatus: Hashable, Sendable {
     /// 先留給固定支出的。
     public var reserved: Int { pending + yearlyShare }
     public var left: Int { budget - spent - reserved }
+    /// 預算用掉多少：記了的加上先留的。進度條畫這個。
+    public var used: Int { spent + reserved }
+    /// 記了的加上先留的，已經比預算多。
+    public var isOver: Bool { left < 0 }
     /// 剩下的錢分給剩下的天數。超過預算或月份已經結束就沒有。
     public var perDay: Int? { left > 0 && daysLeft > 0 ? left / daysLeft : nil }
 }
@@ -100,6 +104,8 @@ public struct MonthReport: Hashable, Sendable {
     public let observation: SpendingNote?
     public let biggest: [Txn]
     public let budget: BudgetStatus?
+    /// 有訂預算的每一類用到哪裡了，超出最多的在前。一類都沒訂就是空的。
+    public let categoryBudgets: [CategoryBudgetStatus]
     /// 一段太長的空窗，可以補一個大概的數字。
     public let gapToFill: DayRange?
 
@@ -177,6 +183,7 @@ public enum Analysis {
             ),
             biggest: biggest(of: expenses),
             budget: budget,
+            categoryBudgets: categoryBudgets(month: month, lines: lines, budgets: budgets, book: book),
             gapToFill: gapToFill(
                 rows: rows, month: month, isCurrent: isCurrent, throughDay: throughDay,
                 firstDay: alive.filter { $0.fixed == nil }.map(\.occurredOn).min()
@@ -200,11 +207,12 @@ public enum Analysis {
     }
 
     /// 還能花 = 預算 − 這個月記的（每年一次的不算）− 還沒到的每月固定 − 每年一次的十二分之一。
+    /// 預算：有訂總預算用總預算，沒訂就用各分類加起來（Budget.monthAmount）。report、記帳頁、小工具都走這裡。
     private static func budgetStatus(
         month: String, today: String, expenses: [Txn], transactions: [Txn], budgets: [Budget],
         fixed: [FixedExpense], days: Days
     ) -> BudgetStatus? {
-        guard let amount = Budget.amount(for: month, in: budgets) else { return nil }
+        guard let amount = Budget.monthAmount(for: month, in: budgets) else { return nil }
         let isCurrent = month == days.monthStart(of: today)
         let length = days.length(ofMonth: month)
         let lastDay = String(month.prefix(8)) + String(format: "%02d", length)

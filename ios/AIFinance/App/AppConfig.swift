@@ -19,6 +19,9 @@ struct AppConfig {
     let showsAds: Bool
     /// 開 app 時自動彈出記一筆。畫面測試要從別頁開始時帶 -noAutoEntry 關掉。
     let autoEntry: Bool
+    /// 拿到成就時上面滑下的橫幅。畫面測試（資料放記憶體、或帶 -wipeStore）預設不出，
+    /// 別的測試的截圖和點擊才不會被它蓋到；要看橫幅帶 -achievementBanner。成就照樣會拿到，只是不滑那一條。
+    let achievementBanner: Bool
 
     static let current: AppConfig = {
         #if DEBUG
@@ -40,7 +43,9 @@ struct AppConfig {
             today: value(after: "-today"),
             toastSeconds: arguments.contains("-slowToast") ? 60 : 5,
             showsAds: !inMemory || arguments.contains("-showAds"),
-            autoEntry: !arguments.contains("-noAutoEntry")
+            autoEntry: !arguments.contains("-noAutoEntry"),
+            achievementBanner: (!inMemory && !arguments.contains("-wipeStore"))
+                || arguments.contains("-achievementBanner")
         )
     }()
 }

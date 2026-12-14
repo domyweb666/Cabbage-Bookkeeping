@@ -51,6 +51,8 @@ struct AIFinanceApp: App {
                 switch boot {
                 case .ready(let model):
                     RootView()
+                        // 成就：資料變了重新算、拿到時從上面滑一條下來（要在 environment(model) 裡面）。
+                        .achievementsHost()
                         .environment(model)
                 case .loading(let store):
                     // 只有底色，一下子就換掉。不放「還沒有紀錄」，免得有紀錄的人先看到空的。
@@ -125,12 +127,25 @@ private struct RootView: View {
             .tabItem { Label(Words.Tab.analysis, systemImage: "chart.bar.fill") }
             .tag(Page.analysis)
         }
+        // 記一筆那一格在 UIKit 這層就不讓它被選到，分頁列不會先切過去再切回來（說明在 EntryTabGuard.swift）。
+        // 接不上的時候，下面 selection 的擋法照舊有效。
+        .background {
+            EntryTabGuard(index: Self.entryIndex) {
+                Haptics.selected()
+                EntryRequest.shared.ask()
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        // 系統標準的彈出視窗，轉場不自己寫。
         .sheet(isPresented: $showEntry) {
             EntrySheet(mode: .new) { page = .ledger }
         }
         .onAppear {
             if AppConfig.current.autoEntry, !model.loadFailed { EntryRequest.shared.ask() }
-            openEntryIfAsked()
+            // 開 app 這一次不做動畫：冷啟動時畫面還在建，升起來的動畫一定掉格。
+            // 打開 app，記一筆就已經在那裡（多米 2026-12-15）。之後從背景回來、點分頁列的照常有動畫。
+            openEntryIfAsked(animated: false)
         }
         .onChange(of: EntryRequest.shared.asked) { _, asked in
             if asked { openEntryIfAsked() }
@@ -152,7 +167,13 @@ private struct RootView: View {
         }
     }
 
+    /// 記一筆是分頁列的第幾格（從 0 算）：設定、記一筆、明細、分析。TabView 裡的順序改了，這裡要跟著改。
+    private static let entryIndex = 1
+
     /// 點分頁列：記一筆那格只彈視窗，不切過去。
+    /// 平常輪不到這裡擋：EntryTabGuard 在 UIKit 那一層就先擋掉了，選取根本不會變。
+    /// 這裡是後備（EntryTabGuard 接不上的時候）。兩邊都叫 ask() 也不會彈兩次：
+    /// ask() 只是把旗標設成 true，openEntryIfAsked 看到視窗已經開著就不再開。
     private var selection: Binding<Page> {
         Binding {
             page
@@ -195,13 +216,21 @@ private struct RootView: View {
     }
 
     /// 要開記一筆（開 app、小工具、控制中心、分頁列那格）。已經有別的畫面開著就不打斷，免得填到一半的不見。
-    private func openEntryIfAsked() {
+    /// animated 是 false 的時候直接出現，不做升起來的動畫（只有開 app 那一次）。
+    private func openEntryIfAsked(animated: Bool = true) {
         let request = EntryRequest.shared
         guard request.asked else { return }
         request.asked = false
         guard !showEntry, !hasPresentedScreen else { return }
         model.refreshToday()
-        showEntry = true
+        guard !animated else {
+            showEntry = true
+            return
+        }
+        // 寫明是 SwiftUI 的 Transaction，免得跟別的套件的同名型別搞混。
+        var quiet = SwiftUI.Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) { showEntry = true }
     }
 
     private var hasPresentedScreen: Bool {

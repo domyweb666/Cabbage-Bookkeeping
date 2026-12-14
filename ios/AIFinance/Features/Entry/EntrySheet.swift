@@ -1,13 +1,10 @@
 import FinanceCore
 import SwiftUI
 
-/// 連續記帳勾著沒有。記在手機上，下次開記一筆還在。
-enum ContinuousEntry {
-    static let storageKey = "baicai.continuousEntry"
-}
-
 /// 記一筆：按金額、點分類、記下。改一筆也用同一個畫面。
 /// 多米 2026-11-27：記一筆改回彈出視窗（常駐分頁太擠、打備註時版面會跳），開 app 時自動彈出來。
+/// 多米 2026-12-15 改版：備註搬到最上面那張白卡（EntryTopCard）、打字時下面出現以前寫過的備註、
+/// 「一次性」的按鈕拿掉、連續記帳換成日期右邊的膠囊開關、分類格鬆一點。小零件在 EntryParts.swift。
 struct EntrySheet: View {
     enum Mode: Hashable {
         case new
@@ -20,16 +17,19 @@ struct EntrySheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let mode: Mode
     /// 記下之後要做的事。分頁列的記一筆用它切回明細（多米 2026-11-28）。
-    var onSaved: () -> Void = {}
+    var onSaved: () -> Void
 
-    @State private var type: TxType = .expense
-    @State private var pad = AmountPad()
+    @State private var type: TxType
+    @State private var pad: AmountPad
     @State private var categoryId: UUID?
-    @State private var date = Date()
-    @State private var note = ""
-    @State private var isOneOff = false
+    @State private var date: Date
+    @State private var note: String
+    /// 畫面上已經沒有「一次性」的按鈕（多米 2026-12-15 拿掉）。欄位留著：改舊紀錄時原本是一次性的要維持。
+    @State private var isOneOff: Bool
     /// 剛打開時的內容，用來看有沒有動過。
-    @State private var opened: EntryForm?
+    @State private var opened: EntryForm
+    /// 出現後跟 model 對過一次了沒（settle）。畫面不讀它，改它不會重畫。
+    @State private var settled = false
     @State private var showCategories = false
     @State private var confirmDelete = false
     @State private var saveFailed = false
@@ -38,16 +38,43 @@ struct EntrySheet: View {
     @State private var scannedText: String?
     @State private var invoice: InvoiceQR?
     @State private var repeatedInvoice: InvoiceQR?
-    /// 連續記帳（多米 2026-12-09）：勾著的時候，記下之後不收起來，清成下一筆接著記。只有記新的才有。
+    /// 連續記帳（多米 2026-12-09）：開著的時候，記下之後不收起來，清成下一筆接著記。只有記新的才有。
     @AppStorage(ContinuousEntry.storageKey) private var continuous = false
     /// 這次打開連續記了幾筆。記過就把「取消」換成「關閉」，也用來把分類格捲回最上面。
     @State private var savedCount = 0
-    /// 剛記下那一筆的提示。還在、而且下一筆還沒開始填，就顯示在金額卡上。
+    /// 剛記下那一筆的提示。還在、而且下一筆還沒開始填，就顯示在金額那一列上。
     @State private var savedToast: Toast.ID?
+    /// 以前寫過的備註。第一次點備註欄才整理（不佔彈出來那一下），連續記帳每記一筆丟掉重來。
+    @State private var notes: NoteBook?
     @FocusState private var noteFocused: Bool
 
     private static let contentID = "entryContent"
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
+
+    /// day：記新的時候預設記在哪一天（yyyy-MM-dd），查某一天裡的「記在這天」會給；沒給就是今天。
+    ///
+    /// 內容在這裡就填好，不等 onAppear（多米 2026-12-15：彈出來不順）。
+    /// 等 onAppear 才填的話，升起來的第一格先畫一次空的、馬上又整個重畫。
+    /// 這裡拿不到 model，「今天」照 LedgerModel 同一個算法自己算；出現後 settle() 再跟 model 對一次。
+    init(mode: Mode, day: String? = nil, onSaved: @escaping () -> Void = {}) {
+        self.mode = mode
+        self.onSaved = onSaved
+        let days = Days.local
+        let today = AppConfig.current.today ?? days.day(of: Date())
+        let start: EntryForm
+        if case .edit(let row) = mode {
+            start = EntryForm(stored: row)
+        } else {
+            start = EntryForm(day: day, today: today)
+        }
+        _type = State(initialValue: start.type)
+        _pad = State(initialValue: AmountPad(value: start.amount))
+        _categoryId = State(initialValue: start.categoryId)
+        _date = State(initialValue: days.date(of: start.occurredOn) ?? Date())
+        _note = State(initialValue: start.note)
+        _isOneOff = State(initialValue: start.isOneOff)
+        _opened = State(initialValue: start)
+    }
 
     private var original: Txn? {
         if case .edit(let row) = mode { return row }
@@ -68,10 +95,7 @@ struct EntrySheet: View {
     private var canSave: Bool { form.fields != nil }
 
     /// 動過的內容不給滑掉，要走就按「取消」。
-    private var isDirty: Bool {
-        guard let opened else { return false }
-        return form != opened
-    }
+    private var isDirty: Bool { form != opened }
 
     /// 記下之後留在這一頁接著記。改一筆不會。
     private var keepsGoing: Bool { original == nil && continuous }
@@ -85,99 +109,71 @@ struct EntrySheet: View {
     /// 可以選到的最後一天是今天。
     private var latestDate: Date { model.days.date(of: model.today) ?? Date() }
 
+    /// 減少動態時直接捲到位。
+    private var scrollMotion: Animation? { reduceMotion ? nil : Motion.change }
+
+    private var isLarge: Bool { typeSize.isAccessibilitySize }
+
+    /// 正在打備註、而且這一種（支出或收入）以前寫過備註，白卡下面就留一排給建議。
+    /// 打的字對不上任何一句時這一排還在（空的）：一下有一下沒有，下面的分類會跟著跳。
+    private var showsSuggestions: Bool {
+        guard noteFocused, let notes else { return false }
+        return notes.hasNotes(type)
+    }
+
+    private var suggestions: [NoteSuggestion] {
+        notes?.suggestions(matching: note, type: type, categoryId: categoryId) ?? []
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                amount
-                categoryHeader
-                ScrollViewReader { proxy in
-                    ScrollView { scrolled }
-                    // 平常字級：白卡固定，格子在卡片裡捲。大字：卡片跟著日期、備註一起捲。
-                    .background(isLarge ? Color.clear : Theme.card)
-                    .clipShape(RoundedRectangle(cornerRadius: isLarge ? 0 : Theme.cardRadius, style: .continuous))
-                    .padding(.horizontal, isLarge ? 0 : Gap.screenMargin)
-                    // 打開就看得到選好的那一格。
-                    .onChange(of: opened) { _, form in
-                        guard let id = form?.categoryId else { return }
-                        Task { proxy.scrollTo(id) }
+            content
+                .background(Theme.background.ignoresSafeArea())
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { toolbar }
+                .confirmationDialog(Words.Entry.deleteTitle, isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button(Words.Entry.deleteConfirm, role: .destructive) {
+                        if let original {
+                            dismiss()
+                            model.delete(original)
+                        }
                     }
-                    // 點到露一半的格子，捲到看得到整格。
-                    .onChange(of: categoryId) { _, id in
-                        guard let id, !isLarge else { return }
-                        withAnimation(scrollMotion) { proxy.scrollTo(id) }
-                    }
-                    // 連續記帳清成下一筆，格子捲回最上面。
-                    .onChange(of: savedCount) { _, _ in
-                        withAnimation(scrollMotion) { proxy.scrollTo(Self.contentID, anchor: .top) }
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    // 分類超過一個畫面時閃一下捲軸，看得出下面還有。
-                    .scrollIndicatorsFlash(onAppear: true)
-                    .scrollIndicatorsFlash(trigger: type)
-                    // 鍵盤升完再捲到底，備註欄才不會貼著鍵盤。
-                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                        guard noteFocused, typeSize.isAccessibilitySize else { return }
-                        withAnimation(scrollMotion) { proxy.scrollTo(Self.contentID, anchor: .bottom) }
-                    }
+                    Button(Words.cancel, role: .cancel) {}
                 }
-
-                // 分類再多，日期和備註都固定在鍵盤上面看得到。
-                if !typeSize.isAccessibilitySize {
-                    details
-                        .padding(.horizontal, Gap.screenMargin)
-                        .padding(.top, Gap.item)
-                        .padding(.bottom, noteFocused ? Gap.group : 0)
+                .alert(Words.Failure.saveTitle, isPresented: $saveFailed) {
+                    Button(Words.ok, role: .cancel) {}
+                } message: {
+                    Text(Words.Failure.saveMessage)
                 }
-
-                // 打備註時讓位給系統鍵盤。
-                if !noteFocused {
-                    Keypad(pad: $pad, canSave: canSave, onSave: save)
-                        .padding(.horizontal, Gap.screenMargin)
-                        .padding(.vertical, Gap.group)
+                .alert(
+                    Words.Invoice.seenTitle,
+                    isPresented: Binding(get: { repeatedInvoice != nil }, set: { if !$0 { repeatedInvoice = nil } }),
+                    presenting: repeatedInvoice
+                ) { seen in
+                    Button(Words.Invoice.recordAnyway) { fill(seen) }
+                    Button(Words.cancel, role: .cancel) {}
+                } message: { seen in
+                    Text(Words.Invoice.seenMessage(seen))
                 }
-            }
-            .background(Theme.background.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
-            .confirmationDialog(Words.Entry.deleteTitle, isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button(Words.Entry.deleteConfirm, role: .destructive) {
-                    if let original {
-                        dismiss()
-                        model.delete(original)
+                // 相機關好才填，記過的提醒才不會跟關相機撞在一起。
+                .sheet(isPresented: $scanning, onDismiss: takeScanned) {
+                    InvoiceScanSheet { text in
+                        scannedText = text
+                        scanning = false
                     }
                 }
-                Button(Words.cancel, role: .cancel) {}
-            }
-            .alert(Words.Failure.saveTitle, isPresented: $saveFailed) {
-                Button(Words.ok, role: .cancel) {}
-            } message: {
-                Text(Words.Failure.saveMessage)
-            }
-            .alert(
-                Words.Invoice.seenTitle,
-                isPresented: Binding(get: { repeatedInvoice != nil }, set: { if !$0 { repeatedInvoice = nil } }),
-                presenting: repeatedInvoice
-            ) { seen in
-                Button(Words.Invoice.recordAnyway) { fill(seen) }
-                Button(Words.cancel, role: .cancel) {}
-            } message: { seen in
-                Text(Words.Invoice.seenMessage(seen))
-            }
-            // 相機關好才填，記過的提醒才不會跟關相機撞在一起。
-            .sheet(isPresented: $scanning, onDismiss: takeScanned) {
-                InvoiceScanSheet { text in
-                    scannedText = text
-                    scanning = false
-                }
-            }
         }
         .tint(Theme.accent)
+        // 內容那一層已經設了，外面這層再設一次：有些系統版本只認最外層的。
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .interactiveDismissDisabled(isDirty)
+        // 用系統標準的彈出視窗，轉場不自己寫；上面那條小橫桿看得出能往下滑掉。
+        .presentationDragIndicator(.visible)
         .sheet(isPresented: $showCategories) {
             NavigationStack { CategoryPickerView(kind: type, showsDone: true) }
                 .tint(Theme.accent)
         }
-        .onAppear(perform: load)
+        .onAppear(perform: settle)
         // 填的時候先叫醒震動，按「記下」那一下才準時。叫醒只維持幾秒，所以每動一次叫一次。
         .onChange(of: form) { _, _ in Haptics.prepareSaved() }
         .onChange(of: type) { _, newType in
@@ -188,12 +184,75 @@ struct EntrySheet: View {
             // 選好的分類不再顯示，就當作還沒選。
             categoryId = book.selection(categoryId, kind: type, keeping: original?.categoryId)
         }
+        .onChange(of: noteFocused) { _, focused in
+            // 第一次點備註欄才整理以前寫過的備註；之後每打一個字只在整理好的清單裡找。
+            if focused, notes == nil { notes = NoteBook(model.transactions) }
+        }
     }
 
-    /// 減少動態時直接捲到位。
-    private var scrollMotion: Animation? { reduceMotion ? nil : Motion.change }
+    /// 由上到下：白卡（金額、備註）、打備註時的建議、分類、日期和連續記帳、數字鍵盤。
+    private var content: some View {
+        VStack(spacing: 0) {
+            EntryTopCard(
+                category: model.book.find(categoryId), amount: pad.value, note: $note,
+                noteFocused: $noteFocused, justSaved: justSaved, onUndo: { model.undo($0) }
+            )
+            .padding(.horizontal, Gap.screenMargin)
+            .padding(.top, Gap.item)
+            if showsSuggestions {
+                NoteSuggestionBar(items: suggestions, onPick: pick)
+                    .padding(.top, Gap.item)
+                    .transition(.opacity)
+            }
+            CategoryHeader {
+                noteFocused = false
+                showCategories = true
+            }
+            categoryArea
+            // 分類再多，日期都固定在數字鍵盤上面看得到。大字時位置不夠，日期跟著分類一起捲。
+            if !isLarge {
+                details
+                    .padding(.horizontal, Gap.screenMargin)
+                    .padding(.top, Gap.item)
+            }
+            Keypad(pad: $pad, canSave: canSave, onSave: save)
+                .padding(.horizontal, Gap.screenMargin)
+                .padding(.vertical, Gap.group)
+        }
+        .animation(reduceMotion ? nil : Motion.change, value: showsSuggestions)
+        // 系統鍵盤不推版面，直接蓋住下半部（數字鍵盤、日期、一部分分類格）；備註欄在最上面，蓋不到。
+        // 以前打備註要先把數字鍵盤收掉、把日期備註推到鍵盤上面，一點一收版面一直跳（多米 2026-12-15）。
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
 
-    private var isLarge: Bool { typeSize.isAccessibilitySize }
+    private var categoryArea: some View {
+        ScrollViewReader { proxy in
+            ScrollView { scrolled }
+                // 平常字級：白卡固定，格子在卡片裡捲。大字：卡片跟著日期一起捲。
+                .background(isLarge ? Color.clear : Theme.card)
+                .clipShape(RoundedRectangle(cornerRadius: isLarge ? 0 : Theme.cardRadius, style: .continuous))
+                .padding(.horizontal, isLarge ? 0 : Gap.screenMargin)
+                .onAppear {
+                    // 改一筆：打開就看得到選好的那一格。記新的還沒有選好的格子，不用捲。
+                    guard original != nil, let id = categoryId else { return }
+                    Task { proxy.scrollTo(id) }
+                }
+                // 點到露一半的格子，捲到看得到整格。
+                .onChange(of: categoryId) { _, id in
+                    guard let id, !isLarge else { return }
+                    withAnimation(scrollMotion) { proxy.scrollTo(id) }
+                }
+                // 連續記帳清成下一筆，格子捲回最上面。
+                .onChange(of: savedCount) { _, _ in
+                    withAnimation(scrollMotion) { proxy.scrollTo(Self.contentID, anchor: .top) }
+                }
+                // 系統鍵盤蓋著一部分格子，一捲格子就收鍵盤，整塊看得到。
+                .scrollDismissesKeyboard(.immediately)
+                // 分類超過一個畫面時閃一下捲軸，看得出下面還有。
+                .scrollIndicatorsFlash(onAppear: true)
+                .scrollIndicatorsFlash(trigger: type)
+        }
+    }
 
     @ViewBuilder
     private var scrolled: some View {
@@ -201,7 +260,7 @@ struct EntrySheet: View {
             VStack(spacing: Gap.section) {
                 categoryGrid
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-                // 字放到很大時位置不夠，日期和備註跟著一起捲。
+                // 字放到很大時位置不夠，日期跟著一起捲。備註在最上面的白卡，不在這裡。
                 details
             }
             .padding(.horizontal, Gap.screenMargin)
@@ -229,6 +288,7 @@ struct EntrySheet: View {
         }
         ToolbarItem(placement: .primaryAction) {
             if noteFocused {
+                // 收鍵盤要有自己的按鈕：有些輸入法很高，也沒有鍵盤上面那一條工具列。
                 Button(Words.done) { noteFocused = false }
             } else if original != nil {
                 Button(Words.Entry.delete, role: .destructive) { confirmDelete = true }
@@ -247,94 +307,17 @@ struct EntrySheet: View {
         }
     }
 
-    /// 這一筆是什麼、多少錢。
-    private var amount: some View {
-        HStack(spacing: Gap.group) {
-            PickedCategory(category: model.book.find(categoryId))
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: Gap.tight) {
-                Text(Words.currency)
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(Theme.secondaryText)
-                AmountText(
-                    text: Money.grouped(pad.value),
-                    color: pad.value == 0 ? Theme.secondaryText : Theme.primaryText,
-                    font: .system(.largeTitle, design: .rounded).bold()
-                )
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityIdentifier("entryAmount")
-            }
-            // 位置不夠的時候先縮分類名，金額最後才縮。
-            .layoutPriority(1)
-        }
-        .padding(.horizontal, Gap.cardPad)
-        .padding(.vertical, Gap.group)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay { savedNotice }
-        .animation(reduceMotion ? nil : Motion.change, value: justSaved)
-        .padding(.horizontal, Gap.screenMargin)
-        .padding(.top, Gap.item)
-    }
-
-    /// 連續記帳時視窗不收，明細上的提示條看不到，所以剛記下的那一筆（含復原）蓋在金額卡上。
-    /// 這時金額卡本來就是空的；一開始填下一筆就讓開。
-    @ViewBuilder
-    private var savedNotice: some View {
-        if let toast = justSaved {
-            HStack(spacing: Gap.group) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(Typo.title3.font)
-                    .foregroundStyle(Theme.accent)
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .accessibilityHidden(true)
-                Text(toast.message)
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(Theme.primaryText)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityIdentifier("entrySavedText")
-                Spacer(minLength: 0)
-                if toast.undo != nil {
-                    Button(Words.Ledger.undo) { model.undo(toast) }
-                        .font(Typo.subheadline.font.weight(.semibold))
-                        .frame(minWidth: Metric.touch, minHeight: Metric.touch)
-                        .accessibilityIdentifier("entryUndo")
-                }
-            }
-            .padding(.horizontal, Gap.cardPad)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .transition(.opacity)
-        }
-    }
-
-    /// 固定在格子上面，分類捲到哪裡都按得到「編輯」。
-    private var categoryHeader: some View {
-        HStack {
-            Text(Words.Entry.category)
-                .foregroundStyle(Theme.secondaryText)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: Gap.item)
-            Button {
-                noteFocused = false
-                showCategories = true
-            } label: {
-                Text(Words.Entry.editCategories)
-                    .foregroundStyle(Theme.accent)
-                    .frame(minWidth: Metric.touch, minHeight: Metric.touch, alignment: .trailing)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel(Words.Entry.editCategoriesSpoken)
-            .accessibilityIdentifier("editCategories")
-        }
-        .font(Typo.subheadline.font)
-        .padding(.horizontal, Gap.screenMargin + Gap.tight)
-    }
-
+    /// 分類格。多米 2026-12-15：圖示看起來太擠。原本列跟列只隔 4，上一列的字幾乎貼到下一列的圖示；
+    /// 改成列距 12、卡內邊距 12、圖示和字隔 6（Theme.Part.cellGap）。圖示的灰底樣式先不動，配色另外在畫。
+    ///
+    /// 393×852 的手機、一般字級，加總算過一次（沒有真機量，視窗高度是估的）：
+    /// 視窗從狀態列下面約 10 點開始，高約 783；扣掉導覽列 56、底部安全區 34，內容區剩 693。
+    /// 固定的部分：白卡上緣 8＋白卡 106（金額列 41＋上下各 8、細線 1、備註列 48）＋分類那排 44
+    /// ＋日期列 8＋44＋數字鍵盤 12＋(4×52＋3×8)＋12＝466。
+    /// 分類卡拿到 693－466＝227。三列要 12＋56×3＋12×2＝204，第四列從 216 開始，露出約 11 點，看得出能捲。
+    /// 預設的 12 類剛好三列（含下緣 12 共 216），整張看得完。改一筆多一排收據照片（12＋44），看得到兩列多。
     private var categoryGrid: some View {
-        LazyVGrid(columns: columns, spacing: isLarge ? Gap.group : Gap.tight) {
+        LazyVGrid(columns: columns, spacing: Gap.group) {
             ForEach(model.book.choices(type, keeping: original?.categoryId)) { category in
                 CategoryCell(category: category, isSelected: category.id == categoryId) {
                     if categoryId != category.id { Haptics.selected() }
@@ -345,9 +328,10 @@ struct EntrySheet: View {
                 .accessibilityIdentifier("category_\(category.name)")
             }
         }
-        .padding(Gap.item)
+        .padding(Gap.group)
     }
 
+    /// 數字鍵盤上面那一列：左邊日期，右邊連續記帳。改一筆沒有連續記帳，下面多一排收據照片。
     private var details: some View {
         VStack(spacing: Gap.group) {
             // 字放大到一排放不下時，改成上下兩排。
@@ -355,58 +339,21 @@ struct EntrySheet: View {
                 HStack(spacing: Gap.group) {
                     datePicker
                     Spacer(minLength: 0)
-                    oneOffButton
+                    continuousToggle
                 }
-                // 收入沒有「一次性」，高度也不變，日期才不會跳。
+                // 改一筆沒有右邊那顆，高度也不變，日期才不會跳。
                 .frame(minHeight: Metric.touch)
                 VStack(alignment: .leading, spacing: Gap.group) {
                     datePicker
-                    oneOffButton
+                    continuousToggle
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // 連續記帳排在備註右邊，正好在「記下」那一欄上面。字放到很大時改排到備註下面。
-            let row = isLarge
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Gap.group))
-                : AnyLayout(HStackLayout(spacing: Gap.group))
-            row {
-                noteField
-                continuousButton
-            }
-            // 收據照片記完再補，所以只在改一筆出現。打備註時讓位。
-            if let original, !noteFocused {
+            // 收據照片記完再補，所以只在改一筆出現。
+            if let original {
                 ReceiptStrip(txnId: original.id)
             }
         }
-    }
-
-    /// 備註：前面一支筆、裡面看分類問一句，看起來是「等你寫一句」而不是「可以跳過」。
-    /// 點到整塊都會開鍵盤；寫了字，筆變實心。
-    private var noteField: some View {
-        HStack(spacing: Gap.item) {
-            Image(systemName: note.isEmpty ? "pencil.line" : "pencil")
-                .font(Typo.body.font.weight(.semibold))
-                .foregroundStyle(Theme.accent)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .accessibilityHidden(true)
-            TextField(
-                Words.Entry.note, text: $note,
-                prompt: Text(Words.Entry.notePrompt(model.book.find(categoryId))).foregroundStyle(Theme.secondaryText)
-            )
-                .focused($noteFocused)
-                .submitLabel(.done)
-                .onSubmit { noteFocused = false }
-                .accessibilityIdentifier("entryNote")
-        }
-        .padding(.horizontal, Gap.cardPad)
-        .frame(minHeight: Metric.field)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous)
-                .strokeBorder(noteFocused ? Theme.accent : .clear, lineWidth: Metric.hairline * 1.5)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { noteFocused = true }
     }
 
     private var datePicker: some View {
@@ -418,61 +365,43 @@ struct EntrySheet: View {
     }
 
     @ViewBuilder
-    private var oneOffButton: some View {
-        if type == .expense {
-            Button {
-                isOneOff.toggle()
-            } label: {
-                // 說明寫在同一排，勾了也不會多一行把分類格擠掉。
-                Label(
-                    isOneOff ? Words.Entry.oneOffOn : Words.Ledger.oneOff,
-                    systemImage: isOneOff ? "checkmark.circle.fill" : "circle"
-                )
-                    .font(Typo.subheadline.font)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(isOneOff ? Theme.accent : Theme.secondaryText)
-                    .frame(minHeight: Metric.touch)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press)
-            .accessibilityAddTraits(isOneOff ? .isSelected : [])
-            .accessibilityIdentifier("entryOneOff")
-        }
-    }
-
-    /// 連續記帳的勾選，樣子跟「一次性」同一套。改一筆沒有這顆。
-    @ViewBuilder
-    private var continuousButton: some View {
+    private var continuousToggle: some View {
         if original == nil {
-            Button {
-                continuous.toggle()
-            } label: {
-                Label(Words.Entry.continuous, systemImage: continuous ? "checkmark.circle.fill" : "circle")
-                    .font(Typo.subheadline.font)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(continuous ? Theme.accent : Theme.secondaryText)
-                    .frame(minHeight: Metric.touch)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press)
-            .accessibilityAddTraits(continuous ? .isSelected : [])
-            .accessibilityHint(Words.Entry.continuousHint)
-            .accessibilityIdentifier("entryContinuous")
+            ContinuousToggle(isOn: $continuous)
+        }
+    }
+}
+
+// MARK: - 動作
+
+extension EntrySheet {
+    /// 出現後跟 model 對一次。init 拿不到 model，有兩件事是先猜的：
+    /// 改一筆的分類先照紀錄上的放（那個分類已經選不到的話，這裡改成還沒選）；
+    /// 日期用手機現在的時區算（跟 model 的不一樣的話，這裡照 model 的）。
+    /// 絕大多數時候兩邊一樣，這裡什麼都不改，畫面不用重畫。
+    private func settle() {
+        guard !settled else { return }
+        settled = true
+        let start = original.map { EntryForm(editing: $0, book: model.book) }
+            ?? EntryForm(day: opened.occurredOn, today: model.today)
+        if start != opened {
+            opened = start
+            categoryId = start.categoryId
+        }
+        if model.days.day(of: date) != start.occurredOn {
+            date = model.days.date(of: start.occurredOn) ?? latestDate
         }
     }
 
-    private func load() {
-        guard opened == nil else { return }
-        let start = original.map { EntryForm(editing: $0, book: model.book) } ?? EntryForm(today: model.today)
-        opened = start
-        type = start.type
-        pad = AmountPad(value: start.amount)
-        categoryId = start.categoryId
-        date = model.days.date(of: start.occurredOn) ?? latestDate
-        note = start.note
-        isOneOff = start.isOneOff
+    /// 點了一句以前寫過的備註：填進備註。還沒選分類的話，順便選成那句上次記的分類
+    /// （那個分類現在要選得到才選）；已經選了就不動。金額不動。點完收鍵盤，數字鍵盤本來就在原位。
+    private func pick(_ suggestion: NoteSuggestion) {
+        note = suggestion.note
+        if categoryId == nil {
+            categoryId = model.book.selection(suggestion.categoryId, kind: type, keeping: original?.categoryId)
+        }
+        Haptics.selected()
+        noteFocused = false
     }
 
     private func save() {
@@ -506,6 +435,8 @@ struct EntrySheet: View {
         isOneOff = next.isOneOff
         // 清好的樣子當成新的起點：還沒動就可以往下滑掉。
         opened = next
+        // 剛記的那句備註下一筆就要選得到：丟掉整理好的，下次點備註欄重新整理。
+        notes = nil
         savedCount += 1
     }
 
@@ -550,125 +481,6 @@ struct EntrySheet: View {
         }
         if note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let name = read.firstItemName {
             note = String(name.prefix(EntryForm.maxNoteLength))
-        }
-    }
-}
-
-/// 金額左邊：選了哪一類。還沒選是一格虛線。
-private struct PickedCategory: View {
-    let category: TxCategory?
-
-    var body: some View {
-        HStack(spacing: Gap.group) {
-            if let category {
-                CategoryIcon(category: category)
-            } else {
-                RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous)
-                    .strokeBorder(Theme.tertiaryText, style: Theme.Part.emptyBadge)
-                    .frame(width: Theme.Part.badge, height: Theme.Part.badge)
-                    .accessibilityHidden(true)
-            }
-            Text(category?.name ?? Words.Entry.pickCategory)
-                .font(category == nil ? Typo.body.font : Typo.title3.font)
-                .foregroundStyle(category == nil ? Theme.secondaryText : Theme.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityLabel(category.map { Words.Entry.picked($0.name) } ?? Words.Entry.pickCategory)
-        }
-    }
-}
-
-/// 分類格。記一筆和固定支出共用。
-struct CategoryCell: View {
-    let category: TxCategory
-    let isSelected: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(spacing: Gap.tight) {
-                Image(systemName: category.icon)
-                    .font(Typo.body.font)
-                    // 色塊大小固定，圖示放大到這裡為止，不撐出去。
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .foregroundStyle(isSelected ? Theme.onTint : Theme.primaryText)
-                    .frame(width: Theme.Part.cellIconWidth, height: Theme.Part.cellIconHeight)
-                    .background(
-                        isSelected ? Theme.tint(category.tint) : Theme.background,
-                        in: RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous)
-                    )
-                Text(category.name)
-                    .font(Typo.footnote.font.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(Theme.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity, minHeight: Theme.Part.cell)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.press)
-    }
-}
-
-/// 數字鍵盤。右邊一欄是退格和記下。
-private struct Keypad: View {
-    @Binding var pad: AmountPad
-    let canSave: Bool
-    let onSave: () -> Void
-
-    private static let keyHeight = Metric.button
-    private static let tallHeight: CGFloat = keyHeight * 2 + Gap.item
-
-    var body: some View {
-        HStack(spacing: Gap.item) {
-            VStack(spacing: Gap.item) {
-                row(["1", "2", "3"])
-                row(["4", "5", "6"])
-                row(["7", "8", "9"])
-                row(["00", "0"])
-            }
-            VStack(spacing: Gap.item) {
-                Button {
-                    pad.backspace()
-                } label: {
-                    Image(systemName: "delete.left")
-                        .font(Typo.title2.font.weight(.regular))
-                        .frame(maxWidth: .infinity, minHeight: Self.tallHeight)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
-                }
-                // 按住連刪。
-                .buttonRepeatBehavior(.enabled)
-                .accessibilityLabel(Words.Entry.backspace)
-                .accessibilityIdentifier("key_back")
-
-                Button(action: onSave) {
-                    Text(Words.Entry.save)
-                        .frame(maxWidth: .infinity, minHeight: Self.tallHeight)
-                        .primaryFill()
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
-                }
-                .disabled(!canSave)
-                .accessibilityIdentifier("entrySave")
-            }
-            .frame(width: Theme.Part.keySide)
-        }
-        .buttonStyle(.press)
-        .foregroundStyle(Theme.primaryText)
-    }
-
-    private func row(_ keys: [String]) -> some View {
-        HStack(spacing: Gap.item) {
-            ForEach(keys, id: \.self) { key in
-                Button {
-                    pad.press(key)
-                } label: {
-                    Text(key)
-                        .font(Typo.title2.font.weight(.regular).monospacedDigit())
-                        .frame(maxWidth: .infinity, minHeight: Self.keyHeight)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
-                }
-                .accessibilityIdentifier("key_\(key)")
-            }
         }
     }
 }

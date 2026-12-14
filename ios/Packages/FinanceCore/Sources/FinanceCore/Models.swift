@@ -44,7 +44,8 @@ public struct TxnFields: Hashable, Sendable {
 public struct Txn: Codable, Identifiable, Hashable, Sendable {
     /// 2：多了 fixed 和 estimate。
     /// 3：多了 ledgerId（哪一本帳）。舊的沒有這欄，讀出來是 nil，算「我的帳本」，不用搬資料。
-    public static let currentSchema = 3
+    /// 4：多了 order（同一天裡拖過的順序）。舊的沒有這欄，讀出來是 nil，照記下的時間排。
+    public static let currentSchema = 4
 
     public let id: UUID
     public private(set) var type: TxType
@@ -65,7 +66,19 @@ public struct Txn: Codable, Identifiable, Hashable, Sendable {
     public private(set) var estimate: DayRange?
     /// 哪一本帳。nil 是「我的帳本」（多帳本以前記的）。改一筆不會換本。
     public let ledgerId: UUID?
+    /// 同一天裡排在哪（明細上按住拖過才有）。nil 照記下的時間排，新的在上面。
+    public private(set) var order: Double?
     public let schemaVersion: Int
+
+    /// 排序用的數字，大的排上面。沒拖過就是記下的時間。
+    public var rank: Double { order ?? createdAt.timeIntervalSince1970 }
+
+    /// 拖到新位置之後的樣子。
+    public func reordered(to rank: Double) -> Txn {
+        var copy = self
+        copy.order = rank
+        return copy
+    }
 
     public init(
         id: UUID = UUID(), fields: TxnFields, createdAt: Date, timeZone: String,
@@ -112,6 +125,8 @@ public struct Txn: Codable, Identifiable, Hashable, Sendable {
         copy.categoryId = new.categoryId
         copy.note = new.note
         copy.isOneOff = oneOff
+        // 搬到別天，原本那天拖的順序就不算了。
+        if new.occurredOn != occurredOn { copy.order = nil }
         // 改成收入，或日期搬到那幾天以外，就不再是那幾天的大概。
         if new.type != .expense || estimate?.contains(new.occurredOn) == false { copy.estimate = nil }
         return copy
@@ -129,6 +144,7 @@ public struct Txn: Codable, Identifiable, Hashable, Sendable {
 }
 
 /// 每月預算。每改一次新增一筆，舊的月份繼續用當時的數字。
+/// 有兩種：整個月的總預算，和某一類的預算（多米 2026-12-15）。各分類的算法在 CategoryBudget.swift。
 public struct Budget: Codable, Identifiable, Hashable, Sendable {
     public let id: UUID
     /// 從哪個月開始生效（yyyy-MM-01）。
@@ -138,19 +154,25 @@ public struct Budget: Codable, Identifiable, Hashable, Sendable {
     public let createdAt: Date
     /// 哪一本帳的預算。nil 是「我的帳本」（多帳本以前訂的，舊資料沒有這欄）。
     public let ledgerId: UUID?
+    /// 哪一類的預算。nil 是整個月的總預算（分類預算以前訂的，舊資料沒有這欄）。
+    public let categoryId: UUID?
 
-    public init(id: UUID = UUID(), month: String, amount: Int, createdAt: Date, ledgerId: UUID? = nil) {
+    public init(
+        id: UUID = UUID(), month: String, amount: Int, createdAt: Date, ledgerId: UUID? = nil,
+        categoryId: UUID? = nil
+    ) {
         self.id = id
         self.month = month
         self.amount = amount
         self.createdAt = createdAt
         self.ledgerId = ledgerId
+        self.categoryId = categoryId
     }
 
-    /// 某個月適用的預算，沒訂就是 nil。
+    /// 某個月自己訂的總預算，沒訂就是 nil。各分類訂的不算在這裡。
     public static func amount(for month: String, in budgets: [Budget]) -> Int? {
         let latest = budgets
-            .filter { $0.month <= month }
+            .filter { $0.categoryId == nil && $0.month <= month }
             .max { ($0.month, $0.createdAt) < ($1.month, $1.createdAt) }
         guard let latest, latest.amount > 0 else { return nil }
         return latest.amount

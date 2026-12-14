@@ -31,7 +31,8 @@ struct AnalysisView: View {
     var body: some View {
         NavigationStack(path: $path) {
             let report = model.report(month: month)
-            DomyPage(title: Words.Analysis.title, background: Theme.background, bottomInset: Theme.pageBottom) {
+            // 最上面不放「分析」大標（多米 2026-12-15）：分頁列已經寫了在哪一頁。
+            DomyPage(background: Theme.background, bottomInset: Theme.pageBottom) {
                 if model.loadFailed {
                     EmptyMessage(title: Words.Failure.loadTitle, message: Words.Failure.loadMessage)
                 } else {

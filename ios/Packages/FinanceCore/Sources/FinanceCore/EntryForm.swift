@@ -38,6 +38,26 @@ public struct EntryForm: Hashable, Sendable {
         )
     }
 
+    /// 一筆舊紀錄照原樣搬過來，不看分類現在還選不選得到。
+    /// 畫面一建出來就要有內容（彈出來的第一格就是最後的樣子），那時還拿不到分類設定，先用這個；
+    /// 畫面出現後再用 init(editing:book:) 對一次，絕大多數時候兩個一樣。
+    public init(stored row: Txn) {
+        self.init(
+            type: row.type,
+            amount: row.amount,
+            occurredOn: row.occurredOn,
+            categoryId: row.categoryId,
+            note: row.note,
+            isOneOff: row.isOneOff
+        )
+    }
+
+    /// 剛打開「記一筆」、要記在某一天的樣子（查某一天裡的「記在這天」）。
+    /// 沒指定就是今天；指定的日子比今天晚也當今天，日期最晚只能選到今天。
+    public init(day: String?, today: String) {
+        self.init(today: min(day ?? today, today))
+    }
+
     /// 連續記帳：這一筆記下之後，接著記的下一筆。
     /// 日期和支出收入留著（一次補好幾筆通常是同一天），金額、分類、備註、一次性清掉。
     /// 分類不留：留著的話忘了換就會記錯類，清掉至少要再點一次才記得下去。

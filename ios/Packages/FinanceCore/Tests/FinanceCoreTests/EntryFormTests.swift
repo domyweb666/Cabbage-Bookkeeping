@@ -61,6 +61,24 @@ final class EntryFormTests: XCTestCase {
         XCTAssertEqual(form(amount: 120, categoryId: food.id, note: "便當"), opened, "沒動過")
     }
 
+    /// 畫面一建出來先照原樣搬；分類還選得到的時候，跟對過分類設定的一樣。
+    func testStoredRowMatchesEditingWhenCategoryIsStillThere() {
+        let old = row(food.id)
+        XCTAssertEqual(EntryForm(stored: old), EntryForm(editing: old, book: CategoryBook()))
+
+        let lost = row(UUID())
+        XCTAssertNotNil(EntryForm(stored: lost).categoryId, "照原樣搬，不看分類還在不在")
+        XCTAssertNil(EntryForm(editing: lost, book: CategoryBook()).categoryId)
+    }
+
+    /// 記在某一天：沒指定是今天，指定的那天照用，比今天晚就當今天。
+    func testOpeningOnAChosenDay() {
+        XCTAssertEqual(EntryForm(day: nil, today: today), EntryForm(today: today))
+        XCTAssertEqual(EntryForm(day: "2026-11-20", today: today).occurredOn, "2026-11-20")
+        XCTAssertEqual(EntryForm(day: "2026-11-20", today: today), form(day: "2026-11-20"), "其他都是空的")
+        XCTAssertEqual(EntryForm(day: "2026-12-01", today: today).occurredOn, today)
+    }
+
     func testUnknownCategoryHasToBePickedFirst() {
         let lost = row(UUID())
         let opened = EntryForm(editing: lost, book: CategoryBook())

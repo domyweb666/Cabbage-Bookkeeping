@@ -109,13 +109,18 @@ struct LedgerView: View {
         .accessibilityIdentifier("monthTitle")
     }
 
+    /// 總額卡。有訂預算：還能花或超出多少、用掉多少的一條、改預算（HomeBudgetCard，多米 2026-12-15）。
+    /// 還沒訂：右邊是訂預算的入口。一筆紀錄都沒有也沒訂預算：只放本月支出。
     @ViewBuilder
     private var summary: some View {
         let report = model.home
-        if report.budget == nil, !model.isEmpty {
+        if let budget = report.budget {
+            HomeBudgetCard(expense: report.expense, status: budget) { showBudget = true }
+        } else if !model.isEmpty {
             summaryWithoutBudget(report)
         } else {
-            summaryFigures(report)
+            spokenTotal(report)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -162,42 +167,6 @@ struct LedgerView: View {
         .accessibilityIdentifier("homeBudgetButton")
     }
 
-    private func summaryFigures(_ report: HomeFigures) -> some View {
-        // 標籤一排、數字一排才對得齊。字放大到一排放不下時，改成上下兩塊。
-        ViewThatFits(in: .horizontal) {
-            VStack(spacing: Gap.tight) {
-                HStack {
-                    caption(Words.Ledger.monthTotal)
-                    Spacer(minLength: Gap.group)
-                    if let budget = report.budget { caption(AnalysisText.homeBudgetLabel(budget)) }
-                }
-                HStack(alignment: .firstTextBaseline) {
-                    monthAmount(report)
-                    Spacer(minLength: Gap.group)
-                    if let budget = report.budget { budgetAmount(budget) }
-                }
-            }
-            VStack(alignment: .leading, spacing: Gap.group) {
-                VStack(alignment: .leading, spacing: Gap.tight) {
-                    caption(Words.Ledger.monthTotal)
-                    monthAmount(report)
-                }
-                if let budget = report.budget {
-                    VStack(alignment: .leading, spacing: Gap.tight) {
-                        caption(AnalysisText.homeBudgetLabel(budget))
-                        budgetAmount(budget)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            Words.Ledger.monthSpoken(total: report.expense, budget: report.budget.map(AnalysisText.homeBudget))
-        )
-        .accessibilityIdentifier("monthTotal")
-    }
-
     private func caption(_ text: String) -> some View {
         Text(text)
             .font(Typo.subheadline.font)
@@ -208,12 +177,6 @@ struct LedgerView: View {
         AmountText(text: Money.format(report.expense), value: report.expense, font: Typo.title1.font)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-    }
-
-    private func budgetAmount(_ budget: BudgetStatus) -> some View {
-        let amount = AnalysisText.homeBudgetAmount(budget)
-        return AmountText(text: Money.grouped(amount), value: amount, color: Theme.accentStrong, font: Typo.title3.font)
-            .lineLimit(1)
     }
 
     /// 點存錢那一條打開的頁。
@@ -264,6 +227,11 @@ struct LedgerView: View {
                                 Label(Words.Ledger.delete, systemImage: "trash")
                             }
                         }
+                        .moveActions(item, in: section, model: model)
+                    }
+                    // 按住一筆可以拖到同一天的別的位置（多米 2026-12-15）。只在同一天裡換，不會拖到別天。
+                    .onMove { source, destination in
+                        model.move(in: section.day, from: source, to: destination)
                     }
                 } header: {
                     DayHeader(section: section)

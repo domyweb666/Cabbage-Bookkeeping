@@ -17,7 +17,7 @@ public enum Timeline {
         let grouped = Dictionary(grouping: alive, by: \.occurredOn)
         return grouped.keys.sorted(by: >).map { day in
             let items = grouped[day]!.sorted { a, b in
-                a.createdAt == b.createdAt ? a.id.uuidString > b.id.uuidString : a.createdAt > b.createdAt
+                a.rank == b.rank ? a.id.uuidString > b.id.uuidString : a.rank > b.rank
             }
             return DaySection(
                 day: day,
@@ -25,6 +25,37 @@ public enum Timeline {
                 expenseTotal: items.filter { $0.type == .expense }.reduce(0) { $0 + $1.amount },
                 incomeTotal: items.filter { $0.type == .income }.reduce(0) { $0 + $1.amount }
             )
+        }
+    }
+
+    /// 新排的數字一筆隔多少。沒拖過的用記下的秒數排，所以隔一秒。
+    private static let rankStep: Double = 1
+
+    /// 把同一天的第 source 筆拖到 destination（SwiftUI onMove 給的位置：拿走之前的編號）。
+    /// 回傳要存的紀錄。通常只有被拖的那一筆，排在新鄰居中間；
+    /// 鄰居的數字擠在一起分不開時，整天從上到下重新編號。位置沒變就是空的。
+    public static func moved(_ items: [Txn], from source: Int, to destination: Int) -> [Txn] {
+        guard items.indices.contains(source), (0...items.count).contains(destination) else { return [] }
+        let index = destination > source ? destination - 1 : destination
+        guard index != source else { return [] }
+        var next = items
+        let row = next.remove(at: source)
+        next.insert(row, at: index)
+        let above = index > 0 ? next[index - 1].rank : nil
+        let below = index < next.count - 1 ? next[index + 1].rank : nil
+        let rank: Double
+        switch (above, below) {
+        case let (above?, below?): rank = (above + below) / 2
+        case let (above?, nil): rank = above - rankStep
+        case let (nil, below?): rank = below + rankStep
+        case (nil, nil): return []
+        }
+        let fitsAbove = above.map { rank < $0 } ?? true
+        let fitsBelow = below.map { rank > $0 } ?? true
+        if fitsAbove && fitsBelow { return [row.reordered(to: rank)] }
+        let top = next.map(\.rank).max() ?? 0
+        return next.enumerated().map { offset, item in
+            item.reordered(to: top - Double(offset) * rankStep)
         }
     }
 }

@@ -24,6 +24,15 @@ struct BudgetModeView: View {
             } else {
                 sentenceHero
             }
+            // 有訂分類預算才有這張卡（多米 2026-12-15）。看以前的月份照那個月的數字，但不能改。
+            if !report.categoryBudgets.isEmpty {
+                CategoryBudgetCard(
+                    items: report.categoryBudgets,
+                    canEdit: report.isCurrent,
+                    onPick: { onPick(CategoryPick(month: report.month, categoryId: $0.id)) },
+                    onEdit: onBudget
+                )
+            }
             if let answer = AnalysisText.dailyAnswer(daily) {
                 dailyCard(daily, answer: answer)
             }
@@ -38,10 +47,11 @@ struct BudgetModeView: View {
         VStack(alignment: .leading, spacing: Gap.group) {
             VStack(alignment: .leading, spacing: Gap.tight) {
                 AnalysisCardTitle(AnalysisText.homeBudgetLabel(status))
+                // 超出時大字是超出多少，用警示色（多米 2026-12-15）。
                 AmountText(
                     text: Money.format(AnalysisText.homeBudgetAmount(status)),
                     value: AnalysisText.homeBudgetAmount(status),
-                    color: Theme.accentStrong,
+                    color: status.isOver ? Theme.destructive : Theme.accentStrong,
                     font: Typo.largeTitle.font
                 )
                 .accessibilityIdentifier("budgetHero")
@@ -103,6 +113,7 @@ struct BudgetModeView: View {
     }
 
     /// 預算那一列，下面隔一條線接「如果少花一點」。這個月以前沒有記滿一個月就沒有第二列。
+    /// 有紀錄但還沒訂分類預算時，最下面多一列引導，點了一樣開預算視窗；不為了這個多放一張空卡。
     private func actions(_ budgetTitle: String) -> some View {
         VStack(spacing: 0) {
             budgetButton(budgetTitle)
@@ -110,7 +121,26 @@ struct BudgetModeView: View {
                 RowDivider()
                 whatIfButton
             }
+            if report.categoryBudgets.isEmpty, report.expenseCount > 0 {
+                RowDivider()
+                perCategoryButton
+            }
         }
+    }
+
+    private var perCategoryButton: some View {
+        Button(action: onBudget) {
+            HStack(spacing: Gap.item) {
+                Text(Words.Budget.perCategory).font(Typo.subheadline.font)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(Typo.footnote.font)
+            }
+            .foregroundStyle(Theme.accent)
+            .frame(minHeight: Metric.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        .accessibilityIdentifier("categoryBudgetHint")
     }
 
     /// 樣子跟上面那一列一樣。點下去那一刻才算，開著的時候數字不跟著變。

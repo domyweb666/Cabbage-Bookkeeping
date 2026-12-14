@@ -10,12 +10,16 @@ public enum DemoData: String, CaseIterable, Sendable {
     case returning
     /// 用了四個月，也設了固定支出。
     case planned
+    /// 用了四個月，預算訂得比花的少，看「超出」（2026-12-15）。
+    case over
+    /// 用了四個月，沒訂總預算，飲食、交通、居住、購物各訂一個（2026-12-15）。
+    case byCategory
 
     public func transactions(today: String, days: Days) -> [Txn] {
         switch self {
         case .fresh:
             return Self.fresh(today: today, days: days)
-        case .steady, .planned:
+        case .steady, .planned, .over, .byCategory:
             return Self.history(today: today, days: days, skipping: nil)
         case .returning:
             return Self.history(today: today, days: days, skipping: 4...16)
@@ -23,9 +27,25 @@ public enum DemoData: String, CaseIterable, Sendable {
     }
 
     public func budgets(today: String, days: Days) -> [Budget] {
-        guard self == .steady || self == .planned else { return [] }
         let month = days.adding(months: -2, toMonthOf: today)
-        return [Budget(month: month, amount: self == .planned ? 36000 : 24000, createdAt: days.date(of: month) ?? Date())]
+        let created = days.date(of: month) ?? Date()
+        switch self {
+        case .fresh, .returning:
+            return []
+        case .steady:
+            return [Budget(month: month, amount: 24000, createdAt: created)]
+        case .planned:
+            return [Budget(month: month, amount: 36000, createdAt: created)]
+        case .over:
+            return [Budget(month: month, amount: 20000, createdAt: created)]
+        case .byCategory:
+            // 今天是 25 號時：飲食花 6,670 超出 670，居住 9,000 剛好用完，交通 5,450 還剩 550，購物 800 還剩 1,200。
+            // 四類加起來 23,000 就是整個月的預算，這個月共花 23,090。
+            let amounts: [(name: String, amount: Int)] = [("飲食", 6000), ("交通", 6000), ("居住", 9000), ("購物", 2000)]
+            return amounts.map { item in
+                Budget(month: month, amount: item.amount, createdAt: created, categoryId: Categories.named(item.name).id)
+            }
+        }
     }
 
     /// 一項這個月記過了、兩項還沒到、一項一年一次。

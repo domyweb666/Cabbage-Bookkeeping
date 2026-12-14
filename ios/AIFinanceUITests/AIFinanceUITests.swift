@@ -247,11 +247,14 @@ final class AIFinanceUITests: XCTestCase {
         let note = app.textFields["entryNote"]
         note.tap()
         // 鍵盤升起來、還沒打字的樣子：備註欄要看得到、版面不跳（2026-11-27 改回彈出視窗的原因之一）。
+        // 2026-12-15 起備註欄在最上面，鍵盤直接蓋住下半部，數字鍵盤不讓位（細的在 EntryRedesignTests）。
         settledShot("98-記一筆-備註鍵盤")
         note.typeText("加油")
         shot("06-打備註")
         app.buttons["完成"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 10))
+        // 「記下」一直都在，只是被鍵盤蓋住；等鍵盤收完、按得到了才按。
+        XCTAssertTrue(waitHittable(app.buttons["entrySave"], timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
         app.buttons["entrySave"].tap()
         entryClosed()
         XCTAssertTrue(wait("toastText", contains: "記好了。交通"))
@@ -295,7 +298,8 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(wait("monthTotal", contains: "NT$7,035"), "復原後要回來")
     }
 
-    /// 記一筆：沒動過可以往下滑掉；勾了一次性就滑不掉，要按「取消」。
+    /// 記一筆：沒動過可以往下滑掉；按了金額就滑不掉，要按「取消」。
+    /// （原本用「一次性」那顆試，2026-12-15 那顆拿掉了，改按一個數字。）
     func testTouchedEntryCannotBeSwipedAway() {
         launch()
         openEntry()
@@ -303,11 +307,11 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(disappears(app.buttons["entrySave"]), "沒動過可以滑掉")
 
         openEntry()
-        scrollTo(app.buttons["entryOneOff"])
-        app.buttons["entryOneOff"].tap()
-        XCTAssertTrue(app.buttons["entryOneOff"].isSelected)
+        XCTAssertFalse(app.buttons["entryOneOff"].exists, "一次性的按鈕拿掉了")
+        press("5")
+        XCTAssertTrue(wait("entryAmount", contains: "5"))
         dragDown(from: any("entryAmount"))
-        XCTAssertFalse(disappears(app.buttons["entrySave"], timeout: 3), "勾了一次性就滑不掉")
+        XCTAssertFalse(disappears(app.buttons["entrySave"], timeout: 3), "按了金額就滑不掉")
         cancelEntry()
     }
 
@@ -531,6 +535,8 @@ final class AIFinanceUITests: XCTestCase {
         openAnalysis()
         any("budgetButton").tap()
         XCTAssertTrue(any("budgetHint").waitForExistence(timeout: 30))
+        // 整個月那一格在每一類的下面（2026-12-15 加了分類預算），先捲到看得到。
+        scrollTo(app.textFields["budgetAmount"])
         app.textFields["budgetAmount"].tap()
         app.textFields["budgetAmount"].typeText("10000")
         shot("18-訂預算")
@@ -549,6 +555,8 @@ final class AIFinanceUITests: XCTestCase {
         app.buttons["homeBudgetButton"].tap()
         let field = app.textFields["budgetAmount"]
         XCTAssertTrue(field.waitForExistence(timeout: 30))
+        // 整個月那一格在每一類的下面，先捲到看得到。
+        scrollTo(field)
         field.tap()
         field.typeText("10000")
         shot("41-訂預算-固定支出那一列")
