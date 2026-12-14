@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>記一筆新版：備註在上面、分類上色</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.p{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#1D1D1F;-webkit-font-smoothing:antialiased}
+.p button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="p" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #BDBBC0">
+<div style="position: absolute; left: 0; right: 0; top: 54px; bottom: 0; background: #F5F5F7; border-radius: 28px 28px 0 0; overflow: hidden">
+
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px">
+<button style="min-width: 44px; height: 44px; font-size: 17px; color: #8B5A71; text-align: left">取消</button>
+<div style="position: absolute; left: 115px; top: 10px; width: 160px; height: 36px; border-radius: 18px; background: #E5E5EA; padding: 3px; box-sizing: border-box; display: flex">
+<button style="flex: 1; border-radius: 15px; background: #FFFFFF; font-size: 15px; font-weight: 600">支出</button>
+<button style="flex: 1; border-radius: 15px; font-size: 15px; color: #66666D">收入</button>
+</div>
+<button aria-label="掃發票" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: flex-end; color: #8B5A71"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9h6v6H9z"/></svg></button>
+</div>
+<div style="position: absolute; left: 20px; right: 20px; top: 64px; background: #FFFFFF; border-radius: 20px; padding: 0 16px">
+<div style="height: 68px; display: flex; align-items: center; gap: 12px">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #A65F45; color: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-1.7 1-2.5 3-2.5 5.5S14.5 12 16 12.5V21"/></svg></div>
+<div style="flex: 1; font-size: 20px; line-height: 25px; font-weight: 600">飲食</div>
+<div style="display: flex; align-items: baseline; gap: 4px">
+<span style="font-size: 15px; line-height: 20px; color: #66666D">NT$</span>
+<span class="num" style="font-size: 34px; line-height: 41px; font-weight: 700">156</span>
+</div>
+</div>
+<div style="height: 48px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #E5E1D8">
+<div style="width: 40px; display: flex; justify-content: center; color: #8B5A71; flex-shrink: 0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3"/></svg></div>
+<div style="flex: 1; font-size: 17px; line-height: 22px">麥當勞</div>
+<button aria-label="清掉備註" style="width: 44px; height: 44px; margin-right: -12px; display: flex; align-items: center; justify-content: center; color: #66666D"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9l6 6M15 9l-6 6"/></svg></button>
+</div>
+</div>
+
+<div style="position: absolute; left: 24px; right: 24px; top: 185px; height: 44px; display: flex; align-items: center; justify-content: space-between">
+<div style="font-size: 15px; line-height: 20px; color: #66666D">分類</div>
+<button style="min-width: 44px; height: 44px; font-size: 15px; color: #8B5A71; text-align: right">編輯</button>
+</div>
+<div style="position: absolute; left: 20px; right: 20px; top: 229px; height: 227px; box-sizing: border-box; overflow: hidden; background: #FFFFFF; border-radius: 20px; padding: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 56px; align-content: start; gap: 12px 8px">
+<sc-for list="{{cats}}" as="item" hint-placeholder-count="13">
+<button style="height: 56px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<span style="width: 48px; height: 32px; border-radius: 12px; background: {{item.bg}}; color: {{item.fg}}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{item.d}}"/></svg>
+</span>
+<span style="font-size: 13px; line-height: 18px; font-weight: {{item.weight}}; white-space: nowrap">{{item.name}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="position: absolute; left: 20px; right: 20px; top: 468px; height: 44px; display: flex; align-items: center; justify-content: space-between">
+<button class="num" style="height: 44px; border-radius: 22px; background: #FFFFFF; padding: 0 16px; font-size: 17px">12月15日 週二</button>
+<button style="height: 44px; display: flex; align-items: center">
+<span style="height: 36px; border-radius: 18px; background: #F3E6EB; color: #74485D; padding: 0 14px 0 12px; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>連續記帳</span>
+</button>
+</div>
+
+<div style="position: absolute; left: 20px; right: 20px; top: 524px; height: 232px; display: flex; gap: 8px">
+<div style="flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 52px; gap: 8px">
+<sc-for list="{{keys}}" as="key" hint-placeholder-count="11">
+<button class="num" style="grid-column: {{key.span}}; border-radius: 16px; background: #FFFFFF; font-size: 22px; font-weight: 500">{{key.t}}</button>
+</sc-for>
+</div>
+<div style="width: 96px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<button aria-label="刪掉一個數字" style="height: 112px; border-radius: 16px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7zM12 9.500l5 5M17 9.500l-5 5"/></svg></button>
+<button style="height: 112px; border-radius: 16px; background: #8B5A71; color: #FFFFFF; font-size: 20px; font-weight: 600">記下</button>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return { cats: [{"name": "飲食", "d": "M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-1.7 1-2.5 3-2.5 5.5S14.5 12 16 12.5V21", "bg": "#A65F45", "fg": "#FFFFFF", "weight": 600}, {"name": "交通", "d": "M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2zM4 11h16M7 17v2M17 17v2M8 14h.01M16 14h.01", "bg": "#E7EDF4", "fg": "#4B6C8F", "weight": 400}, {"name": "購物", "d": "M6 8h12l1 12H5L6 8zM9 8V6a3 3 0 0 1 6 0v2", "bg": "#ECE9F3", "fg": "#6F5F8F", "weight": 400}, {"name": "日用", "d": "M4 10h16l-1.500 9h-13L4 10zM8 10l3-6M16 10l-3-6M9 13v3M12 13v3M15 13v3", "bg": "#F0EDE2", "fg": "#7A6A3A", "weight": 400}, {"name": "居住", "d": "M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6", "bg": "#F0EDE2", "fg": "#7A6A3A", "weight": 400}, {"name": "醫療", "d": "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM12 8v8M8 12h8", "bg": "#E3F0EF", "fg": "#2F7A78", "weight": 400}, {"name": "娛樂", "d": "M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "bg": "#F6E8ED", "fg": "#A8506B", "weight": 400}, {"name": "學習", "d": "M12 6c-2-1.500-5-2-8-2v14c3 0 6 .500 8 2 2-1.500 5-2 8-2V4c-3 0-6 .500-8 2zM12 6v14", "bg": "#E8F0E6", "fg": "#4F7A45", "weight": 400}, {"name": "旅行", "d": "M3 13l18-7-6 15-3-6-9-2z", "bg": "#F6E8ED", "fg": "#A8506B", "weight": 400}, {"name": "人情", "d": "M4 9h16v4H4V9zM6 13v7h12v-7M12 9v11M12 9c-1.500-3-5-4-5-1.500S10 9 12 9zM12 9c1.500-3 5-4 5-1.500S14 9 12 9z", "bg": "#F6E8ED", "fg": "#A8506B", "weight": 400}, {"name": "其他", "d": "M6 12h.01M12 12h.01M18 12h.01", "bg": "#ECECEE", "fg": "#66666D", "weight": 400}, {"name": "辦公", "d": "M4 8h16v11H4V8zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16", "bg": "#E8F0E6", "fg": "#4F7A45", "weight": 400}, {"name": "通訊", "d": "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2", "bg": "#F0EDE2", "fg": "#7A6A3A", "weight": 400}],
+keys: [{"t": "1", "span": "span 2"}, {"t": "2", "span": "span 2"}, {"t": "3", "span": "span 2"}, {"t": "4", "span": "span 2"}, {"t": "5", "span": "span 2"}, {"t": "6", "span": "span 2"}, {"t": "7", "span": "span 2"}, {"t": "8", "span": "span 2"}, {"t": "9", "span": "span 2"}, {"t": "00", "span": "span 3"}, {"t": "0", "span": "span 3"}] };
+}
+}
+</script>
+</body>
+</html>

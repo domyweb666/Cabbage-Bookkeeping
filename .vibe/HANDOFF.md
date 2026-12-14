@@ -3,6 +3,15 @@
 > 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
 
+## 2026-12-15 多米真機回饋 12 項（分支 work/feedback-1215，從 main 9290911 開出，進行中）
+
+- 多米貼 9 張截圖、12 項：記一筆彈出不順、拿掉一次性、連續記帳換位置、分類格太擠、備註搬到上面＋字典、成就系統（參考 E:\豆鍵\.claude\worktrees\achievements）、查某一天也能記、設定與分析拿掉大標、明細預算提醒＋點了改預算、分類預算、明細同一天拖曳排序；另外三件只畫設計稿（常用分類上色、分析頁重設計、記一筆怎麼更顯眼）。
+- 主會話做完的（還沒 commit）：拖曳排序（Txn.order、Timeline.moved、Features/Ledger/LedgerReorder.swift、TimelineOrderTests）、設定與分析頁大標拿掉、LedgerModel.refreshToday 日子沒變就不重算、LedgerModel 幾個成員改 internal 給 `LedgerModel+*.swift` 用。
+- 三個子代理平行寫（都不 commit，主會話整合）：記一筆改版（EntrySheet 拆檔、NoteBook 字典、DayLookup 記在這天、分頁列擋假選取、開 app 那次不做動畫）、分類預算（Budget.categoryId、Features/Budget/、明細總額卡）、成就（FinanceCore/Achievements.swift、Features/Achievements/；要主會話在 RootView 掛一行 modifier）。
+- 畫布「白菜記帳 改版設計 2026-12-15」https://claude.ai/artifact/SB6X5cQBwv9FNp7D4P26UK ，原始檔在 `.uiux/改版設計-2026-12-15/canvas/project/`（gen_nav.py、gen_cat.py 產生畫板，addboard.py 更新 canvas.json）。11 張都上了（畫布版本 1797284670-0026）：主畫面 B＋選單（推薦）、A 中間大圓鈕、C 分頁列上多一條、常用分類 A／B、記一筆新版兩張、分析頁新版三張（gen_entry.py、gen_ana.py）。沒在畫布網頁上看過實際畫面，只用算的對過高度。要改：改產生器或 .dc.html，再 publish_files（slug cbdd4e1f-4d5e-4cb5-913f-5e7e62bc654c，base_version 用上一次回傳的）。
+- 接下來：子代理回來 → 掛成就 modifier → 檢查共用檔（Words、Theme、Models、LedgerView）有沒有互相蓋掉 → 指定檔名 commit → `git push -u origin work/feedback-1215`（repo 是 PUBLIC）→ `gh workflow run CI --ref work/feedback-1215` → 修到綠、看截圖。沒併 main、沒出 TestFlight（要多米說）。
+- 自己定的小決定：記一筆分類格這次只放鬆間距、顏色等多米看畫布再做；成就圖章先用畫的（SF Symbol＋分類色），之後可換貼紙圖；沒訂總預算但有分類預算時，整個月的預算用分類加起來。
+
 ## 2026-12-09 TestFlight 0.2.0（9）已上傳（main 3b38384，run 48323819868）：只比（8）多提示條細線陰影，等多米真機
 
 ## 2026-12-09 晚上 TestFlight 0.2.0（8）已上傳：ledger-calendar 快轉併 main（e1bb477），run 48301974671，等多米真機

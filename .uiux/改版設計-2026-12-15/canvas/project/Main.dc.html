@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>主畫面 B：一個主畫面，選單在左上</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.p{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#1D1D1F;-webkit-font-smoothing:antialiased}
+.p button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+a{color:#8B5A71;text-decoration:none}a:hover{color:#74485D}
+</style>
+</helmet>
+<div class="p" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #F5F5F7">
+
+<div style="position: absolute; left: 0; right: 0; top: 54px; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px">
+<a href="NavB-Menu.dc.html" aria-label="打開選單" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1D1D1F">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
+</a>
+<button style="height: 44px; display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 600">12 月
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B5A71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<button aria-label="分析" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+</button>
+</div>
+
+<div style="position: absolute; left: 20px; right: 20px; top: 110px; background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 15px; line-height: 20px; color: #66666D">這個月還能花</div>
+<div class="num" style="font-size: 34px; line-height: 41px; font-weight: 700; color: #74485D">NT$11,580</div>
+</div>
+<div class="num" style="font-size: 15px; line-height: 20px; color: #66666D; padding-bottom: 6px">一天大約 681</div>
+</div>
+<div style="height: 8px; border-radius: 4px; background: #EFEBE3; overflow: hidden"><div style="width: 61%; height: 100%; background: #8B5A71; border-radius: 4px"></div></div>
+<div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; line-height: 18px">
+<div class="num" style="color: #66666D">花了 18,420　預算 30,000</div>
+<button style="min-height: 44px; margin: -13px 0; color: #8B5A71; font-size: 15px">改預算 ›</button>
+</div>
+</div>
+
+<div style="position: absolute; left: 20px; right: 20px; top: 286px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 16px">
+<div><span style="font-size: 20px; font-weight: 600">今天</span><span class="num" style="font-size: 13px; color: #66666D; margin-left: 8px">12/15 週二</span></div>
+<div class="num" style="font-size: 15px; color: #66666D">共 195</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 20px; padding: 0 16px">
+<sc-for list="{{today}}" as="row" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; height: 64px; border-top: {{row.line}}">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #A65F45; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-1.7 1-2.5 3-2.5 5.5S14.5 12 16 12.5V21"/></svg>
+</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 17px; line-height: 22px; font-weight: 600">{{row.note}}</div>
+<div style="font-size: 13px; line-height: 18px; color: #66666D">飲食</div>
+</div>
+<div class="num" style="font-size: 17px; font-weight: 600">{{row.amount}}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px 0">
+<div><span style="font-size: 20px; font-weight: 600">昨天</span><span class="num" style="font-size: 13px; color: #66666D; margin-left: 8px">12/14 週一</span></div>
+<div class="num" style="font-size: 15px; color: #66666D">共 381</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 20px; padding: 0 16px">
+<sc-for list="{{yesterday}}" as="row" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; height: 64px; border-top: {{row.line}}">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #A65F45; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-1.7 1-2.5 3-2.5 5.5S14.5 12 16 12.5V21"/></svg>
+</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 17px; line-height: 22px; font-weight: 600">{{row.note}}</div>
+<div style="font-size: 13px; line-height: 18px; color: #66666D">飲食</div>
+</div>
+<div class="num" style="font-size: 17px; font-weight: 600">{{row.amount}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(to bottom, rgba(245,245,247,0), #F5F5F7 46%)"></div>
+<button style="position: absolute; left: 20px; right: 20px; bottom: 42px; height: 60px; border-radius: 30px; background: #8B5A71; color: #FFFFFF; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 8px 20px rgba(116,72,93,0.28)">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+記一筆
+</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const mark = (rows) => rows.map((r, i) => ({ ...r, line: i === 0 ? '0 solid transparent' : '1px solid #E5E1D8' }));
+return {
+today: mark([{ note: '50 嵐', amount: '65' }, { note: '東道主', amount: '130' }]),
+yesterday: mark([{ note: '林三', amount: '60' }, { note: '雞腿飯', amount: '165' }, { note: '麥當勞', amount: '156' }])
+};
+}
+}
+</script>
+</body>
+</html>
