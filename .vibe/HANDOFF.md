@@ -9,7 +9,15 @@
 - 主會話做完的（還沒 commit）：拖曳排序（Txn.order、Timeline.moved、Features/Ledger/LedgerReorder.swift、TimelineOrderTests）、設定與分析頁大標拿掉、LedgerModel.refreshToday 日子沒變就不重算、LedgerModel 幾個成員改 internal 給 `LedgerModel+*.swift` 用。
 - 三個子代理平行寫（都不 commit，主會話整合）：記一筆改版（EntrySheet 拆檔、NoteBook 字典、DayLookup 記在這天、分頁列擋假選取、開 app 那次不做動畫）、分類預算（Budget.categoryId、Features/Budget/、明細總額卡）、成就（FinanceCore/Achievements.swift、Features/Achievements/；要主會話在 RootView 掛一行 modifier）。
 - 畫布「白菜記帳 改版設計 2026-12-15」https://claude.ai/artifact/SB6X5cQBwv9FNp7D4P26UK ，原始檔在 `.uiux/改版設計-2026-12-15/canvas/project/`（gen_nav.py、gen_cat.py 產生畫板，addboard.py 更新 canvas.json）。11 張都上了（畫布版本 1797284670-0026）：主畫面 B＋選單（推薦）、A 中間大圓鈕、C 分頁列上多一條、常用分類 A／B、記一筆新版兩張、分析頁新版三張（gen_entry.py、gen_ana.py）。沒在畫布網頁上看過實際畫面，只用算的對過高度。要改：改產生器或 .dc.html，再 publish_files（slug cbdd4e1f-4d5e-4cb5-913f-5e7e62bc654c，base_version 用上一次回傳的）。
-- 接下來：子代理回來 → 掛成就 modifier → 檢查共用檔（Words、Theme、Models、LedgerView）有沒有互相蓋掉 → 指定檔名 commit → `git push -u origin work/feedback-1215`（repo 是 PUBLIC）→ `gh workflow run CI --ref work/feedback-1215` → 修到綠、看截圖。沒併 main、沒出 TestFlight（要多米說）。
+- 2026-12-15 早上：三個子代理都回來，整合完提交（cc98f94 程式、5edb373 設計稿、之後兩個測試小修），已 push。CI 第一次 49401572178 macOS 機器沒排到被取消；第二次 49404847127 只紅一條單元測試（schema 寫死 3，已改）；第三次 49405377166：**app 整包一次編過**，單元測試全綠，畫面測試只紅三條：
+  1. `testMonthTitleOpensDayLookup`（AIFinanceUITests.swift:441）：找「含 24 的按鈕」找到明細總額卡（預算 NT$24,000）。已改成排除「本月支出」（EntryRedesignTests 同樣寫法也改了），已 commit、push，**還沒再跑 CI**。
+  2. `AchievementsTests.testBannerShowsAfterSheetCloses`（:172）：視窗收了橫幅沒出來。沒查。看 Features/Achievements/AchievementBanner.swift 等視窗收的那段（每 0.4 秒看有沒有彈出的畫面）和 -achievementBanner 參數。
+  3. `EntryRedesignTests.testNoteSitsOnTopAndNothingMoves`（:166）：點備註後金額的 y 從 133 變 96，往上跑 37 點。沒查。可能是 iOS 26 的 sheet 在鍵盤出來時自己往上貼滿，或 .ignoresSafeArea(.keyboard) 沒生效；先看截圖 120 和 124 比對。
+- 截圖還沒看：第三次 CI 的截圖已下載、照名字改好檔名，在 scratchpad（重開機會不見，再用 `gh run download 49405377166 -n ios-screenshots` 抓，manifest.json 有 UUID 對名字）。要看的：120–140（記一筆）、140–152（預算）、160–172（成就）、設定與分析頁沒有大標的樣子、明細總額卡。成就圖章的 SF Symbol 名字有沒有空白看 161。
+- 接下來：修 2、3 → `gh workflow run CI --ref work/feedback-1215`（watch 用 --interval 120）→ 看截圖、對間距 → 修到綠 → 報告多米。沒併 main、沒出 TestFlight（要多米說）。
+- 等多米決定的：畫布三題（常用分類 A／B、分析頁新版要不要做、記一筆更顯眼 A／B／C，我推薦分類 A、導覽 B）；成就圖章要不要請人畫貼紙換上去；小工具超出時數字要不要變警示色（HomeFigures.isOver 已經有）。
+- 還沒做的小尾巴：docs/DECISIONS.md 第 51 點過時（超過預算現在會顯示「超出」）、清除資料的確認文字沒提成就、Haptics.swift 事件表沒補成就、AppConfig 註解沒補 over／byCategory 示範、InvoiceLog 沒有公開張數（成就直接讀檔）。
+- 子代理自己定的（多米沒說，可以改）：打備註對不上時建議列留空位不收；有記帳的日子看「哪天打開來記」不看紀錄日期；「剛剛好」那個月要記滿 10 筆；總額卡沿用 id monthTotal；預算視窗打開不自動跳鍵盤；不訂預算會先問一次。
 - 自己定的小決定：記一筆分類格這次只放鬆間距、顏色等多米看畫布再做；成就圖章先用畫的（SF Symbol＋分類色），之後可換貼紙圖；沒訂總預算但有分類預算時，整個月的預算用分類加起來。
 
 ## 2026-12-09 TestFlight 0.2.0（9）已上傳（main 3b38384，run 48323819868）：只比（8）多提示條細線陰影，等多米真機

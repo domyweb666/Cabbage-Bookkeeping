@@ -341,7 +341,10 @@ final class EntryRedesignTests: XCTestCase {
 
         // 點月曆上的 24 號（標籤依語系不同，找含「24」的那顆）。找不到就記在今天，流程一樣驗得到。
         var pickedYesterday = false
-        let day24 = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "24")).firstMatch
+        // 明細總額卡的字裡也可能有「24」（預算 NT$24,000），它在視窗後面點不到，所以排除掉。
+        let day24 = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS %@)", "24", "本月支出")
+        ).firstMatch
         if day24.waitForExistence(timeout: 5), day24.isHittable {
             day24.tap()
             pickedYesterday = wait("dayLookupHeader", contains: "昨天", timeout: 5)
