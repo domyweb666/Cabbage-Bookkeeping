@@ -52,7 +52,7 @@ final class LedgerTests: XCTestCase {
         let row = tx(100, "2026-11-01", ledger: trip)
         let back = try JSONDecoder().decode(Txn.self, from: JSONEncoder().encode(row))
         XCTAssertEqual(back.ledgerId, trip)
-        XCTAssertEqual(back.schemaVersion, 3)
+        XCTAssertEqual(back.schemaVersion, Txn.currentSchema)
         var fields = row.fields
         fields.amount = 200
         XCTAssertEqual(row.applying(fields, at: epoch).ledgerId, trip, "改一筆不會換本")
