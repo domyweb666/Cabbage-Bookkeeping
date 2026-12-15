@@ -106,6 +106,9 @@ struct SideMenu: View {
                     .zIndex(1)
             }
         }
+        // 打開時是一層蓋上來的視窗：VoiceOver 只念選單和暗幕，不念後面的主畫面。
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(isOpen ? .isModal : [])
         .animation(Motion.sideMenu, value: isOpen)
     }
 }

@@ -165,7 +165,10 @@ final class SideMenuTests: XCTestCase {
     func testScrimClosesMenu() {
         launch(demo: "steady")
         openMenu()
-        XCTAssertFalse(app.buttons["entryButton"].exists, "選單開著，後面的主畫面讀屏不念")
+        // 讀屏念不念 XCUITest 驗不到（iOS 26 的 XCUITest 不吃 accessibilityHidden），真機用 VoiceOver 確認。
+        // 這裡驗暗幕蓋住後面：主畫面的記一筆按不到。
+        let entry = app.buttons["entryButton"]
+        XCTAssertFalse(entry.exists && entry.isHittable, "選單開著，後面的記一筆按不到")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertTrue(disappears(app.buttons["menu_明細"]), "點暗幕要收起選單")
         XCTAssertTrue(menuButton.waitForExistence(timeout: 10))

@@ -37,8 +37,6 @@ struct RootView: View {
                 onEntry: { EntryRequest.shared.ask() }
             )
             .environment(\.isCurrentPage, route.isEmpty)
-            // 選單打開時，後面的主畫面不讓讀屏念。要掛在 NavigationStack 裡面，掛在外面系統導覽容器不吃（CI 49432260149）。
-            .accessibilityHidden(menuOpen)
             // 推進去的頁左上角回來的按鈕寫「明細」。主畫面自己有上面那一條，不要系統的導覽列。
             .navigationTitle(Words.Tab.ledger)
             .toolbar(.hidden, for: .navigationBar)
@@ -46,6 +44,8 @@ struct RootView: View {
         }
         // 設定頁和它推進去的頁（蔬菜家族）都要這個樣式。
         .veggieStyle(.baicai)
+        // 選單打開時，後面的主畫面不讓讀屏念（選單自己也標成 isModal）。
+        .accessibilityHidden(menuOpen)
         .overlay { SideMenu(isOpen: $menuOpen, onPick: pick) }
         // 系統標準的彈出視窗，轉場不自己寫。記下後回到主畫面。
         .sheet(isPresented: $showEntry) {
