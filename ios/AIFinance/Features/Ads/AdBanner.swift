@@ -19,6 +19,10 @@ struct AdSlot: View {
             }
             .frame(height: height)
             .clipped()
+            // 還沒拿到廣告時高度是 0，但 Google 的橫幅本身還是 780×122，置中在這條線上、往上蓋到記一筆。
+            // 這時不接觸控、讀屏不念（CI 49446516470：記一筆點不到）。
+            .allowsHitTesting(height > 0)
+            .accessibilityHidden(height == 0)
             .accessibilityIdentifier("adBanner")
         }
     }
@@ -70,6 +74,8 @@ private struct AdBanner: UIViewRepresentable {
     func makeUIView(context: Context) -> BannerView {
         let banner = BannerView(adSize: currentOrientationAnchoredAdaptiveBanner(width: max(width, 320)))
         banner.adUnitID = unitID
+        // 超出自己框的部分不畫、不接觸控。
+        banner.clipsToBounds = true
         banner.delegate = context.coordinator
         return banner
     }

@@ -3,7 +3,21 @@
 > 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
 
-## 2026-12-15 傍晚：記一筆分類改乙＋分頁（已 commit 沒 push、沒跑 CI）
+## 2026-12-15 晚上：CI 49432260149 紅三條，修了，重跑 49446516470
+
+- 紅的三條與修法（同一筆提交，已 push）：
+  1. testMonthTitleOpensDayLookup：找「24」找到「預算 NT$24,000、改預算」那顆鈕 → 兩個測試的條件都多排除「預算」。
+  2. testNoteSitsOnTopAndNothingMoves：金額 y 133 → -18。固定高度的內容比鍵盤上方空間高，系統把它置中往上推 → pinnedContent 改成 Color.clear 量外面高度、內容放 overlay(alignment: .top)。
+  3. SideMenuTests.testScrimClosesMenu：選單開著 entryButton 還找得到 → accessibilityHidden(menuOpen) 從 NavigationStack 外面移到 LedgerView 上。
+- 這次 CI 也是 fb3b5d6（分類乙＋分頁）第一次跑。截圖 120、121、99、173、136、138 看過都對（點點有、打備註上半部不動）。
+- 49446516470 其實紅四條（console 只印最後 150 行，看漏兩條，要看 artifact 裡的 build.log）。選單兩條第二次改：讀屏隱藏放回原位、SideMenu 標 isModal、測試改驗「後面的記一筆按不到」（XCUITest 不吃 accessibilityHidden，讀屏要真機確認）。
+- 49455534121 被 60 分鐘上限砍掉（74 條畫面測試要 48 分鐘），ci.yml 改 90 分鐘。
+- 另外兩條：
+  - testAdBannerOnLedgerAndAnalysis：廣告沒拿到時 AdSlot 高 0，但 Google 橫幅本身 780×122 置中在那條線上、往上蓋住記一筆（真機也可能擋）。改 allowsHitTesting(height > 0)、高 0 時讀屏不念、banner.clipsToBounds。
+  - testBudgetFromLedger：錄影看到系統鍵盤一直開著，「固定支出」列壓在鍵盤下，點到鍵盤。測試改成先按「完成」收鍵盤再捲。
+- 多米說：CI 綠了就從 work/feedback-1215 出 TestFlight（`gh workflow run testflight.yml --ref work/feedback-1215`），不併 main。
+
+## 2026-12-15 傍晚：記一筆分類改乙＋分頁（已 push，CI 見上一段）
 
 - 多米選：分類格乙（48 方塊、格高 72、排距 16，跟常用分類 A 一樣）、數字鍵 60、分類一頁兩排往右滑、下面要有點點提醒右邊還有（所以鍵盤要讓位置給點點）。
 - 做法：新檔 Features/Entry/CategoryPager.swift（ScrollView 橫向 paging＋scrollPosition、非 Lazy HStack、量第一頁高度、小圓點 8）；CategoryCell 改乙樣式（固定支出也跟著）；Keypad 鍵高 44～60 伸縮、layoutPriority(1)，分類卡和日期中間 Spacer 吃多的；大字照舊上下捲。Theme.Part：cell 72、cellIcon 48、cellRowGap 16、cellsPerPage 8、twoRows、pageDot、key 60。測試 scrollCategories 改往左滑。

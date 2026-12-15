@@ -594,6 +594,10 @@ final class AIFinanceUITests: XCTestCase {
         field.tap()
         field.typeText("10000")
         shot("41-訂預算-固定支出那一列")
+        // 系統鍵盤蓋著「固定支出」那一列，XCUITest 還是當它點得到、點下去打在鍵盤上。先收鍵盤再捲。
+        let done = app.buttons["完成"].firstMatch
+        if done.exists { done.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "按完成要收鍵盤")
         scrollTo(app.buttons["budgetFixed"])
         app.buttons["budgetFixed"].tap()
         XCTAssertTrue(shows("還沒有固定支出"))
