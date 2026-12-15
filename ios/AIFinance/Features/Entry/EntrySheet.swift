@@ -208,7 +208,21 @@ struct EntrySheet: View {
                 noteFocused = false
                 showCategories = true
             }
-            categoryArea
+            if isLarge {
+                categoryArea
+            } else {
+                // 一般字級：分類一頁兩排，多的往右滑（多米 2026-12-15）。卡片高度固定，剩下的給數字鍵盤。
+                CategoryPager(
+                    categories: model.book.choices(type, keeping: original?.categoryId),
+                    selection: $categoryId,
+                    resetKey: "\(savedCount)-\(type)"
+                )
+                .padding(.horizontal, Gap.screenMargin)
+                // 系統鍵盤蓋著一部分格子，一滑格子就收鍵盤。
+                .scrollDismissesKeyboard(.immediately)
+                // 手機高、鍵盤已經到 60 還有多的，空在分類和日期中間，數字鍵盤留在最下面好按。
+                Spacer(minLength: 0)
+            }
             // 分類再多，日期都固定在數字鍵盤上面看得到。大字時位置不夠，日期跟著分類一起捲。
             if !isLarge {
                 details
@@ -218,6 +232,8 @@ struct EntrySheet: View {
             Keypad(pad: $pad, canSave: canSave, onSave: save)
                 .padding(.horizontal, Gap.screenMargin)
                 .padding(.vertical, Gap.group)
+                // 先分給數字鍵盤（最高一鍵 60），剩下的才給中間的空白。
+                .layoutPriority(1)
         }
         .animation(reduceMotion ? nil : Motion.change, value: showsSuggestions)
     }
@@ -321,17 +337,9 @@ struct EntrySheet: View {
         }
     }
 
-    /// 分類格。多米 2026-12-15：圖示看起來太擠。原本列跟列只隔 4，上一列的字幾乎貼到下一列的圖示；
-    /// 改成列距 12、卡內邊距 12、圖示和字隔 6（Theme.Part.cellGap）。圖示的灰底樣式先不動，配色另外在畫。
-    ///
-    /// 393×852 的手機、一般字級，加總算過一次（沒有真機量，視窗高度是估的）：
-    /// 視窗從狀態列下面約 10 點開始，高約 783；扣掉導覽列 56、底部安全區 34，內容區剩 693。
-    /// 固定的部分：白卡上緣 8＋白卡 106（金額列 41＋上下各 8、細線 1、備註列 48）＋分類那排 44
-    /// ＋日期列 8＋44＋數字鍵盤 12＋(4×52＋3×8)＋12＝466。
-    /// 分類卡拿到 693－466＝227。三列要 12＋56×3＋12×2＝204，第四列從 216 開始，露出約 11 點，看得出能捲。
-    /// 預設的 12 類剛好三列（含下緣 12 共 216），整張看得完。改一筆多一排收據照片（12＋44），看得到兩列多。
+    /// 字放到無障礙大小時的分類格：上下捲、日期跟著一起捲。一般字級用 CategoryPager（一頁兩排、往右滑）。
     private var categoryGrid: some View {
-        LazyVGrid(columns: columns, spacing: Gap.group) {
+        LazyVGrid(columns: columns, spacing: Theme.Part.cellRowGap) {
             ForEach(model.book.choices(type, keeping: original?.categoryId)) { category in
                 CategoryCell(category: category, isSelected: category.id == categoryId) {
                     if categoryId != category.id { Haptics.selected() }

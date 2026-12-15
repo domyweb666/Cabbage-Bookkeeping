@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>記一筆分類格間距對照</title>
+<style>
+body{margin:0;background:#E9E8EC;font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#1D1D1F;-webkit-font-smoothing:antialiased}
+h1{font-size:20px;margin:24px 24px 4px}
+.lead{margin:0 24px 20px;font-size:14px;line-height:22px;color:#55555C;max-width:900px}
+.row{display:flex;flex-wrap:wrap;gap:28px;padding:0 24px 40px}
+.col{width:390px}
+.cap{font-size:15px;font-weight:600;margin:0 0 4px}
+.cap small{font-weight:400;color:#66666D;font-size:13px;display:block;line-height:19px;margin-top:2px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:#8B5A71;color:#fff;margin-left:6px;vertical-align:2px}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:#BDBBC0;border-radius:36px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.sheet{position:absolute;left:0;right:0;top:54px;bottom:0;background:#F2F1F4;border-radius:28px 28px 0 0;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+.nav{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0}
+.seg{width:160px;height:36px;border-radius:18px;background:#E5E5EA;padding:3px;box-sizing:border-box;display:flex}
+.seg b{flex:1;border-radius:15px;background:#fff;font-size:15px;display:flex;align-items:center;justify-content:center}
+.seg i{flex:1;font-style:normal;font-size:15px;color:#66666D;display:flex;align-items:center;justify-content:center}
+.top{margin:4px 20px 0;background:#fff;border-radius:20px;padding:14px 16px;flex-shrink:0}
+.top .a{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid #E4E2D6}
+.badge{width:40px;height:40px;border-radius:12px;background:#A65F45;color:#fff;display:flex;align-items:center;justify-content:center}
+.amt{margin-left:auto;font-size:34px;font-weight:700}
+.amt span{font-size:14px;color:#66666D;font-weight:400;margin-right:6px}
+.top .b{display:flex;align-items:center;gap:12px;padding-top:12px;font-size:17px;color:#333}
+.lbl{display:flex;justify-content:space-between;margin:18px 26px 8px;font-size:15px;color:#66666D;flex-shrink:0}
+.lbl em{font-style:normal;color:#8B5A71}
+.grid{margin:0 20px;background:#fff;border-radius:20px;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+.grid::-webkit-scrollbar{display:none}
+.g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.c{display:flex;flex-direction:column;align-items:center}
+.ic{display:flex;align-items:center;justify-content:center}
+.nm{white-space:nowrap}
+.date{display:flex;justify-content:space-between;align-items:center;margin:12px 20px 0;flex-shrink:0}
+.pill{height:40px;border-radius:20px;background:#fff;padding:0 16px;display:flex;align-items:center;font-size:15px}
+.cont{height:36px;border-radius:18px;background:#F3E3EA;color:#8B5A71;padding:0 14px;display:flex;align-items:center;font-size:15px;font-weight:600}
+.keys{display:flex;gap:8px;margin:12px 20px 34px;flex-shrink:0}
+.num{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.num div,.side div{background:#fff;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:21px}
+.side{width:96px;display:flex;flex-direction:column;gap:8px}
+.side .go{background:#8B5A71;color:#fff;font-weight:700;font-size:19px}
+.meta{font-size:13px;color:#66666D;margin-top:8px;line-height:19px}
+.note{margin:0 24px 32px;font-size:14px;line-height:22px;color:#333;max-width:900px}
+.note b{color:#8B5A71}
+</style>
+</head>
+<body>
+<h1>記一筆：分類用乙，鍵盤縮小能多看到多少</h1>
+<p class="lead">三支手機分類格都用乙（照圖 2），只換數字鍵盤的高度。每支下面有量出來的數字。分類那塊可以用滑鼠滾輪或手指往下捲。數字是 iPhone 的點（pt）。</p>
+
+<div class="row" id="row"></div>
+
+<div class="note"><b>量出來的結果：</b>數字鍵從 52 縮到 44，鍵盤矮 32 點，分類區從 226 點變 258 點，看到的排數從 2.4 排變 2.8 排，第三排的圖示整個露出來，只切到字。<br>
+鍵距再從 8 縮到 6 只多 6 點，差不多看不出來，按鍵又會黏在一起，不建議。<br>
+44 是蘋果建議的最小觸控高度，數字鍵不能再矮。分類要一次看到完整三排，得再從別的地方擠 20 點左右（例如上面金額卡內距、「分類／編輯」那行的上下空白）。</div>
+
+<script>
+const P = {
+ food:'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-1.7 1-2.5 3-2.5 5.5S14.5 12 16 12.5V21',
+ bus:'M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2zM4 11h16M7 17v2M17 17v2M8 14h.01M16 14h.01',
+ bag:'M6 8h12l1 12H5L6 8zM9 8V6a3 3 0 0 1 6 0v2',
+ basket:'M4 10h16l-1.5 9h-13L4 10zM8 10l3-6M16 10l-3-6M9 13v3M12 13v3M15 13v3',
+ home:'M4 11l8-7 8 7v9H4v-9zM10 20v-5h4v5',
+ med:'M5 5h14v14H5V5zM12 8v8M8 12h8',
+ music:'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
+ book:'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1V5zM12 6v14',
+ plane:'M3 13l18-7-6 15-3-6-9-2z',
+ gift:'M4 9h16v4H4V9zM6 13h12v7H6v-7zM12 9v11M12 9c-2-4-6-3-5 0M12 9c2-4 6-3 5 0',
+ more:'M6 12h.01M12 12h.01M18 12h.01',
+ brief:'M4 8h16v11H4V8zM9 8V5h6v3M4 13h16',
+ phone:'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
+ paw:'M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM16 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM19 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 12c-3 0-5 4-4 6s3 1 4 1 3 1 4-1-1-6-4-6z'
+};
+// 名字、圖示、深色、淡色
+const C = [
+ ['飲食','food','#A65F45','#F6EAE5'],['交通','bus','#4B6C8F','#E7EDF4'],['購物','bag','#6F5F8F','#ECE9F3'],['日用','basket','#7A6A3A','#F0EDE2'],
+ ['居住','home','#7A6A3A','#F0EDE2'],['醫療','med','#3F7F78','#E3F0EE'],['娛樂','music','#A0506A','#F5E6EB'],['學習','book','#4F7A4F','#E6EFE3'],
+ ['旅行','plane','#A0506A','#F5E6EB'],['人情','gift','#A0506A','#F5E6EB'],['其他','more','#66666D','#EBEBEE'],['辦公','brief','#4F7A4F','#E6EFE3'],
+ ['通訊','phone','#4B6C8F','#E7EDF4'],['寵物','paw','#7A6A3A','#F0EDE2']
+];
+const V = [
+ {name:'乙 照圖 2，鍵盤不動', sub:'方塊 48×48、一格 72、排距 16｜數字鍵 52 高、鍵距 8', w:48,h:48,r:15,cell:72,gap:16,colgap:8,pad:'16px 12px',icon:24,font:13,inner:6,kh:52,kg:8},
+ {name:'乙＋鍵盤縮到 44', tag:'推薦', sub:'分類同左｜數字鍵 44 高（蘋果建議的最小觸控）、鍵距 8', w:48,h:48,r:15,cell:72,gap:16,colgap:8,pad:'16px 12px',icon:24,font:13,inner:6,kh:44,kg:8},
+ {name:'乙＋鍵盤 44＋鍵距 6', sub:'分類同左｜數字鍵 44 高、鍵距 6（再擠一點）', w:48,h:48,r:15,cell:72,gap:16,colgap:8,pad:'16px 12px',icon:24,font:13,inner:6,kh:44,kg:6}
+];
+const svg=(d,s)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+let out='';
+for(const v of V){
+ const cells=C.map((c,i)=>{const on=i===0;return `<button class="c" style="gap:${v.inner}px;min-height:${v.cell}px"><span class="ic" style="width:${v.w}px;height:${v.h}px;border-radius:${v.r}px;background:${on?c[2]:c[3]};color:${on?'#fff':c[2]}">${svg(P[c[1]],v.icon)}</span><span class="nm" style="font-size:${v.font}px;line-height:18px;font-weight:${on?600:400}">${c[0]}</span></button>`}).join('');
+ out+=`<div class="col"><p class="cap">${v.name}${v.tag?`<span class="tag">${v.tag}</span>`:''}<small>${v.sub}</small></p>
+<div class="phone"><div class="sheet">
+<div class="nav"><span style="font-size:17px;color:#8B5A71">取消</span><div class="seg"><b>支出</b><i>收入</i></div><span style="width:28px;color:#8B5A71">${svg('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12h6',22)}</span></div>
+<div class="top"><div class="a"><span class="badge">${svg(P.food,22)}</span><b style="font-size:19px">飲食</b><div class="amt"><span>NT$</span>156</div></div><div class="b"><span style="color:#8B5A71">✎</span>麥當勞</div></div>
+<div class="lbl"><span>分類</span><em>編輯</em></div>
+<div class="grid"><div class="g" style="gap:${v.gap}px ${v.colgap}px;padding:${v.pad}">${cells}</div></div>
+<div class="date"><div class="pill">12月15日 週二</div><div class="cont">✓ 連續記帳</div></div>
+<div class="keys" style="gap:${v.kg}px"><div class="num" style="gap:${v.kg}px;grid-auto-rows:${v.kh}px"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div style="grid-column:span 1">00</div><div style="grid-column:span 2">0</div></div>
+<div class="side" style="gap:${v.kg}px"><div class="bk" style="height:${2*v.kh+v.kg}px">${svg('M9 6h11v12H9l-6-6 6-6zM12 10l4 4M16 10l-4 4',24)}</div><div class="go" style="height:${2*v.kh+v.kg}px">記下</div></div></div>
+</div></div><p class="meta" data-meta></p></div>`;
+}
+document.getElementById('row').innerHTML=out;
+document.querySelectorAll('.col').forEach((col,i)=>{const v=V[i];const g=col.querySelector('.grid');const kp=col.querySelector('.keys');
+const rows=(g.clientHeight-parseInt(v.pad))/(v.cell+v.gap);
+col.querySelector('[data-meta]').textContent=`分類區 ${g.clientHeight} 點高，一次看到約 ${rows.toFixed(1)} 排；鍵盤 ${kp.offsetHeight} 點高`;});
+</script>
+</body>
+</html>

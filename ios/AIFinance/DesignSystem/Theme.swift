@@ -83,12 +83,22 @@ enum Theme {
 
     /// 這個 app 才有的尺寸。
     enum Part {
-        /// 分類格。三排剛好連日期、備註都看得到。
-        static let cell: CGFloat = 56
-        static let cellIconWidth: CGFloat = 48
-        static let cellIconHeight: CGFloat = 32
-        /// 分類格裡圖示和字的距離。32 + 6 + 一行小字 18 = 56，剛好一格（多米 2026-12-15：格子太擠）。
+        /// 分類格（記一筆、固定支出）。多米 2026-12-15 選「乙」：跟常用分類頁同一個樣子，48 的方塊、一格 72 高。
+        static let cell: CGFloat = 72
+        static let cellIcon: CGFloat = 48
+        static let cellIconRadius: CGFloat = 15
+        /// 分類格裡圖示和字的距離。
         static let cellGap: CGFloat = 6
+        /// 分類格上下兩排的距離，比左右的 8 寬。
+        static let cellRowGap: CGFloat = 16
+        /// 記一筆的分類一頁放幾格：兩排、一排四格，多的往右滑（多米 2026-12-15）。
+        static let cellsPerPage = 8
+        /// 一頁兩排的格子高度（還沒量到實際高度前先用）：上內距 16＋72＋排距 16＋72＋下內距 8。
+        static let twoRows: CGFloat = 16 + 72 + 16 + 72 + 8
+        /// 分頁的小圓點（多米 2026-12-15：要提醒右邊還有）。分類卡兩排加一排圓點，剩下的才給數字鍵盤。
+        static let pageDot: CGFloat = 8
+        /// 數字鍵的高度（多米 2026-12-15 選「鍵 60」）：位置不夠時最矮縮到觸控下限 44。
+        static let key: CGFloat = 60
         /// 分類色塊。
         static let badge: CGFloat = 40
         /// 還沒選分類時的虛線框。

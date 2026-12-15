@@ -3,6 +3,24 @@
 > 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
 
+## 2026-12-15 傍晚：記一筆分類改乙＋分頁（已 commit 沒 push、沒跑 CI）
+
+- 多米選：分類格乙（48 方塊、格高 72、排距 16，跟常用分類 A 一樣）、數字鍵 60、分類一頁兩排往右滑、下面要有點點提醒右邊還有（所以鍵盤要讓位置給點點）。
+- 做法：新檔 Features/Entry/CategoryPager.swift（ScrollView 橫向 paging＋scrollPosition、非 Lazy HStack、量第一頁高度、小圓點 8）；CategoryCell 改乙樣式（固定支出也跟著）；Keypad 鍵高 44～60 伸縮、layoutPriority(1)，分類卡和日期中間 Spacer 吃多的；大字照舊上下捲。Theme.Part：cell 72、cellIcon 48、cellRowGap 16、cellsPerPage 8、twoRows、pageDot、key 60。測試 scrollCategories 改往左滑。
+- 估算 852 高手機：分類卡兩排＋點點約 210，鍵約 58。
+- 下一步：等 CI 49432260149 結果 → 修紅的 → push → `gh workflow run CI --ref work/feedback-1215` → 看記一筆截圖（點點、鍵高、第二頁）→ 給多米。對照圖在 .uiux/改版設計-2026-12-15/分類間距對照*.html。
+
+## 2026-12-15 下午：多米選了常用分類 A、主畫面 B，已做完提交（同分支）
+
+- 多米選：常用分類 A、記一筆更顯眼選 B（一個主畫面，左上選單）。分析頁新版沒回。
+- 三個子代理做完、主會話整合提交（「主畫面 B…」那筆），CI 49432260149（結果看下一段更新）：
+  - 主畫面 B：`Features/Home/`（RootView 從 AIFinanceApp 搬出、SideMenu 抽屜 304 寬、HomeChrome 上方一條＋底部記一筆膠囊）。EntryTabGuard.swift、TabBar.swift 刪掉。分析、設定改成被推進去的頁（拿掉自己的 NavigationStack）。選單：明細／分析／預算（彈視窗）／成就／固定支出／常用分類／存錢／設定。畫面測試導覽 helper 全改走選單，新 SideMenuTests 截圖 173–185，99 改「主畫面-記一筆醒目」。
+  - 常用分類 A：`CategoryPickCell.swift`（48 方塊、格高 72）、CategoryBook.groups（＋單元測試）、Theme.tintSoft／tintText、contrast.py 多 13 組全過。新增分類移到右上「＋」，恢復預設放最下面，大字改三欄。記一筆共用的 CategoryCell 沒動。
+  - 兩條紅測試：成就橫幅＝AchievementCenter.watch() 沒盯帳本清單（加盯 budgets、fixed、ledgerList、savingsGoal、savings）；備註往上跳 37＝iOS 26 sheet 裡 .ignoresSafeArea(.keyboard) 沒用，改成記下沒鍵盤時的高度、打備註時照那高度從上對齊（EntrySheet pinnedContent、onGeometryChange）。
+- 等多米：記一筆分類格間距甲／乙／丙（`.uiux/改版設計-2026-12-15/分類間距對照.html`，我推薦丙 44 方塊、排距 12，改 CategoryCell 與 Theme.Part.cell*）；深色模式時「放進去」的方塊反而比較亮，說明寫「深色的」對不上，要不要另寫一句；分析頁新版要不要做。
+- 子代理自己定的：選單標頭寫帳本名字；月份標題縮成「12 月」；成就有新的時選單小紅點；選單推頁不帶滑動動畫。
+- 要看截圖：99、173–185（選單、深色、大字）、121、124、125、139（打備註版面）、常用分類頁、分析與設定頁上方會不會太空（DomyPage 固定上距 40）。
+
 ## 2026-12-15 多米真機回饋 12 項（分支 work/feedback-1215，從 main 9290911 開出，進行中）
 
 - 多米貼 9 張截圖、12 項：記一筆彈出不順、拿掉一次性、連續記帳換位置、分類格太擠、備註搬到上面＋字典、成就系統（參考 E:\豆鍵\.claude\worktrees\achievements）、查某一天也能記、設定與分析拿掉大標、明細預算提醒＋點了改預算、分類預算、明細同一天拖曳排序；另外三件只畫設計稿（常用分類上色、分析頁重設計、記一筆怎麼更顯眼）。

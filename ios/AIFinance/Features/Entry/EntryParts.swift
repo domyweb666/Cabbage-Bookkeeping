@@ -57,7 +57,9 @@ struct CategoryHeader: View {
     }
 }
 
-/// 分類格。記一筆、固定支出、常用分類共用。
+/// 分類格。記一筆、固定支出共用（常用分類頁用 CategoryPickCell，長得一樣）。
+/// 多米 2026-12-15 選「乙」：48 的圓角方塊、下面名字。選中的方塊填分類色、圖示白、字粗；
+/// 其他的方塊填淡色、圖示用分類色，一眼分得出是哪一類。
 struct CategoryCell: View {
     let category: TxCategory
     let isSelected: Bool
@@ -65,17 +67,16 @@ struct CategoryCell: View {
 
     var body: some View {
         Button(action: onTap) {
-            // 圖示和字隔開一點，字才看得出是跟著上面那個圖示的（多米 2026-12-15：圖示看起來太擠）。
             VStack(spacing: Theme.Part.cellGap) {
                 Image(systemName: category.icon)
-                    .font(Typo.body.font)
-                    // 色塊大小固定，圖示放大到這裡為止，不撐出去。
+                    .font(Typo.title3.font)
+                    // 方塊大小固定，圖示放大到這裡為止，不撐出去。
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .foregroundStyle(isSelected ? Theme.onTint : Theme.primaryText)
-                    .frame(width: Theme.Part.cellIconWidth, height: Theme.Part.cellIconHeight)
+                    .foregroundStyle(isSelected ? Theme.onTint : Theme.tint(category.tint))
+                    .frame(width: Theme.Part.cellIcon, height: Theme.Part.cellIcon)
                     .background(
-                        isSelected ? Theme.tint(category.tint) : Theme.background,
-                        in: RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous)
+                        isSelected ? Theme.tint(category.tint) : Theme.tintSoft(category.tint),
+                        in: RoundedRectangle(cornerRadius: Theme.Part.cellIconRadius, style: .continuous)
                     )
                 Text(category.name)
                     .font(Typo.footnote.font.weight(isSelected ? .semibold : .regular))
@@ -83,7 +84,7 @@ struct CategoryCell: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .frame(maxWidth: .infinity, minHeight: Theme.Part.cell)
+            .frame(maxWidth: .infinity, minHeight: Theme.Part.cell, alignment: .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)
@@ -132,8 +133,9 @@ struct Keypad: View {
     let canSave: Bool
     let onSave: () -> Void
 
-    private static let keyHeight = Metric.button
-    private static let tallHeight: CGFloat = keyHeight * 2 + Gap.item
+    /// 鍵高 60（多米 2026-12-15）。分類卡固定兩排，剩下的高度給鍵盤：放得下就 60，手機矮就縮，最矮到觸控下限。
+    private static let keyHeight = Theme.Part.key
+    private static let keyMin = Metric.touch
 
     var body: some View {
         HStack(spacing: Gap.item) {
@@ -149,7 +151,7 @@ struct Keypad: View {
                 } label: {
                     Image(systemName: "delete.left")
                         .font(Typo.title2.font.weight(.regular))
-                        .frame(maxWidth: .infinity, minHeight: Self.tallHeight)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
                 }
                 // 按住連刪。
@@ -159,7 +161,7 @@ struct Keypad: View {
 
                 Button(action: onSave) {
                     Text(Words.Entry.save)
-                        .frame(maxWidth: .infinity, minHeight: Self.tallHeight)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .primaryFill()
                         .clipShape(RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
                 }
@@ -168,6 +170,11 @@ struct Keypad: View {
             }
             .frame(width: Theme.Part.keySide)
         }
+        // 四排數字鍵在 44 到 60 之間伸縮，右邊兩顆大鍵跟著撐滿。
+        .frame(
+            minHeight: Self.keyMin * 4 + Gap.item * 3,
+            maxHeight: Self.keyHeight * 4 + Gap.item * 3
+        )
         .buttonStyle(.press)
         .foregroundStyle(Theme.primaryText)
     }
@@ -180,7 +187,7 @@ struct Keypad: View {
                 } label: {
                     Text(key)
                         .font(Typo.title2.font.weight(.regular).monospacedDigit())
-                        .frame(maxWidth: .infinity, minHeight: Self.keyHeight)
+                        .frame(maxWidth: .infinity, minHeight: Self.keyMin, maxHeight: Self.keyHeight)
                         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
                 }
                 .accessibilityIdentifier("key_\(key)")

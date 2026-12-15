@@ -145,13 +145,13 @@ final class AIFinanceUITests: XCTestCase {
         app.launchArguments.removeAll { $0 == "-wipeStore" }
     }
 
-    /// 記一筆的分類卡捲到底。三排以外的格子要捲才會出現。
+    /// 記一筆的分類翻到下一頁。一頁兩排八格，多的往右滑（多米 2026-12-15）。
     private func scrollCategories() {
         let anchor = app.buttons["category_居住"]
-        // 居住已經捲出畫面，就是已經在底了。
+        // 居住已經不在畫面上，就是已經翻過去了。
         guard anchor.exists, anchor.isHittable else { return }
         let start = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -250, dy: 0)))
     }
 
     /// 排在後面的分類格，看不到就先捲。
