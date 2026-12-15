@@ -245,13 +245,16 @@ struct EntrySheet: View {
     /// （CI 49405377166 的錄影：分類卡下緣不動、上緣往上跑）。
     /// 改成記住沒開鍵盤時的高度，打備註時照那個高度排、從上面對齊，多出來的往下沉到鍵盤後面。
     /// 上緣只看導覽列，跟鍵盤無關，所以一個點都不會動。
+    /// 內容放在 overlay 從上緣對齊：比可用空間高時多的往下沉，不會被置中往上推
+    /// （CI 49432260149：直接給固定高度，系統把超出的那段置中，金額往上跑了 151 點）。
     private var pinnedContent: some View {
-        content
-            .frame(height: layoutHeight, alignment: .top)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        Color.clear
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                // 打備註時鍵盤佔掉下面，這時量到的不算；還沒量過就先記著。
+                // 量的是外面的空間。打備註時鍵盤佔掉下面，這時量到的不算；還沒量過就先記著。
                 if !noteFocused || layoutHeight == nil { layoutHeight = height }
+            }
+            .overlay(alignment: .top) {
+                content.frame(height: layoutHeight, alignment: .top)
             }
     }
 
