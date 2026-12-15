@@ -34,6 +34,27 @@ final class CategoryBookTests: XCTestCase {
         XCTAssertTrue(book.hiddenGroups(.expense).flatMap(\.items).contains(breakfast))
     }
 
+    /// 常用分類頁：全部照分組列，放進去或拿出來位置都不變；自己新增的一組在最前面，刪掉的不列，改過的名字跟著變。
+    func testGroupsListEverythingInAFixedPlace() {
+        var book = withCat()
+        let before = book.groups(.expense)
+        XCTAssertEqual(before.first?.name, Categories.customGroup)
+        XCTAssertEqual(before.first?.items.map(\.name), ["貓咪"])
+        XCTAssertEqual(before.dropFirst().map(\.name), Categories.groups(.expense).map(\.name))
+        XCTAssertEqual(before.flatMap(\.items).count, Categories.of(.expense).count + 1, "放進去的跟沒放的都在")
+
+        book.show(breakfast.id)
+        XCTAssertTrue(book.hide(food.id))
+        XCTAssertEqual(book.groups(.expense).flatMap(\.items).map(\.id), before.flatMap(\.items).map(\.id), "放進拿出不跳位置")
+
+        XCTAssertTrue(book.edit(food.id, name: "吃飯", icon: food.icon))
+        XCTAssertTrue(book.groups(.expense).flatMap(\.items).contains { $0.name == "吃飯" })
+
+        XCTAssertTrue(book.delete(catID, at: moment))
+        XCTAssertNotEqual(book.groups(.expense).first?.name, Categories.customGroup, "自己新增的都刪光就沒有這一組")
+        XCTAssertFalse(book.groups(.income).flatMap(\.items).contains { $0.kind == .expense })
+    }
+
     func testShowAppendsAndHideKeepsAtLeastOne() {
         var book = CategoryBook()
         book.show(breakfast.id)

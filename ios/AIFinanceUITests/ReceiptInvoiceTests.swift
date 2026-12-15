@@ -42,24 +42,30 @@ final class ReceiptInvoiceTests: XCTestCase {
         return app.buttons.containing(NSPredicate(format: format, argumentArray: fragments)).firstMatch
     }
 
-    /// 記一筆是彈出視窗：點分頁列的「記一筆」，等「記下」出現。
+    /// 記一筆是彈出視窗：點主畫面底部的「記一筆」，等「記下」出現。
     private func openEntry() {
         showLedger()
-        let add = app.tabBars.buttons["記一筆"]
+        let add = app.buttons["entryButton"]
         XCTAssertTrue(add.waitForExistence(timeout: 30))
         add.tap()
+        if !app.buttons["entrySave"].waitForExistence(timeout: 10), add.exists, add.isHittable { add.tap() }
         XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
     }
 
-    /// 點系統原生分頁列的「明細」，沒選中就再點，最多三次。
+    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
+    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+
+    /// 回到主畫面（主畫面就是明細）：推進去的頁按左上角的返回，一層一層退，最多五層。
     private func showLedger() {
-        let tab = app.tabBars.buttons["明細"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            tab.tap()
-            if tab.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<5 {
+            if menuButton.exists, menuButton.isHittable { return }
+            let named = app.navigationBars.buttons["BackButton"]
+            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
+            guard back.exists else { break }
+            back.tap()
+            _ = menuButton.waitForExistence(timeout: 3)
         }
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
     }
 
     private func disappears(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {

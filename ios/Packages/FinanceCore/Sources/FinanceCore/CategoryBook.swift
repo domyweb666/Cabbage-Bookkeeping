@@ -119,6 +119,16 @@ public struct CategoryBook: Codable, Hashable, Sendable {
         return ([CategoryGroup(name: Categories.customGroup, items: own)] + builtIn).filter { !$0.items.isEmpty }
     }
 
+    /// 全部分類照分組，放進記一筆的跟沒放的都在。自己新增的放最前面一組（照新增順序），刪掉的不列。
+    /// 組裡的順序固定照目錄，放進去或拿出來格子都不會跳位置。
+    public func groups(_ kind: TxType) -> [CategoryGroup] {
+        let own = customs.filter { $0.type == kind && $0.deletedAt == nil }.map(\.category)
+        let builtIn = Categories.groups(kind).map { group in
+            CategoryGroup(name: group.name, items: group.items.map { applyingOverride($0) })
+        }
+        return ([CategoryGroup(name: Categories.customGroup, items: own)] + builtIn).filter { !$0.items.isEmpty }
+    }
+
     public func isShown(_ id: UUID) -> Bool {
         shownExpense.contains(id) || shownIncome.contains(id)
     }

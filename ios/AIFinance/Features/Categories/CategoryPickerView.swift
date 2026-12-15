@@ -1,14 +1,14 @@
 import FinanceCore
 import SwiftUI
 
-/// 常用分類：上面「顯示中」的格子長得跟記一筆一模一樣，一眼看得到每一格在哪。
-/// 下面是還沒放進去的，照大組排成格子。點一下就放進去或拿出來，改了就存，不用另外按儲存。
+/// 常用分類（多米 2026-12-15 選「A：圖示格子，放鬆」）：全部分類照大組排，一組一張卡。
+/// 深色的是放進記一筆的，淡色的是沒放的；點一下放進去或拿出來，格子不跳位置。改了就存，不用另外按儲存。
 /// 按住一格可以改名字和圖示。不提供排序（多米 2026-11-26 QC-0015：不需要）。
 /// 從記一筆進來是彈出來的（有「完成」），從設定進來是往右推的。
 struct CategoryPickerView: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var kind: TxType
     @State private var target: CategoryTarget?
@@ -16,34 +16,30 @@ struct CategoryPickerView: View {
     @State private var saveFailed = false
     private let showsDone: Bool
 
-    /// 跟記一筆同一種四欄。
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
-
     init(kind: TxType = .expense, showsDone: Bool) {
         _kind = State(initialValue: kind)
         self.showsDone = showsDone
+    }
+
+    /// 四欄；字放到無障礙大小時改三欄，名字才放得下、不用一個字一行。
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: typeSize.isAccessibilitySize ? 3 : 4)
     }
 
     private var isLastOne: Bool { model.book.shown(of: kind).count == 1 }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Gap.group) {
-                header(Words.Categories.shown)
-                grid(model.book.shown(of: kind), isShown: true)
-                    .card()
-
-                actions
-
-                ForEach(model.book.hiddenGroups(kind)) { group in
-                    header(group.name)
-                    grid(group.items, isShown: false)
-                        .card()
+            // 組和組之間只給 4，分組標題上面自己還有 12，卡底到下一組標題一共 16。
+            VStack(alignment: .leading, spacing: Gap.tight) {
+                ForEach(model.book.groups(kind)) { group in
+                    section(group)
                 }
+                resetButton
+                    .padding(.top, Gap.section)
             }
             .padding(.horizontal, Gap.screenMargin)
             .padding(.bottom, Theme.pageBottom)
-            .animation(reduceMotion ? Motion.changeReduced : Motion.change, value: model.book.shown(of: kind).map(\.id))
         }
         .background(Theme.background.ignoresSafeArea())
         .safeAreaInset(edge: .top, spacing: 0) { switcher }
@@ -51,6 +47,16 @@ struct CategoryPickerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
+            // 新增放在右上角，不用捲到最下面找。
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    target = CategoryTarget(kind: kind, category: nil)
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel(Words.Categories.add)
+                .accessibilityIdentifier("newCategory")
+            }
             ToolbarItem(placement: .confirmationAction) {
                 if showsDone {
                     Button(Words.done) { dismiss() }
@@ -78,7 +84,7 @@ struct CategoryPickerView: View {
 
     /// 切支出／收入，下面一句說明。固定在上面，不跟著捲走。
     private var switcher: some View {
-        VStack(alignment: .leading, spacing: Gap.item) {
+        VStack(alignment: .leading, spacing: Gap.group) {
             Picker(Words.Entry.kind, selection: $kind) {
                 ForEach(TxType.allCases, id: \.self) { Text($0.label).tag($0) }
             }
@@ -87,6 +93,8 @@ struct CategoryPickerView: View {
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+                // 跟下面的分組標題對齊。
+                .padding(.horizontal, Gap.tight)
                 .accessibilityIdentifier("categoriesHint")
         }
         .padding(.horizontal, Gap.screenMargin)
@@ -95,58 +103,68 @@ struct CategoryPickerView: View {
         .background(Theme.background)
     }
 
-    /// 新增、恢復預設。放在顯示中下面，還沒放進去的上面。
-    private var actions: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                target = CategoryTarget(kind: kind, category: nil)
-            } label: {
-                Label(Words.Categories.add, systemImage: "plus")
-                    .frame(maxWidth: .infinity, minHeight: Metric.touch, alignment: .leading)
-                    .contentShape(Rectangle())
+    /// 一組：色點＋組名＋放了幾個，下面一張白卡放格子。
+    private func section(_ group: CategoryGroup) -> some View {
+        // 同一組的分類色都一樣；自己新增的算 other，收入全是 income。
+        let tint = group.items.first?.tint ?? .other
+        let picked = group.items.filter { model.book.isShown($0.id) }.count
+        return VStack(alignment: .leading, spacing: 0) {
+            groupHeader(group.name, tint: tint, picked: picked)
+            LazyVGrid(columns: columns, spacing: Theme.Part.pickRowGap) {
+                ForEach(group.items) { category in
+                    cell(category)
+                }
             }
-            .buttonStyle(.row)
-            .foregroundStyle(Theme.accent)
-            .accessibilityIdentifier("newCategory")
-            Divider()
-            Button {
-                confirmReset = true
-            } label: {
-                Text(Words.Categories.reset)
-                    .frame(maxWidth: .infinity, minHeight: Metric.touch, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.row)
-            .foregroundStyle(model.book.isStandard(kind) ? Theme.disabledText : Theme.accent)
-            .disabled(model.book.isStandard(kind))
-            .accessibilityIdentifier("resetCategories")
+            .padding(.vertical, Gap.cardPad)
+            .padding(.horizontal, Gap.group)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }
+    }
+
+    private func groupHeader(_ name: String, tint: CategoryTint, picked: Int) -> some View {
+        HStack(spacing: Gap.item) {
+            Circle()
+                .fill(Theme.tint(tint))
+                .frame(width: Theme.Part.groupDot, height: Theme.Part.groupDot)
+                .accessibilityHidden(true)
+            Text(name)
+                .font(Typo.subheadline.font.weight(.semibold))
+                .foregroundStyle(Theme.tintText(tint))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(Words.Categories.picked(picked))
+                .font(Typo.footnote.font)
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, Gap.tight)
+        .padding(.top, Gap.group)
+        .padding(.bottom, Gap.item)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// 恢復預設很少用，放在最下面。
+    private var resetButton: some View {
+        Button {
+            confirmReset = true
+        } label: {
+            Text(Words.Categories.reset)
+                .frame(maxWidth: .infinity, minHeight: Metric.touch, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
         .font(Typo.body.font)
+        .foregroundStyle(model.book.isStandard(kind) ? Theme.disabledText : Theme.accent)
+        .disabled(model.book.isStandard(kind))
         .padding(.horizontal, Gap.cardPad)
-        .padding(.vertical, Gap.tight)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .accessibilityIdentifier("resetCategories")
     }
 
-    private func header(_ text: String) -> some View {
-        Text(text)
-            .font(Typo.footnote.font)
-            .foregroundStyle(Theme.secondaryText)
-            .padding(.horizontal, Gap.cardPad)
-            .padding(.top, Gap.item)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func grid(_ items: [TxCategory], isShown: Bool) -> some View {
-        LazyVGrid(columns: columns, spacing: Gap.tight) {
-            ForEach(items) { category in
-                cell(category, isShown: isShown)
-            }
-        }
-    }
-
-    /// 顯示中的格子有顏色，跟記一筆選中的樣子一樣；還沒放進去的是灰底。
-    private func cell(_ category: TxCategory, isShown: Bool) -> some View {
-        CategoryCell(category: category, isSelected: isShown) { toggle(category) }
+    /// 深色＝放進記一筆，淡色＝沒放。按住跳出「編輯」。
+    private func cell(_ category: TxCategory) -> some View {
+        let isOn = model.book.isShown(category.id)
+        return CategoryPickCell(category: category, isOn: isOn) { toggle(category) }
             .contextMenu {
                 Button {
                     target = CategoryTarget(kind: kind, category: category)
@@ -155,8 +173,8 @@ struct CategoryPickerView: View {
                 }
             }
             .accessibilityLabel(category.name)
-            .accessibilityAddTraits(isShown ? .isSelected : [])
-            .accessibilityHint(isShown && isLastOne ? Words.Categories.keepOne : "")
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+            .accessibilityHint(isOn && isLastOne ? Words.Categories.keepOne : "")
             .accessibilityAction(named: Words.Categories.edit(category.name)) {
                 target = CategoryTarget(kind: kind, category: category)
             }

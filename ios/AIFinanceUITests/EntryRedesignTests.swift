@@ -1,7 +1,7 @@
 import XCTest
 
 /// 記一筆改版（多米 2026-12-15）：備註搬到最上面、打字時出現以前寫過的備註、連續記帳換成膠囊開關、
-/// 「一次性」的按鈕拿掉、查某一天也能記一筆、分頁列的記一筆不會讓分頁先切過去。
+/// 「一次性」的按鈕拿掉、查某一天也能記一筆、主畫面的記一筆點了再取消還停在主畫面。
 /// 截圖編號 120 起。helper 照 AIFinanceUITests 抄（那邊是 private），改那邊不影響這裡。
 ///
 /// 備註建議用 DemoData.fresh（今天 11/25）：照最近用過的排是 外套、便當、影音月費、機車維修、加油、早餐。
@@ -65,27 +65,56 @@ final class EntryRedesignTests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    private func tab(_ label: String) -> XCUIElement {
-        app.tabBars.buttons[label]
-    }
+    // 主畫面 B（2026-12-15）：沒有分頁列。主畫面就是明細，左上選單、右上分析、底部記一筆。
 
-    /// 點分頁列的一頁。CI 的模擬器偶爾吃掉第一下，沒選中就再點，最多三次。
-    private func showTab(_ label: String) {
-        let button = tab(label)
-        XCTAssertTrue(button.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            button.tap()
-            if button.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
+    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
+    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+
+    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    private func backToHome() {
+        for _ in 0..<5 {
+            if menuButton.exists, menuButton.isHittable { return }
+            let named = app.navigationBars.buttons["BackButton"]
+            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
+            guard back.exists else { break }
+            back.tap()
+            _ = menuButton.waitForExistence(timeout: 3)
         }
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
     }
 
-    /// 記一筆是彈出視窗：點分頁列的「記一筆」，等「記下」出現。
+    /// 打開左上選單，點一項（明細、分析、預算、成就、固定支出、常用分類、存錢、設定）。
+    /// CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    private func openMenu(_ label: String) {
+        backToHome()
+        let item = app.buttons["menu_\(label)"]
+        for _ in 0..<3 {
+            menuButton.tap()
+            if item.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
+        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
+        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
+        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
+        item.tap()
+        XCTAssertTrue(disappears(item), "點了選單要收起來")
+    }
+
+    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
+    private func showTab(_ label: String) {
+        if label == "明細" { backToHome() } else { openMenu(label) }
+    }
+
+    /// 主畫面底部的「記一筆」。
+    private var entryButton: XCUIElement { app.buttons["entryButton"] }
+
+    /// 記一筆是彈出視窗：點主畫面底部的「記一筆」，等「記下」出現。
     private func openEntry() {
-        showTab("明細")
-        let add = tab("記一筆")
+        backToHome()
+        let add = entryButton
         XCTAssertTrue(add.waitForExistence(timeout: 30))
         add.tap()
+        if !app.buttons["entrySave"].waitForExistence(timeout: 10), add.exists, add.isHittable { add.tap() }
         XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
         // 等視窗升完。這個檔會比位置，還在升的時候量到的不準。
         Thread.sleep(forTimeInterval: 1)
@@ -373,20 +402,20 @@ final class EntryRedesignTests: XCTestCase {
         XCTAssertTrue(row("飲食", "NT$60").waitForExistence(timeout: 10), "明細也有")
     }
 
-    // MARK: - 分頁列
+    // MARK: - 主畫面的記一筆
 
-    /// 在設定頁點分頁列的記一筆再取消：分頁從頭到尾停在設定，沒有被切走。
+    /// 主畫面點記一筆再取消：停在主畫面，沒有被切走；再點一次照樣彈得出來。
+    /// 去過設定頁再回來也一樣（以前分頁列的記一筆會讓分頁先切過去，2026-12-15 換成主畫面 B 後沒有分頁了）。
     func testEntryTabNeverTakesSelection() {
         launch()
         showTab("設定")
-        XCTAssertTrue(tab("設定").isSelected)
-        tab("記一筆").tap()
-        XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30), "點記一筆要彈出視窗")
+        XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 30), "從選單進得了設定")
+        openEntry()
         cancelEntry()
-        XCTAssertTrue(tab("設定").isSelected, "取消之後還在設定")
-        XCTAssertFalse(tab("記一筆").isSelected, "記一筆那格選不到")
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 10), "取消之後停在主畫面")
+        XCTAssertTrue(menuButton.isHittable)
         // 再點一次照樣彈得出來。
-        tab("記一筆").tap()
+        entryButton.tap()
         XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
         cancelEntry()
     }

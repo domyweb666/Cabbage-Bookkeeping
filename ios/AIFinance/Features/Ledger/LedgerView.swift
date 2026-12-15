@@ -2,10 +2,23 @@ import FinanceCore
 import SwiftUI
 import UIKit
 
-/// 明細分頁：月份、本月支出、每天的明細。記一筆在分頁列（2026-11-28）。點月份跳月曆查某一天。
-/// 有兩本以上的帳時，月份旁邊多一顆換帳本；有在存錢時，總額卡下面多一條存錢。
+/// 主畫面（主畫面 B，多米 2026-12-15）：主畫面就是明細。
+/// 上面一條：左邊選單、中間月份（點了跳月曆查某一天）、右邊分析。下面是總額卡和每天的明細，
+/// 最下面浮著一顆「記一筆」，再下面是橫幅廣告。
+/// 有兩本以上的帳時，上面那條下面多一顆換帳本；有在存錢時，總額卡下面多一條存錢。
 struct LedgerView: View {
     @Environment(LedgerModel.self) private var model
+
+    /// 打開左上選單、推進分析頁、彈出記一筆，都交給外面的 RootView。
+    private let onMenu: () -> Void
+    private let onAnalysis: () -> Void
+    private let onEntry: () -> Void
+
+    init(onMenu: @escaping () -> Void, onAnalysis: @escaping () -> Void, onEntry: @escaping () -> Void) {
+        self.onMenu = onMenu
+        self.onAnalysis = onAnalysis
+        self.onEntry = onEntry
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -17,11 +30,12 @@ struct LedgerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // 上面那條一定在：讀不出來時也要能打開選單（設定、匯出都在裡面）。
+            topBar
             // 讀不出來的時候不顯示總數，0 元是錯的。
             if model.loadFailed {
                 EmptyMessage(title: Words.Failure.loadTitle, message: Words.Failure.loadMessage)
             } else {
-                title
                 if model.isEmpty {
                     summary
                         .card()
@@ -39,15 +53,21 @@ struct LedgerView: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
-        // 刪一筆、改一筆後的提示條（含復原），下面是橫幅廣告。兩個都沒有時不佔位置。
+        // 最下面：提示條（刪一筆、改一筆後，含復原）、記一筆、橫幅廣告。
+        // 記一筆浮在廣告上面；後面一層往上淡出，清單捲到這裡看得出被蓋住，不會跟按鈕疊在一起。
+        // 清單會自己讓出這一塊的高度，最後一筆捲得到按鈕上面。
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Gap.group) {
-                ToastSlot()
-                    .padding(.horizontal, Gap.screenMargin)
+                VStack(spacing: Gap.group) {
+                    ToastSlot()
+                    EntryButton(action: onEntry)
+                }
+                .padding(.horizontal, Gap.screenMargin)
+                .padding(.top, Gap.group)
                 AdSlot()
             }
-            .padding(.vertical, Gap.group)
-            .background(Theme.background)
+            .padding(.bottom, Gap.group)
+            .background { EntryFade() }
         }
         .sheet(item: $editing) { EntrySheet(mode: .edit($0)) }
         .sheet(isPresented: $showBudget) { BudgetSheet() }
@@ -56,57 +76,21 @@ struct LedgerView: View {
         .sheet(isPresented: $showDayLookup) { DayLookupSheet() }
     }
 
-    /// 現在是哪個月。固定在上面，總額那張卡跟著捲。兩本以上時右邊是換帳本那顆，字放大排不下就放到下一排。
-    private var title: some View {
-        Group {
-            if model.hasManyLedgers {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: Gap.item) {
-                        monthTitle
-                        Spacer(minLength: Gap.item)
-                        LedgerChip { showNewLedger = true }
-                    }
-                    VStack(alignment: .leading, spacing: Gap.item) {
-                        monthTitle
-                        LedgerChip { showNewLedger = true }
-                    }
-                }
-            } else {
-                monthTitle
+    /// 上面那條固定不捲，總額那張卡跟著清單捲。兩本以上時下面多一顆換帳本。
+    private var topBar: some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            HomeTopBar(onMenu: onMenu, onMonth: openDayLookup, onAnalysis: onAnalysis)
+            if model.hasManyLedgers, !model.loadFailed {
+                LedgerChip { showNewLedger = true }
+                    .padding(.horizontal, Gap.screenMargin)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Gap.screenMargin)
-        .padding(.top, Gap.pageTop)
         .padding(.bottom, Gap.group)
     }
 
-    /// 點一下跳月曆，查某一天花了多少。旁邊的小箭頭讓人看得出點得下去。
-    private var monthTitle: some View {
-        Button {
-            model.refreshToday()
-            showDayLookup = true
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Gap.item) {
-                Text(Days.shortMonth(of: model.today))
-                    .font(Typo.largeTitle.font)
-                    .foregroundStyle(Theme.primaryText)
-                Text(String(model.today.prefix(4)))
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(Theme.secondaryText)
-                Image(systemName: "chevron.down")
-                    .font(Typo.subheadline.font.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.press)
-        .disabled(model.loadFailed)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.days.monthTitle(of: model.today))
-        .accessibilityHint(Words.DayLookup.openHint)
-        .accessibilityAddTraits([.isHeader, .isButton])
-        .accessibilityIdentifier("monthTitle")
+    private func openDayLookup() {
+        model.refreshToday()
+        showDayLookup = true
     }
 
     /// 總額卡。有訂預算：還能花或超出多少、用掉多少的一條、改預算（HomeBudgetCard，多米 2026-12-15）。
@@ -372,7 +356,7 @@ struct CategoryIcon: View {
 /// 提示條的位置。每個會動到紀錄的畫面底部放一個。
 struct ToastSlot: View {
     @Environment(LedgerModel.self) private var model
-    /// 三頁常駐，藏起來那頁的提示條不出來，免得同一則提示有兩條、復原按鈕有兩顆。
+    /// 主畫面被別的頁推到後面時，它的提示條不出來，免得同一則提示有兩條、復原按鈕有兩顆。
     @Environment(\.isCurrentPage) private var isCurrentPage
 
     var body: some View {

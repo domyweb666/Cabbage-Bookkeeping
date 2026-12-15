@@ -1,9 +1,10 @@
 import FinanceCore
 import SwiftUI
 
-/// 分析分頁。每張卡回答一題，第一行直接是答案。
+/// 分析頁。每張卡回答一題，第一行直接是答案。
 /// 題目、算法、句子分別在 .analytics/01、05、06-08。
 /// 標題下面可以切四種看法（AnalysisMode），選了記住；月份左右切四種都有。
+/// 從主畫面右上角或左上選單推進來（主畫面 B，2026-12-15），用外面那個 NavigationStack，自己不再包一層。
 struct AnalysisView: View {
     @Environment(LedgerModel.self) private var model
 
@@ -15,7 +16,8 @@ struct AnalysisView: View {
 
     /// nil 代表這個月。
     @State private var pickedMonth: String?
-    @State private var path: [CategoryPick] = []
+    /// 推進某一類的明細。nil 就是停在分析頁本身。
+    @State private var picked: CategoryPick?
     @State private var showBudget = false
     @State private var editing: Txn?
     @State private var estimating: EstimateTarget?
@@ -29,51 +31,50 @@ struct AnalysisView: View {
     private var month: String { pickedMonth ?? thisMonth }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            let report = model.report(month: month)
-            // 最上面不放「分析」大標（多米 2026-12-15）：分頁列已經寫了在哪一頁。
-            DomyPage(background: Theme.background, bottomInset: Theme.pageBottom) {
-                if model.loadFailed {
-                    EmptyMessage(title: Words.Failure.loadTitle, message: Words.Failure.loadMessage)
-                } else {
-                    modePicker
-                    monthSwitcher
+        let report = model.report(month: month)
+        // 推進來的頁：導覽列寫「分析」、左上角回主畫面。
+        DomyPage(background: Theme.background, bottomInset: Theme.pageBottom) {
+            if model.loadFailed {
+                EmptyMessage(title: Words.Failure.loadTitle, message: Words.Failure.loadMessage)
+            } else {
+                modePicker
+                monthSwitcher
 
-                    if let recap { recapCard(recap) }
-                    switch mode {
-                    case .sentence:
-                        headlineBlock(report)
-                        if !report.categories.isEmpty { categoryCard(report) }
-                        if !report.biggest.isEmpty { biggestCard(report) }
-                        if model.recentMonths.count >= 2 { recentCard }
-                    case .budget:
-                        BudgetModeView(
-                            report: report, onBudget: { showBudget = true }, onPick: { path.append($0) }
-                        )
-                    case .calendar:
-                        CalendarModeView(report: report)
-                    case .pie:
-                        PieModeView(report: report, onPick: { path.append($0) })
-                    }
-                    savingsSlot
+                if let recap { recapCard(recap) }
+                switch mode {
+                case .sentence:
+                    headlineBlock(report)
+                    if !report.categories.isEmpty { categoryCard(report) }
+                    if !report.biggest.isEmpty { biggestCard(report) }
+                    if model.recentMonths.count >= 2 { recentCard }
+                case .budget:
+                    BudgetModeView(
+                        report: report, onBudget: { showBudget = true }, onPick: { picked = $0 }
+                    )
+                case .calendar:
+                    CalendarModeView(report: report)
+                case .pie:
+                    PieModeView(report: report, onPick: { picked = $0 })
                 }
+                savingsSlot
             }
-            .coversStatusBar()
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: Gap.group) {
-                    ToastSlot().padding(.horizontal, Gap.screenMargin)
-                    // 推進某一類的明細時不放，只放在分析頁本身。
-                    if path.isEmpty { AdSlot() }
-                }
-                // 跟分頁列隔一點，不貼著。
-                .padding(.bottom, Gap.group)
-            }
-            .navigationDestination(for: CategoryPick.self) { CategoryDetailView(pick: $0) }
-            .sheet(isPresented: $showBudget) { BudgetSheet() }
-            .sheet(item: $estimating) { EstimateSheet(range: $0.range) }
-            .sheet(item: $editing) { EntrySheet(mode: .edit($0)) }
         }
+        .navigationTitle(Words.Analysis.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: Gap.group) {
+                ToastSlot().padding(.horizontal, Gap.screenMargin)
+                // 推進某一類的明細時不放，只放在分析頁本身。
+                if picked == nil { AdSlot() }
+            }
+            // 跟螢幕底隔一點，不貼著。
+            .padding(.bottom, Gap.group)
+        }
+        .navigationDestination(item: $picked) { CategoryDetailView(pick: $0) }
+        .sheet(isPresented: $showBudget) { BudgetSheet() }
+        .sheet(item: $estimating) { EstimateSheet(range: $0.range) }
+        .sheet(item: $editing) { EntrySheet(mode: .edit($0)) }
         .onAppear { model.refreshToday() }
     }
 
@@ -258,7 +259,7 @@ struct AnalysisView: View {
             if let text = AnalysisText.categoryAnswer(report) { answer(text, id: "categoryAnswer") }
             if let seen = report.observation {
                 Button(AnalysisText.observationLink(seen)) {
-                    path.append(CategoryPick(month: report.month, categoryId: seen.category.id))
+                    picked = CategoryPick(month: report.month, categoryId: seen.category.id)
                 }
                 .font(Typo.subheadline.font.weight(.semibold))
                 .frame(minHeight: Metric.touch)
@@ -266,7 +267,7 @@ struct AnalysisView: View {
             }
             ForEach(shown) { line in
                 Button {
-                    path.append(CategoryPick(month: report.month, categoryId: line.id))
+                    picked = CategoryPick(month: report.month, categoryId: line.id)
                 } label: {
                     CategoryRow(line: line, isCurrent: report.isCurrent, scale: scale)
                 }

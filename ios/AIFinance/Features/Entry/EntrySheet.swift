@@ -47,6 +47,8 @@ struct EntrySheet: View {
     /// 以前寫過的備註。第一次點備註欄才整理（不佔彈出來那一下），連續記帳每記一筆丟掉重來。
     @State private var notes: NoteBook?
     @FocusState private var noteFocused: Bool
+    /// 沒開系統鍵盤時內容區有多高。打備註時照這個高度排，版面才不會被鍵盤擠（pinnedContent）。
+    @State private var layoutHeight: CGFloat?
 
     private static let contentID = "entryContent"
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
@@ -127,7 +129,7 @@ struct EntrySheet: View {
 
     var body: some View {
         NavigationStack {
-            content
+            pinnedContent
                 .background(Theme.background.ignoresSafeArea())
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
@@ -164,8 +166,6 @@ struct EntrySheet: View {
                 }
         }
         .tint(Theme.accent)
-        // 內容那一層已經設了，外面這層再設一次：有些系統版本只認最外層的。
-        .ignoresSafeArea(.keyboard, edges: .bottom)
         .interactiveDismissDisabled(isDirty)
         // 用系統標準的彈出視窗，轉場不自己寫；上面那條小橫桿看得出能往下滑掉。
         .presentationDragIndicator(.visible)
@@ -220,9 +220,23 @@ struct EntrySheet: View {
                 .padding(.vertical, Gap.group)
         }
         .animation(reduceMotion ? nil : Motion.change, value: showsSuggestions)
-        // 系統鍵盤不推版面，直接蓋住下半部（數字鍵盤、日期、一部分分類格）；備註欄在最上面，蓋不到。
-        // 以前打備註要先把數字鍵盤收掉、把日期備註推到鍵盤上面，一點一收版面一直跳（多米 2026-12-15）。
-        .ignoresSafeArea(.keyboard, edges: .bottom)
+    }
+
+    /// 系統鍵盤不推版面，直接蓋住下半部（數字鍵盤、日期、一部分分類格）；備註欄在最上面，蓋不到。
+    /// 以前打備註要先把數字鍵盤收掉、把日期備註推到鍵盤上面，一點一收版面一直跳（多米 2026-12-15）。
+    ///
+    /// 不用 .ignoresSafeArea(.keyboard)：iOS 26 的彈出視窗裡，它讓內容往上長了 37 點、整塊滑到導覽列底下
+    /// （CI 49405377166 的錄影：分類卡下緣不動、上緣往上跑）。
+    /// 改成記住沒開鍵盤時的高度，打備註時照那個高度排、從上面對齊，多出來的往下沉到鍵盤後面。
+    /// 上緣只看導覽列，跟鍵盤無關，所以一個點都不會動。
+    private var pinnedContent: some View {
+        content
+            .frame(height: layoutHeight, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                // 打備註時鍵盤佔掉下面，這時量到的不算；還沒量過就先記著。
+                if !noteFocused || layoutHeight == nil { layoutHeight = height }
+            }
     }
 
     private var categoryArea: some View {

@@ -20,47 +20,47 @@ struct SettingsView: View {
     /// 匯出的是全部帳本的，所以看全部帳本有沒有紀錄。
     private var canExport: Bool { model.hasAnyRecord && !model.loadFailed }
 
+    /// 從主畫面左上選單推進來（主畫面 B，2026-12-15），用外面那個 NavigationStack，自己不再包一層。
+    /// 導覽列寫「設定」、左上角回主畫面；下面各列照舊推進各自的頁。
     var body: some View {
-        NavigationStack {
-            // 最上面不放「設定」大標（多米 2026-12-15）：分頁列已經寫了在哪一頁。
-            DomyPage(background: Theme.background, bottomInset: 0) {
-                appSection
-                generalSection
-                dataSection
-                aboutSection
-                VeggieFooter(config: config, logo: Image("AppLogo")) {
-                    model.notice($0)
-                    // 這個回呼只有長按版本號、複製好版本資訊時才會來。有一個秘密成就看這件事。
-                    AchievementCenter.shared.recordVersionCopied()
-                }
-                .buttonStyle(.plain)
+        DomyPage(background: Theme.background, bottomInset: 0) {
+            appSection
+            generalSection
+            dataSection
+            aboutSection
+            VeggieFooter(config: config, logo: Image("AppLogo")) {
+                model.notice($0)
+                // 這個回呼只有長按版本號、複製好版本資訊時才會來。有一個秘密成就看這件事。
+                AchievementCenter.shared.recordVersionCopied()
             }
-            .coversStatusBar()
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom) {
-                ToastSlot().padding(.horizontal, Gap.screenMargin)
-            }
-            // 問兩次，兩次的按鈕字不同；第一次附「先匯出」。讀不出來時匯出會是空的，就不附。
-            .alert(Words.Settings.eraseTitle, isPresented: $confirmDelete) {
-                if !model.loadFailed {
-                    Button(Words.Settings.exportFirst) { export() }
-                }
-                Button(Words.Settings.eraseContinue, role: .destructive) { confirmDeleteAgain = true }
-                Button(Words.cancel, role: .cancel) {}
-            } message: {
-                Text(Words.Settings.eraseMessage)
-            }
-            .alert(Words.Settings.eraseAgainTitle, isPresented: $confirmDeleteAgain) {
-                Button(Words.Settings.eraseConfirm, role: .destructive) {
-                    alertText = model.deleteAll() ? Words.Settings.erased : Words.Failure.eraseAll
-                }
-                Button(Words.cancel, role: .cancel) {}
-            }
-            .alert(alertText ?? "", isPresented: Binding(get: { alertText != nil }, set: { if !$0 { alertText = nil } })) {
-                Button(Words.ok, role: .cancel) {}
-            }
-            .sheet(item: $exportFile) { ActivityView(url: $0.url) }
+            .buttonStyle(.plain)
         }
+        .navigationTitle(Words.Settings.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .safeAreaInset(edge: .bottom) {
+            ToastSlot().padding(.horizontal, Gap.screenMargin)
+        }
+        // 問兩次，兩次的按鈕字不同；第一次附「先匯出」。讀不出來時匯出會是空的，就不附。
+        .alert(Words.Settings.eraseTitle, isPresented: $confirmDelete) {
+            if !model.loadFailed {
+                Button(Words.Settings.exportFirst) { export() }
+            }
+            Button(Words.Settings.eraseContinue, role: .destructive) { confirmDeleteAgain = true }
+            Button(Words.cancel, role: .cancel) {}
+        } message: {
+            Text(Words.Settings.eraseMessage)
+        }
+        .alert(Words.Settings.eraseAgainTitle, isPresented: $confirmDeleteAgain) {
+            Button(Words.Settings.eraseConfirm, role: .destructive) {
+                alertText = model.deleteAll() ? Words.Settings.erased : Words.Failure.eraseAll
+            }
+            Button(Words.cancel, role: .cancel) {}
+        }
+        .alert(alertText ?? "", isPresented: Binding(get: { alertText != nil }, set: { if !$0 { alertText = nil } })) {
+            Button(Words.ok, role: .cancel) {}
+        }
+        .sheet(item: $exportFile) { ActivityView(url: $0.url) }
         .veggieStyle(.baicai)
         .tint(Theme.accent)
     }

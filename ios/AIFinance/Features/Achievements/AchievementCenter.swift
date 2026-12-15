@@ -85,10 +85,17 @@ final class AchievementCenter {
 
     /// 等資料變。onChange 只會叫一次、而且是在值要變之前叫，所以排到這一輪做完再算，算完重新等下一次。
     /// 一個動作連改好幾個值（例如刪一本帳）也只算一次。
+    /// 成就看得到的每一樣都要列在這裡：@Observable 指定成一樣的值不會通知，
+    /// 例如新增一本空帳本時 transactions 從 [] 換成 []、不會叫，只看紀錄就等不到「另起一本」。
     private func watch(_ model: LedgerModel) {
         withObservationTracking {
             _ = model.allTransactions
             _ = model.transactions
+            _ = model.budgets
+            _ = model.fixed
+            _ = model.ledgerList
+            _ = model.savingsGoal
+            _ = model.savings
             _ = model.book
             _ = model.today
         } onChange: {

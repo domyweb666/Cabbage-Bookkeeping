@@ -101,13 +101,14 @@ enum Words {
 
     enum Categories {
         static let title = "常用分類"
-        static let shown = "顯示中"
-        static let hint = "有顏色的會出現在記一筆，點一下放進去或拿出來。按住一格可以改名字和圖示。拿出來不會動到已經記的。"
+        static let hint = "深色的會出現在記一筆，點一下放進去或拿出來。按住可以改名字和圖示。"
         static let keepOne = "至少留一個。"
         static let add = "新增分類"
         static let reset = "恢復預設"
 
         static func edit(_ name: String) -> String { "編輯\(name)" }
+        /// 分組標題右邊：這組放進記一筆的有幾個。
+        static func picked(_ count: Int) -> String { "放了 \(count) 個" }
         static func resetTitle(_ kind: TxType) -> String { "\(kind.label)分類恢復預設？" }
         static func resetMessage(_ kind: TxType) -> String {
             "\(kind.label)顯示哪些、順序、內建的名字與圖示都會恢復。自己新增的分類還在，變成沒勾。"

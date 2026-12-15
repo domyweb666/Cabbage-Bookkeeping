@@ -58,15 +58,44 @@ final class BudgetTests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    /// 系統原生分頁列的一頁。CI 的模擬器偶爾吃掉第一下，沒選中就再點，最多三次。
-    private func showTab(_ label: String) {
-        let tab = app.tabBars.buttons[label]
-        XCTAssertTrue(tab.waitForExistence(timeout: 30))
-        for _ in 0..<3 {
-            tab.tap()
-            if tab.isSelected { break }
-            Thread.sleep(forTimeInterval: 1)
+    // 主畫面 B（2026-12-15）：沒有分頁列。主畫面就是明細，左上選單、右上分析、底部記一筆。
+
+    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
+    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+
+    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    private func backToHome() {
+        for _ in 0..<5 {
+            if menuButton.exists, menuButton.isHittable { return }
+            let named = app.navigationBars.buttons["BackButton"]
+            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
+            guard back.exists else { break }
+            back.tap()
+            _ = menuButton.waitForExistence(timeout: 3)
         }
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+    }
+
+    /// 打開左上選單，點一項（明細、分析、預算、成就、固定支出、常用分類、存錢、設定）。
+    /// CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    private func openMenu(_ label: String) {
+        backToHome()
+        let item = app.buttons["menu_\(label)"]
+        for _ in 0..<3 {
+            menuButton.tap()
+            if item.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
+        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
+        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
+        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
+        item.tap()
+        XCTAssertTrue(disappears(item), "點了選單要收起來")
+    }
+
+    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
+    private func showTab(_ label: String) {
+        if label == "明細" { backToHome() } else { openMenu(label) }
     }
 
     private func showLedger() {
@@ -74,7 +103,7 @@ final class BudgetTests: XCTestCase {
         XCTAssertTrue(any("monthTotal").waitForExistence(timeout: 30))
     }
 
-    /// 到分析頁、切到「還能花」。
+    /// 到分析頁（從左上選單進去）、切到「還能花」。
     private func openBudgetMode() {
         showTab("分析")
         XCTAssertTrue(any("analysisMode").waitForExistence(timeout: 30))
@@ -91,7 +120,7 @@ final class BudgetTests: XCTestCase {
         XCTAssertTrue(element.exists, "捲到底還是找不到")
     }
 
-    /// 分頁列浮在內容上面。要點的東西壓在它附近時會點到分頁列，先捲到螢幕上面三分之二。
+    /// 主畫面底部浮著記一筆。要點的東西壓在它附近時會點到記一筆，先捲到螢幕上面三分之二。
     private func lift(_ element: XCUIElement) {
         let limit = app.windows.firstMatch.frame.height * 0.66
         for _ in 0..<4 where element.frame.maxY > limit { app.swipeUp(velocity: .slow) }

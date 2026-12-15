@@ -53,6 +53,27 @@ enum Theme {
     /// 放在分類色塊上的圖示。
     static let onTint = Color(domyLight: 0xFFFFFF, domyDark: 0x1D1D1F)
 
+    /// 分類色塊的淡色版：常用分類頁「還沒放進記一筆」的方塊底，上面的圖示用 tint(_:)。
+    /// 深色模式是同一色相的暗底，圖示用 tint(_:) 的亮版，對比都過 3。
+    static func tintSoft(_ tint: CategoryTint) -> Color {
+        switch tint {
+        case .food: Color(domyLight: 0xF6EAE5, domyDark: 0x3A2620)
+        case .transport: Color(domyLight: 0xE7EDF4, domyDark: 0x1E2A38)
+        case .home: Color(domyLight: 0xF0EDE2, domyDark: 0x312B1A)
+        case .shopping: Color(domyLight: 0xECE9F3, domyDark: 0x2A2539)
+        case .other: Color(domyLight: 0xEEEEF0, domyDark: 0x2C2C2E)
+        case .income: Color(domyLight: 0xE3F1EB, domyDark: 0x163228)
+        }
+    }
+
+    /// 分組標題的字，放在底色上。吃喝的色塊色當字只有 4.44，差一點不到 4.5，字的版本壓深一階；其餘跟色塊同色。
+    static func tintText(_ tint: CategoryTint) -> Color {
+        switch tint {
+        case .food: Color(domyLight: 0x9E5A41, domyDark: 0xDB9C84)
+        default: Theme.tint(tint)
+        }
+    }
+
     static let cardRadius = DomyTokens.Radius.xl
     /// 分類色塊。
     static let badgeRadius = DomyTokens.Radius.md
@@ -82,6 +103,14 @@ enum Theme {
         static let stampSmall: CGFloat = 44
         /// 新拿到還沒看過的小紅點。
         static let dot: CGFloat = 8
+        /// 常用分類頁的格子（多米 2026-12-15 選 A：圖示格子，放鬆）：48 的方塊、6 的間隔、下面一行小字，一格至少 72 高。
+        static let pickTile: CGFloat = 48
+        static let pickTileRadius: CGFloat = 15
+        static let pickCell: CGFloat = 72
+        /// 常用分類頁格子的上下列距，比左右的 8 寬，一列一列分得開。
+        static let pickRowGap: CGFloat = 16
+        /// 分組標題前面的色點。
+        static let groupDot: CGFloat = 10
     }
 }
 
@@ -93,6 +122,9 @@ enum Motion {
     static let changeReduced = Animation.easeInOut(duration: 0.2)
     /// 拿到成就的橫幅從上面滑下來、收回去。減少動態時改用 changeReduced 淡入淡出。
     static let banner = Animation.snappy(duration: 0.35)
+    /// 左上選單從左邊滑出來、收回去（主畫面 B，多米 2026-12-15）。秒數照蒜日子側邊欄真機定過的 0.22。
+    /// 減少動態時不滑，改淡入淡出，曲線一樣。
+    static let sideMenu = Animation.smooth(duration: 0.22)
     static let pressScale: CGFloat = 0.96
     static let pressOpacity: Double = 0.85
 }
