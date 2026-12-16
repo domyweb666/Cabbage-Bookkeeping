@@ -3,7 +3,7 @@
 > 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
 
-## 2026-12-16 work/feedback-1215 已快轉併 main（312e98f，已 push），TestFlight run 49783624479
+## 2026-12-16 work/feedback-1215 已快轉併 main（312e98f，已 push），TestFlight 0.2.0（12）已上傳（run 49786739160；第一次 49783624479 排不到 macOS 機器被取消）
 
 - CI 49505093811 全綠（74 條畫面測試，約 48 分鐘）。testflight.yml 只准從 main 出版，多米說「併 main 出版」。
 - 等多米真機：主畫面 B、選單、記一筆分類乙＋分頁、打備註版面不動、成就、分類預算、拖曳排序；選單開著時 VoiceOver 不念後面主畫面（XCUITest 驗不到）；有廣告時記一筆按得到。
