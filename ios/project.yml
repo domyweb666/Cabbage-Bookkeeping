@@ -32,7 +32,10 @@ targets:
     type: application
     platform: iOS
     sources:
+      # 支援對話那一包的說明檔不放進 App
       - path: AIFinance
+        excludes:
+          - "Features/SupportChat/README.md"
       # App 和小工具都要編的：快照怎麼放、控制中心的動作。
       - path: Shared
     dependencies:

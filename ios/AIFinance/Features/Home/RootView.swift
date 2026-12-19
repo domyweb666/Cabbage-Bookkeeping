@@ -58,6 +58,8 @@ struct RootView: View {
             // 打開 app，記一筆就已經在那裡（多米 2026-12-15）。之後從背景回來、點記一筆的照常有動畫。
             openEntryIfAsked(animated: false)
         }
+        // 開 app 時問一次支援對話有沒有新回覆；之後回到前景在下面 scenePhase 那裡問
+        .task { await SupportChatSetup.refreshUnread() }
         .onChange(of: EntryRequest.shared.asked) { _, asked in
             if asked { openEntryIfAsked() }
         }
@@ -67,6 +69,8 @@ struct RootView: View {
                 leftAt = Date()
             case .active:
                 model.refreshToday()
+                // 問一次支援對話有沒有新回覆（還沒送過訊息就不連網）
+                Task { await SupportChatSetup.refreshUnread() }
                 if let leftAt, Date().timeIntervalSince(leftAt) >= Self.reopenAfter,
                    AppConfig.current.autoEntry, !model.loadFailed {
                     EntryRequest.shared.ask()

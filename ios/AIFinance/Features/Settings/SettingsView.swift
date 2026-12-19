@@ -3,12 +3,14 @@ import SwiftUI
 import UIKit
 import VeggieKit
 
-/// 設定頁照蔬菜家族的順序：app 專屬 → 一般 → 資料 →（購買、支援還沒有）→ 關於 → 頁尾。
-/// 只放現在真的能用的列。意見回饋、評分、分享、隱私權政策等 Veggie.swift 填了值再加。
+/// 設定頁照蔬菜家族的順序：app 專屬 → 一般 → 資料 →（購買還沒有）→ 支援 → 關於 → 頁尾。
+/// 只放現在真的能用的列。寄信回饋、評分、分享、隱私權政策等 Veggie.swift 填了值再加。
 struct SettingsView: View {
     @Environment(LedgerModel.self) private var model
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @AppStorage(VeggieHaptics.storageKey) private var haptics = true
+    /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
+    @AppStorage(SupportChatSetup.unreadKey) private var supportUnread = 0
 
     @State private var exportFile: ExportFile?
     @State private var alertText: String?
@@ -27,6 +29,7 @@ struct SettingsView: View {
             appSection
             generalSection
             dataSection
+            supportSection
             aboutSection
             VeggieFooter(config: config, logo: Image("AppLogo")) {
                 model.notice($0)
@@ -150,6 +153,34 @@ struct SettingsView: View {
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("deleteAllButton")
+        }
+    }
+
+    /// 支援對話：點進去是「我的回報」清單，再點一張（或「回報新問題」）才是對話頁。
+    /// 白菜沒有分頁列，onChatVisible 不用接。原本沒有寄信回饋的列（Veggie.swift 的 supportEmail 是 nil）
+    @ViewBuilder private var supportSection: some View {
+        if let chat = SupportChatSetup.config {
+            VStack(alignment: .leading, spacing: Gap.item) {
+                RowCard(VeggieText.support) {
+                    NavigationLink {
+                        SupportChatListView(config: chat, style: SupportChatSetup.style)
+                            .toolbar(.visible, for: .navigationBar)
+                    } label: {
+                        VeggieRow(
+                            icon: "bubble.left",
+                            title: SupportChatText.title,
+                            value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil,
+                            accessory: .push
+                        )
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityIdentifier("supportChatRow")
+                }
+                Text(SupportChatText.settingsFooter)
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
