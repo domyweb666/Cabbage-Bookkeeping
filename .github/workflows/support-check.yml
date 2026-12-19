@@ -1,0 +1,124 @@
+name: 支援對話檢查（暫時）
+
+on:
+  push:
+    branches: [support-chat]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: support-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 選 Xcode 26
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: 產生 Xcode 專案
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      # 先開機不等，跟編譯同時進行；跑測試前才等它開好
+      - name: 選一台模擬器
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          runtimes = sorted((r for r in data if 'iOS' in r), reverse=True)
+          for r in runtimes:
+              phones = [d for d in data[r] if d['name'].startswith('iPhone') and 'SE' not in d['name']]
+              if phones:
+                  pick = next((d for d in phones if 'Pro' not in d['name'] and 'Plus' not in d['name']), phones[0])
+                  print(pick['udid']); break
+          ")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID" || true
+
+      - name: 編譯一次
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild build-for-testing -project AIFinance.xcodeproj -scheme AIFinance \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 && echo "編過了" \
+            || { grep -E "error:|\*\* " build.log | sort -u | head -60; exit 1; }
+          echo "--- 支援對話相關的警告"
+          grep -E "(SupportChat|SettingsView|RootView).*warning:" build.log | sort -u || true
+
+      # 三種外觀各走一遍，再加設定頁原本就有的兩條（這次改到設定頁）
+      - name: 截圖
+        run: |
+          set -o pipefail
+          cd ios
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
+          xcodebuild test-without-building -project AIFinance.xcodeproj -scheme AIFinance \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
+            -resultBundlePath build/ui.xcresult -parallel-testing-enabled NO \
+            -only-testing:AIFinanceUITests/SupportShots \
+            -only-testing:AIFinanceUITests/AIFinanceUITests/testSettingsAndDeleteAll \
+            -only-testing:AIFinanceUITests/SideMenuTests \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO 2>&1 | tee test.log \
+            | grep -E "error:|Test Case .*(passed|failed)|\*\* |導覽列" | tail -80
+
+      - name: 匯出截圖
+        if: always()
+        run: |
+          cd ios
+          xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/raw || exit 0
+          python3 - <<'PY'
+          import json, os, re, shutil
+          os.makedirs('build/shots', exist_ok=True)
+          for test in json.load(open('build/raw/manifest.json')):
+              for a in test['attachments']:
+                  name = re.sub(r'_\d+_[0-9A-F-]{36}', '', a['suggestedHumanReadableName'])
+                  shutil.copy('build/raw/' + a['exportedFileName'], 'build/shots/' + name)
+          PY
+          ls build/shots
+
+      - name: 上傳截圖
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: support-shots
+          path: ios/build/shots
+          retention-days: 3
+
+      # 跑法跟 ci.yml 一樣（參考，不擋），多一份照資料夾算的數量
+      - name: SwiftLint（參考，不擋）
+        if: always()
+        continue-on-error: true
+        run: |
+          command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
+          cd ios
+          swiftlint version
+          swiftlint lint --strict --config .swiftlint.yml --reporter json > build/lint.json || true
+          python3 - <<'PY'
+          import json
+          from collections import Counter
+          rows = json.load(open('build/lint.json'))
+          pack = [r for r in rows if '/SupportChat/' in r['file']]
+          print('全部', len(rows), '支援對話那包', len(pack), '其他', len(rows) - len(pack))
+          print('那包', Counter(r['rule_id'] for r in pack))
+          print('其他', Counter(r['rule_id'] for r in rows if r not in pack))
+          for r in rows:
+              if any(n in r['file'] for n in ('SupportChat', 'SettingsView', 'RootView')):
+                  print(r['file'].split('/ios/')[-1], r['line'], r['rule_id'], r['reason'])
+          PY
+          swiftlint lint --strict --quiet --config .swiftlint.yml > /dev/null
+
+      - name: FinanceCore 單元測試
+        if: always()
+        run: swift test --package-path ios/Packages/FinanceCore 2>&1 | tail -15
