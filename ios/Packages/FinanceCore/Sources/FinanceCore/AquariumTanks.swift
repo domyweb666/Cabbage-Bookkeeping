@@ -107,8 +107,10 @@ public enum Tanks {
     // MARK: - 調缸
 
     /// 從這一缸最多能移多少：預算減已花，往下取到百位，不小於 0。
+    /// 來源缸至少留 moveStep 的預算，不能整缸移光（預算變 0 等於不訂，那一類的缸會消失）。
     public static func moveLimit(from tank: TankStatus) -> Int {
-        max(0, tank.left / moveStep * moveStep)
+        let free = min(tank.left, tank.budget - moveStep)
+        return max(0, free / moveStep * moveStep)
     }
 
     /// 移完之後兩缸的新預算。amount 超過能移的就只移能移的；小於 0 當 0。總預算不變。

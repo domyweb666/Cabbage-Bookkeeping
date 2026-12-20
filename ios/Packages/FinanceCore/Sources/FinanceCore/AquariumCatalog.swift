@@ -18,7 +18,7 @@ public struct Fish: Identifiable, Hashable, Sendable {
 
     /// 遇到的條件看哪一個數字（AquariumSnapshot 裡的哪一欄）。
     public enum Metric: String, Sendable {
-        case records, recordDays, reconciliations, calmMonths, movesInMonth, monthsClosed, estimates
+        case records, recordDays, reconciliations, calmMonths, movesInMonth, monthsClosed, catchUps
         case fixedItems, fixedEnded, fixedShareDrops
         case deepest
     }
@@ -70,7 +70,7 @@ extension Fish {
         Fish("D09", .daily, .movesInMonth, goal: 3, cost: 20), // 神仙魚：一個月裡調缸 3 次
         Fish("D10", .daily, .monthsClosed, cost: 15), // 雀鯛：月結 1 次
         Fish("D11", .daily, .monthsClosed, goal: 3, cost: 30), // 獅子魚：月結 3 次
-        Fish("D12", .daily, .estimates, cost: 15), // 飛魚：空了一陣子回來，補過一個大概的數字
+        Fish("D12", .daily, .catchUps, goal: 3, cost: 15), // 飛魚：回頭補記過 3 筆以前的帳
         // 固定缸
         Fish("F01", .fixed, .fixedItems, cost: 10), // 海葵：設了第一項固定支出
         Fish("F02", .fixed, .fixedEnded, cost: 20), // 寄居蟹：停掉一項固定支出

@@ -16,8 +16,9 @@ public struct AquariumSnapshot: Equatable, Sendable {
     public var movesInMonth = 0
     /// 月結過幾次。
     public var monthsClosed = 0
-    /// 補過幾次「大概的數字」。
-    public var estimates = 0
+    /// 回頭補記以前的帳有幾筆：記下那天比紀錄的日期晚（跟成就的 backfilled 同一個數字）。
+    /// 補一個大概的數字那筆，日期是那段的最後一天，通常也算在裡面。
+    public var catchUps = 0
     /// 設過幾項固定支出（停掉的也算設過）。
     public var fixedItems = 0
     /// 停掉幾項固定支出。剛設好就刪的不算：要自動記過，或是設了之後隔月才停。
@@ -39,7 +40,7 @@ public struct AquariumSnapshot: Equatable, Sendable {
         case .calmMonths: return calmMonths
         case .movesInMonth: return movesInMonth
         case .monthsClosed: return monthsClosed
-        case .estimates: return estimates
+        case .catchUps: return catchUps
         case .fixedItems: return fixedItems
         case .fixedEnded: return fixedEnded
         case .fixedShareDrops: return fixedShareDrops
@@ -57,12 +58,13 @@ extension AquariumSnapshot {
         params: AquariumParams = .standard
     ) {
         self.init()
-        // 記了幾筆、記了幾天：直接用成就算好的，兩邊才不會對不起來。
+        // 記了幾筆、記了幾天、補記了幾筆：直接用成就算好的，兩邊才不會對不起來。
         let base = AchievementSnapshot(
             transactions: transactions, budgets: budgets, book: book, today: today, days: days
         )
         records = base.records
         recordDays = base.recordDays
+        catchUps = base.backfilled
         self.reconciliations = reconciliations.count
 
         let alive = transactions.filter { $0.deletedAt == nil }
@@ -76,7 +78,6 @@ extension AquariumSnapshot {
         }
         movesInMonth = movesPerMonth.values.max() ?? 0
         monthsClosed = state.closedMonths.count
-        estimates = alive.filter { $0.estimate != nil && $0.fixed == nil }.count
 
         // 固定支出：清單裡的，加上自動記過、但清單裡已經找不到的（刪掉的那筆紀錄也算設過）。
         let posted = Set(transactions.compactMap { $0.fixed?.itemId })

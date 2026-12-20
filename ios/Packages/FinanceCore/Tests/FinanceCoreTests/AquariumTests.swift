@@ -330,7 +330,7 @@ final class AquariumRulesTests: XCTestCase {
         all.calmMonths = 1
         all.movesInMonth = 3
         all.monthsClosed = 3
-        all.estimates = 1
+        all.catchUps = 3
         all.fixedItems = 1
         all.fixedEnded = 1
         all.fixedShareDrops = 1
@@ -340,6 +340,7 @@ final class AquariumRulesTests: XCTestCase {
         var almost = AquariumSnapshot()
         almost.recordDays = 6
         almost.movesInMonth = 2
+        almost.catchUps = 2
         almost.deepest = 24
         XCTAssertEqual(AquariumRules.newlyMet(almost, state: AquariumState()).map(\.id), [])
     }
@@ -476,7 +477,7 @@ final class AquariumSnapshotTests: XCTestCase {
         XCTAssertEqual(s.reconciliations, 3, "全部帳本一起算")
         XCTAssertEqual(s.monthsClosed, 2)
         XCTAssertEqual(s.movesInMonth, 3, "調最多次的那個月")
-        XCTAssertEqual(s.estimates, 1)
+        XCTAssertEqual(s.catchUps, 1, "今天才補的那筆大概，日期是 12/10")
         XCTAssertEqual(s.fixedItems, 1, "看得出設過固定支出")
         XCTAssertEqual(s.fixedEnded, 0)
         XCTAssertEqual(s.calmMonths, 0)
@@ -490,11 +491,36 @@ final class AquariumSnapshotTests: XCTestCase {
         XCTAssertEqual(s.value(.calmMonths), 0)
         XCTAssertEqual(s.value(.movesInMonth), 3)
         XCTAssertEqual(s.value(.monthsClosed), 2)
-        XCTAssertEqual(s.value(.estimates), 1)
+        XCTAssertEqual(s.value(.catchUps), 1)
         XCTAssertEqual(s.value(.fixedItems), 1)
         XCTAssertEqual(s.value(.fixedEnded), 0)
         XCTAssertEqual(s.value(.fixedShareDrops), 0)
         XCTAssertEqual(s.value(.deepest), 40)
+    }
+
+    /// 飛魚：回頭補記過 3 筆以前的帳。看的是「記下那天比紀錄的日期晚」。
+    func testCatchUpsCountRecordsWrittenLater() {
+        let late = [
+            row(on: "2026-12-01", written: "2026-12-10", minute: 1),
+            row(on: "2026-12-02", written: "2026-12-10", minute: 2),
+            row(on: "2026-12-09", written: "2026-12-10", minute: 3),
+        ]
+        let two = shot(Array(late.prefix(2)))
+        XCTAssertEqual(two.catchUps, 2)
+        XCTAssertFalse(AquariumRules.isMet(fish("D12"), in: two))
+        XCTAssertEqual(AquariumRules.progress(of: fish("D12"), in: two), 2)
+        let three = shot(late)
+        XCTAssertEqual(three.catchUps, 3)
+        XCTAssertTrue(AquariumRules.isMet(fish("D12"), in: three))
+
+        // 當天記的、先記未來日期的、固定支出自動記的、刪掉的，都不算補記。
+        var gone = row(on: "2026-12-03", written: "2026-12-10")
+        gone.deletedAt = Date()
+        let others = [
+            row(on: "2026-12-10"), row(on: "2026-12-20", written: "2026-12-10"), posted(699, on: "2026-12-05"), gone,
+        ]
+        XCTAssertEqual(shot(others).catchUps, 0)
+        XCTAssertEqual(shot(late + others).catchUps, 3)
     }
 
     func testFixedItemsAndEnded() {
@@ -791,6 +817,33 @@ final class AquariumTanksTests: XCTestCase {
         XCTAssertEqual(Tanks.moveLimit(from: over), 0)
         XCTAssertEqual(Tanks.moved(from: over, to: food, amount: 500).from, 1000)
         XCTAssertEqual(Tanks.moved(from: over, to: food, amount: 500).to, 6000)
+    }
+
+    /// 來源缸至少留 100 的預算，不能整缸移光（預算變 0 那一類的缸會消失）。
+    func testMovingNeverEmptiesTheSourceTank() {
+        let food = TankStatus(category: Categories.named("飲食"), budget: 6000, spent: 5900, entries: 9)
+        // 還沒花過：2,000 最多移 1,900。
+        let untouched = TankStatus(category: Categories.named("娛樂"), budget: 2000, spent: 0, entries: 0)
+        XCTAssertEqual(Tanks.moveLimit(from: untouched), 1900)
+        let all = Tanks.moved(from: untouched, to: food, amount: 5000)
+        XCTAssertEqual(all.from, 100)
+        XCTAssertEqual(all.to, 7900)
+        // 花了一點：剩的（1,950）比「預算減 100」（1,900）多，還是 1,900。
+        let barely = TankStatus(category: Categories.named("娛樂"), budget: 2000, spent: 50, entries: 1)
+        XCTAssertEqual(Tanks.moveLimit(from: barely), 1900)
+        // 花得多的照剩的算。
+        let half = TankStatus(category: Categories.named("娛樂"), budget: 2000, spent: 1000, entries: 4)
+        XCTAssertEqual(Tanks.moveLimit(from: half), 1000)
+        // 預算只有 100、150 的沒有東西可以移；200 的可以移 100。
+        XCTAssertEqual(Tanks.moveLimit(from: TankStatus(category: nil, budget: 100, spent: 0, entries: 0)), 0)
+        XCTAssertEqual(Tanks.moveLimit(from: TankStatus(category: nil, budget: 150, spent: 0, entries: 0)), 0)
+        XCTAssertEqual(Tanks.moveLimit(from: TankStatus(category: nil, budget: 200, spent: 0, entries: 0)), 100)
+        XCTAssertEqual(Tanks.moveLimit(from: TankStatus(category: nil, budget: 0, spent: 0, entries: 0)), 0)
+        // 移光的那種調法存不出預算是 0 的那一筆。
+        let made = Tanks.moveBudgets(
+            from: untouched, to: food, amount: 2000, month: today, ledgerId: nil, now: noon(today)
+        )
+        XCTAssertEqual(made.map(\.amount), [100, 7900])
     }
 
     func testMoveBudgetsAreRealBudgets() {

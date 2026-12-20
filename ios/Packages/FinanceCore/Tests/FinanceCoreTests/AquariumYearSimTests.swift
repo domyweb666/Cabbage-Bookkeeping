@@ -26,17 +26,26 @@ final class AquariumYearSimTests: XCTestCase {
         var moves = true
         /// 這段時間完全沒打開 app，回來補一個大概的數字。
         var gap: DayRange?
+        /// 這幾天（都要是會記帳的日子）順手補記昨天忘了的一筆。
+        var catchUpDays: [String] = []
     }
 
+    /// 2 月的三個週二，各補記一筆週一的。
+    private static let februaryTuesdays = ["2026-02-10", "2026-02-17", "2026-02-24"]
+
     private static let normal = Persona(
-        name: "一般", recordWeekdays: [1, 2, 3, 4, 5], gap: DayRange(from: "2026-04-03", to: "2026-04-12")
+        name: "一般", recordWeekdays: [1, 2, 3, 4, 5], gap: DayRange(from: "2026-04-03", to: "2026-04-12"),
+        catchUpDays: februaryTuesdays
     )
+    /// 懶人補記兩筆（3/7 週六、5/12 週二），加上 7 月空窗回來補的那筆大概，一共三筆。
     private static let lazy = Persona(
         name: "懶人", recordWeekdays: [2, 6], entriesPerDay: 1, weeklyReconcile: false, closeEvery: 2,
         categoryBudgets: false, subscription: false, savings: false, moves: false,
-        gap: DayRange(from: "2026-07-01", to: "2026-07-21")
+        gap: DayRange(from: "2026-07-01", to: "2026-07-21"), catchUpDays: ["2026-03-07", "2026-05-12"]
     )
-    private static let diligent = Persona(name: "認真", recordWeekdays: [0, 1, 2, 3, 4, 5, 6])
+    private static let diligent = Persona(
+        name: "認真", recordWeekdays: [0, 1, 2, 3, 4, 5, 6], catchUpDays: februaryTuesdays
+    )
 
     private struct Checkpoint {
         let label: String
@@ -252,7 +261,7 @@ final class AquariumYearSimTests: XCTestCase {
             AquariumRules.recordMove(&state, on: day)
         }
 
-        /// 記帳的日子：5 號以後第一次記帳順便記薪水、空了一陣子回來補一個大概、每天的幾筆。
+        /// 記帳的日子：5 號以後第一次記帳順便記薪水、空了一陣子回來補一個大概、補記昨天的、每天的幾筆。
         mutating func record(_ day: String, index: Int) {
             let month = String(day.prefix(7))
             if Days.number(of: day) >= 5, !paidMonths.contains(month) {
@@ -265,6 +274,11 @@ final class AquariumYearSimTests: XCTestCase {
                 add("其他", 1400, on: gap.to, estimate: gap)
                 real -= 100
                 owed += 100
+            }
+            // 隔天才想起來，補記昨天的一筆（記下那天比紀錄的日期晚）。
+            if persona.catchUpDays.contains(day) {
+                let yesterday = days.adding(days: -1, to: day)
+                add("飲食", 80 * persona.amountScale, on: yesterday)
             }
             for entry in 0..<persona.entriesPerDay {
                 let isMeal = entry % 2 == 0
@@ -417,6 +431,9 @@ final class AquariumYearSimTests: XCTestCase {
         let notHatched = Fish.all.filter { normal.state.hatched[$0.id] == nil }.map(\.id)
         XCTAssertEqual(notHatched, [], "一般使用者年底要 18 種都孵出來")
         XCTAssertGreaterThanOrEqual(normal.state.feedEarned, Fish.totalCost)
+        // 認真的人也是 18 種都遇到（飛魚看補記，不用中斷過才遇得到）。
+        let diligentNotMet = Fish.all.filter { diligent.state.met[$0.id] == nil }.map(\.id)
+        XCTAssertEqual(diligentNotMet, [], "認真的人年底要 18 種都遇到")
 
         // 懶人第 12 個月至少孵 8 種。
         XCTAssertGreaterThanOrEqual(lazy.state.hatched.count, 8, "懶人年底至少孵 8 種")
