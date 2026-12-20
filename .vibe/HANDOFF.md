@@ -3,6 +3,36 @@
 > 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
 
+## 2026-12-20 下午：main 上 docs/handoff/ 的交接做了前兩項（分支 work/update-notice，從 main 83f96f6 開出，已 push，沒併 main、沒出 TestFlight）
+
+多米說「我要做這個：main 上的新交接（12/20）」。三項裡做了兩項，第三項要先問。
+
+**1. 更新提示模組（ec7f253）**
+- 獨立套件 `ios/Packages/UpdateNotice/`，說明和「搬到別款 app」在裡面的 README.md。白菜的接法在 `App/UpdateNoticeSetup.swift`，每一版的新功能文字在 `App/WhatsNew.swift`。
+- 每次發版多米要改兩個地方：`ios/project.yml` 的 `MARKETING_VERSION`、`App/WhatsNew.swift` 加這一版的幾條短句（不加就不跳新功能頁）。
+- 設定頁「一般」多一列「產品更新」開關（預設開）；設定頁最下面「更新提示測試」三顆，只在 Debug 和 TestFlight 版出現（TestFlight 用收據檔名 sandboxReceipt 判斷）。
+- 兩個視窗（有新版本、新功能）都是系統的彈出視窗，等記一筆這類視窗收了才升起來。開 app 照舊先是記一筆。
+- 單元測試 `swift test --package-path ios/Packages/UpdateNotice`，ci.yml 和 testflight.yml 都加了這一步。CI 50561611624 跑到這一步是綠的（之後被下一次 CI 取消）。
+- 畫面測試 `AIFinanceUITests/UpdateNoticeTests.swift` 三條，截圖 190–196。畫面測試預設不掛更新提示，要看帶 `-updateNotice`；一律不連 App Store。
+- 自己定的：回到前景時今天還沒查過也會查（交接只寫啟動時）；查到的版本存起來，提示還沒出來就被關掉的話下次打開不用連網也會提示；`WhatsNew.swift` 先寫了 0.2.0 兩條（支援對話、更新提醒），多米可以改或刪；app 內隱私說明多一句查版本會連 App Store。
+- 白菜還沒上架，iTunes 查詢會回 0 筆，真機上看不到真的提示，用測試區的「模擬有新版本」看。
+
+**2. 手感層（第二筆提交）**：子代理寫的，主會話讀過 diff。
+- 做了五項：點鈔鍵盤、分類糖果鍵、掉進今天、溫和的水位線、揉掉紙條。零件在 `Features/Entry/EntryFeel.swift`、`Features/Ledger/LedgerFeel.swift`，秒數和幅度在 Theme.swift 的 Motion（都是起始值，沒在真機定過）。
+- 第六項「保險箱對上」沒做：app 沒有對帳功能，那是遊戲層的前置。
+- 超出預算的顏色從警示紅改淡橘，改了三處（明細總額卡、分析頁分類預算卡、分析頁「還能花」大字），小工具沒動。截圖 141、148、150 會跟著變色。
+- 左滑刪除拿掉 `role: .destructive` 改用 `.tint(Theme.destructive)`，不然系統自己把列滑走，看不到揉。
+- 畫面測試 `FeelTests.swift` 三條，截圖 200–203。
+- 沒把握的地方：`HomeBudgetCard.swift` 的 `Slosh: GeometryEffect` 是專案第一次用；`AmountText` 的 `.delay` 對數字滾動有沒有效不確定；左滑彈回和揉掉兩段動畫疊在一起的樣子要看真機。
+
+**CI**：兩筆一起的那次是 50562408016。跑完看結果，紅了下載 artifact 的 build.log 找 `error:`（console 只印最後 150 行）。重跑用 `gh workflow run ci.yml --ref work/update-notice`，同一個分支同時只會留一次。
+
+**等多米**
+- 遊戲層（白菜水族館）要不要做、做 MVP 哪幾項。文件寫要先做帳戶餘額與每週對帳，數值先用假資料模擬一年給多米看。對帳做了，「保險箱對上」才有地方放。
+- CI 綠了之後要不要併 main 出 TestFlight（testflight.yml 只准 main）。
+- 真機要看：按鍵震動的強度、糖果鍵壓扁的幅度、掉進今天的時間點、水位線晃的幅度、揉掉的樣子；減少動態和震動開關關掉時都只剩結果；設定頁「模擬有新版本」「模擬剛更新完」。
+- 送審前要改的字又多一處原因：README.md:5、docs/上架指南.md:235、docs/PRIVACY_POLICY.md 寫「不連網路」，現在支援對話和查版本都會連網。這幾份沒動，等多米改。
+
 ## 2026-12-20 支援對話進 main（cc72816），TestFlight 0.2.0（13）已上傳（run 50549163155）
 
 - 設定頁多一區「支援」→「支援對話」：我的回報清單 → 回報新問題或點舊的 → 對話頁。接官網 domyweb.org 的支援 API，app 代號 baicai。程式在 `ios/AIFinance/Features/SupportChat/`（跟豆鍵那份一致，不要單獨改），白菜的顏色字型在 `Features/Settings/SupportChatSetup.swift`。
