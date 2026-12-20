@@ -1,6 +1,6 @@
-# Handoff: 白菜水族館（遊戲層）編譯過了，剩最後一輪 CI 看綠、回報多米
+# Handoff: 白菜水族館（遊戲層）做完，CI 全綠，等多米決定併 main、出 TestFlight
 
-> 產出時間：2026-12-20 15:55｜分支 work/aquarium（從 work/update-notice 4551664 開出）
+> 產出時間：2026-12-20 17:10｜分支 work/aquarium（從 work/update-notice 4551664 開出）
 > 之前各段的紀錄（更新提示模組、手感層、支援對話、等多米真機的清單）在 .vibe/handoff/archive/HANDOFF-2026-12-20-1148-水族館前.md
 
 ## 這次完成了什麼
@@ -28,18 +28,18 @@
 
 ## 下一步從哪繼續
 
-1. `gh run view 50597832285`（0f15377）。綠的就直接回報，畫面沒有再改過，截圖不用重看。
-2. 紅的下載 `ios-screenshots`，看裡面的 build.log 修，再 `gh workflow run ci.yml --ref work/aquarium`（一輪約 80 分鐘）。
-3. 照 `docs/handoff/HANDOFF.md` 的格式回報，附下面的一年模擬表。併 main、出 TestFlight 先問多米。
+1. CI 50597832285（0f15377）全綠，截圖都看過。已回報多米，等他回：要不要併 main 出 TestFlight、年底用不完的飼料要不要調。
+2. 他說可以才做：main 沒有新東西，work/aquarium 可以快轉併過去（連 work/update-notice 的更新提示、手感層一起進去），testflight 只准從 main 出。
+3. 還沒做：錄一段影片給多米看（驗收清單有這項，目前只有截圖）。
 
 ## 剩下的工作
 
 - [x] A：水族館頁那包
 - [x] B：接線
 - [x] C：看第一段的 CI 50574543208｜紅的修掉，截圖 210–219 看過，抓模擬表｜無
-- [ ] D：整包 CI 全綠｜截圖都看完了，只等 50597832285｜無
+- [x] D：整包 CI 全綠（50597832285）
 - [x] E：README 補好
-- [ ] F：回報多米，附模擬表和驗收清單每一項｜依賴 D
+- [x] F：回報多米
 
 ## 一年模擬（CI 50574543208 的 log，回報要附）
 
