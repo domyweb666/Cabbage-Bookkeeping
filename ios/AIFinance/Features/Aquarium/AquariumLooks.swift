@@ -53,7 +53,6 @@ enum AquariumLooks {
 
     /// 孔雀魚：身體細小，尾巴像一把大扇子。
     private static let guppy: [ArtPart] = [
-        ArtPart(.wedge, Aqua.purple, x: 0.27, y: 0.5, w: 0.72, h: 0.44, turn: 270),
         ArtPart(.wedge, Aqua.purple, x: 0.27, y: 0.5, w: 0.76, h: 0.46, turn: 90),
         ArtPart(.wedge, Aqua.pink, x: 0.31, y: 0.5, w: 0.44, h: 0.34, turn: 90),
         ArtPart(.oval, Aqua.yellow, x: 0.12, y: 0.32, w: 0.08, h: 0.08),

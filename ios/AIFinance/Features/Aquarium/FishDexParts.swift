@@ -47,7 +47,9 @@ struct DexFishArt: View {
                 Theme.disabled
                     .mask { FishArt(fish: fish, size: size) }
             case .met:
+                // 先疊成一整張再變淡，不然色塊交疊的地方會透出來。
                 FishArt(fish: fish, size: size)
+                    .compositingGroup()
                     .opacity(Theme.Part.dexFaded)
             case .hatched:
                 FishArt(fish: fish, size: size)

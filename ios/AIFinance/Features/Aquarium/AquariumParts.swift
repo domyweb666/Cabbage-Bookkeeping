@@ -57,7 +57,12 @@ struct TankCard: View {
             HStack(spacing: Gap.item) {
                 name
                 Spacer(minLength: 0)
-                tag
+                if status.level == .roomy {
+                    // 沒有小標也留一樣的高，並排的兩張卡才會一樣高。
+                    tagLabel(Words.Aquarium.crowded).hidden()
+                } else {
+                    tag
+                }
             }
             VStack(alignment: .leading, spacing: Gap.tight) {
                 name
@@ -74,14 +79,18 @@ struct TankCard: View {
 
     @ViewBuilder private var tag: some View {
         if let text = Words.Aquarium.levelTag(status.level) {
-            Text(text)
-                .font(Typo.caption.font)
-                .foregroundStyle(Theme.crowdText)
-                .lineLimit(1)
-                .padding(.horizontal, Gap.item)
-                .padding(.vertical, Gap.tight)
-                .background(Theme.crowdSoft, in: Capsule())
+            tagLabel(text)
         }
+    }
+
+    private func tagLabel(_ text: String) -> some View {
+        Text(text)
+            .font(Typo.caption.font)
+            .foregroundStyle(Theme.crowdText)
+            .lineLimit(1)
+            .padding(.horizontal, Gap.item)
+            .padding(.vertical, Gap.tight)
+            .background(Theme.crowdSoft, in: Capsule())
     }
 
     @ViewBuilder private var ring: some View {

@@ -57,8 +57,17 @@ final class AquariumMonthTests: XCTestCase {
     }
 
     private func scrollTo(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
+            app.swipeUp(velocity: .slow)
+        }
         XCTAssertTrue(element.exists, "捲到底還是找不到")
+    }
+
+    /// 水族館頁底部那排鈕會蓋住清單。卡片在鈕後面時 isHittable 也是 true，點下去會點到鈕，所以自己比位置。
+    private func isUnderBottomBar(_ element: XCUIElement) -> Bool {
+        let bar = app.buttons["aquariumEntry"]
+        guard element.exists, bar.exists else { return false }
+        return element.frame.maxY > bar.frame.minY
     }
 
     private var largeText: [String] {

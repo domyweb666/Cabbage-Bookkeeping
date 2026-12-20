@@ -49,9 +49,11 @@ struct TankView: View {
     }
 
     /// 魚待的地方從缸底往上多高：有水就在水裡；水太淺時至少留一段；沒訂預算（沒有水位）就整缸都能待。
+    /// 只有小魚時留矮一點，貼著缸底，不會浮在水面上面一大截。
     private func swimDepth(in height: CGFloat) -> CGFloat {
         guard status.hasBudget else { return height }
-        return min(height, max(height * level, Theme.Part.tankSwimMin))
+        let least = residents.isEmpty ? Theme.Part.tankSwimShallow : Theme.Part.tankSwimMin
+        return min(height, max(height * level, least))
     }
 }
 
@@ -123,9 +125,10 @@ private struct TankSwimmers: View {
     ]
 
     var body: some View {
-        ZStack {
+        let points = smallPoints
+        return ZStack {
             ForEach(0..<max(0, count), id: \.self) { index in
-                smallFish(index)
+                smallFish(index, at: points[index % points.count])
             }
             ForEach(residents.indices, id: \.self) { index in
                 resident(index)
@@ -136,21 +139,41 @@ private struct TankSwimmers: View {
         .onChange(of: swims) { _, now in drifting = now }
     }
 
-    private func smallFish(_ index: Int) -> some View {
+    /// 小魚排在哪。孵出來的魚比較大，先排離牠們遠的位子，不會疊在一起；不夠排了才排近的（在牠們後面）。
+    private var smallPoints: [CGPoint] {
+        let taken: [CGPoint] = residents.indices.map { residentPoint($0) }
+        let all: [CGPoint] = Self.spots.map { place($0, half: Theme.Part.tankFishHeight / 2) }
+        let free: [CGPoint] = all.filter { !isTaken($0, by: taken) }
+        let close: [CGPoint] = all.filter { isTaken($0, by: taken) }
+        return free + close
+    }
+
+    private func isTaken(_ point: CGPoint, by taken: [CGPoint]) -> Bool {
+        // 兩條會往不同邊游，左右多留兩邊游的距離。
+        let reachX: CGFloat = (Theme.Part.tankResident + Theme.Part.tankFishWidth) / 2 + Theme.Part.tankDrift * 2
+        let reachY: CGFloat = (Theme.Part.tankResident + Theme.Part.tankFishHeight) / 2
+        return taken.contains { abs($0.x - point.x) < reachX && abs($0.y - point.y) < reachY }
+    }
+
+    private func residentPoint(_ index: Int) -> CGPoint {
+        place(Self.residentSpots[index % Self.residentSpots.count], half: Theme.Part.tankResident / 2)
+    }
+
+    private func smallFish(_ index: Int, at point: CGPoint) -> some View {
         Capsule()
             .fill(tint)
             .frame(width: Theme.Part.tankFishWidth, height: Theme.Part.tankFishHeight)
             .offset(x: drift(index))
             // 只管左右游那一段；position 放在外面，版面變的時候不會跟著慢慢飄過去。
             .animation(swimming(index), value: drifting)
-            .position(place(Self.spots[index % Self.spots.count], half: Theme.Part.tankFishHeight / 2))
+            .position(point)
     }
 
     private func resident(_ index: Int) -> some View {
         FishArt(fish: residents[index], size: Theme.Part.tankResident)
             .offset(x: -drift(index))
             .animation(swimming(index), value: drifting)
-            .position(place(Self.residentSpots[index % Self.residentSpots.count], half: Theme.Part.tankResident / 2))
+            .position(residentPoint(index))
     }
 
     /// 單數雙數往不同邊游。

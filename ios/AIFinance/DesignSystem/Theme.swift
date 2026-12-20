@@ -241,6 +241,8 @@ extension Theme.Part {
     static let tankDecor: CGFloat = 34
     /// 水很淺時，魚至少有這麼高的地方待著，不會擠成一條線。
     static let tankSwimMin: CGFloat = 44
+    /// 缸裡只有小魚時，留這麼高就夠。
+    static let tankSwimShallow: CGFloat = 24
     /// 魚慢慢左右游，往兩邊各游這麼遠。
     static let tankDrift: CGFloat = 5
     /// 儲蓄深海的進度條。
