@@ -1,0 +1,101 @@
+import FinanceCore
+import Foundation
+
+// 白菜水族館第二段（多米 2026-12-20）：日常缸、遇到魚和飼料、打開固定缸和儲蓄深海、調缸。
+// 規則都在 FinanceCore 的 Aquarium 開頭那幾個檔，這裡只負責把資料交進去、把結果存起來。
+// 進度的存檔走 updateAquarium（LedgerModel+Reconcile.swift），什麼時候算由 AquariumCenter 決定。
+
+extension LedgerModel {
+    /// 目前這本帳這個月的日常缸，最多四缸。
+    var dailyTanks: [TankStatus] {
+        // 報表有存起來的那份，拿現成的時候不會讀到紀錄和預算；先碰一下，資料變了畫面才會跟著重畫。
+        _ = transactions
+        _ = budgets
+        _ = book
+        return Tanks.daily(report: report(month: today))
+    }
+
+    /// 全部帳本裡還在用的固定支出，設得早的在前。固定缸全 app 一個，不分帳本。
+    var aquariumFixed: [FixedExpense] {
+        allFixed.filter { $0.endedOn == nil }.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    /// 固定缸、儲蓄深海現在有沒有東西可以放（有固定支出、有在存錢）。
+    func isTankAvailable(_ tank: SpecialTank) -> Bool {
+        Tanks.isAvailable(tank, fixed: allFixed, goals: allGoals)
+    }
+
+    /// 把全部帳本的資料數一遍。要掃全部紀錄，不要在畫面重畫時叫。
+    func countAquarium() -> AquariumSnapshot {
+        AquariumSnapshot(
+            transactions: allTransactions, budgets: allBudgets, fixed: allFixed,
+            reconciliations: allReconciliations, goals: allGoals, state: aquarium,
+            book: book, today: today, days: days
+        )
+    }
+
+    /// 第一次進水族館頁：從今天算開始。已經開始過就什麼都不動。
+    func startAquarium() {
+        guard GameLayer.isOn else { return }
+        let day = today
+        // 沒存成就下次進來再開始，不跳提示。
+        _ = updateAquarium { state in
+            AquariumRules.start(&state, on: day)
+        }
+    }
+
+    /// 照剛數好的數字更新進度：最深的深度、新遇到的魚、今天的飼料。
+    /// 同一份資料再叫幾次都一樣，沒有變就不會存。沒存成下次再算。
+    func tickAquarium(_ counted: AquariumSnapshot) {
+        guard GameLayer.isOn, aquarium.hasStarted else { return }
+        let day = today
+        let rows = allTransactions
+        let calendar = days
+        _ = updateAquarium { state in
+            _ = AquariumRules.refresh(&state, snapshot: counted, on: day)
+            _ = AquariumRules.feed(&state, today: day, transactions: rows, days: calendar)
+        }
+    }
+
+    /// 用珍珠打開固定缸或儲蓄深海。打開了震一下；沒打開（沒存成、珍珠不夠）回傳 false，珍珠不動。
+    func openTank(_ tank: SpecialTank) -> Bool {
+        let day = today
+        let available = isTankAvailable(tank)
+        var opened = false
+        let saved = updateAquarium { state in
+            opened = AquariumRules.open(tank, state: &state, available: available, on: day)
+        }
+        guard saved, opened else {
+            Haptics.failed()
+            return false
+        }
+        Haptics.saved()
+        return true
+    }
+
+    /// 調缸：真的把預算從一類移到另一類，總預算不變，下個月沿用。
+    /// 兩筆預算一次存，存成了畫面才變、才記「這個月調過幾次」。沒存成回傳 false，全部不動。
+    func moveBudget(from: TankStatus, to: TankStatus, amount: Int) -> Bool {
+        guard !loadFailed else { return false }
+        let changes = Tanks.moveBudgets(
+            from: from, to: to, amount: amount, month: today, ledgerId: currentLedgerId, now: Date()
+        )
+        guard !changes.isEmpty else { return false }
+        do {
+            try store.save(changes)
+        } catch {
+            fail(Words.Failure.saveToast)
+            return false
+        }
+        allBudgets += changes
+        changed()
+        publish()
+        let day = today
+        // 預算已經改好了；這一步沒存成只是少記一次，不影響預算。
+        _ = updateAquarium { state in
+            AquariumRules.recordMove(&state, on: day)
+        }
+        Haptics.saved()
+        return true
+    }
+}

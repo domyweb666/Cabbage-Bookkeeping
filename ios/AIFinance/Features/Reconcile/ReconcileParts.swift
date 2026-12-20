@@ -134,7 +134,7 @@ struct ReconcileButtonLabel: View {
 }
 
 /// 對帳完成後留在視窗裡的結果：對上了（第一次是記下了）、這次的餘額；
-/// 水族館開著而且這一週第一次，多一列珍珠。下面一顆「好」收掉視窗。
+/// 水族館開著而且這一週第一次，多一列珍珠；儲蓄深海打開了，再多一列深度。下面一顆「好」收掉視窗。
 struct ReconcileResult: View {
     let outcome: ReconcileOutcome
     let onClose: () -> Void
@@ -143,9 +143,11 @@ struct ReconcileResult: View {
         ScrollView {
             VStack(spacing: Gap.group) {
                 summary
-                // 第三段會在珍珠旁邊加「儲蓄深海 38% → 39%」。
                 if outcome.pearls > 0 {
                     PearlGain(pearls: outcome.pearls)
+                }
+                if let before = outcome.depthBefore, let after = outcome.depthAfter {
+                    DepthChange(before: before, after: after)
                 }
             }
             .padding(.horizontal, Gap.screenMargin)
@@ -203,18 +205,21 @@ struct ReconcileResult: View {
 }
 
 /// 這次拿到的珍珠：一張小卡，數字從 0 滾到拿到的顆數（手感「保險箱對上」遊戲層開著那一欄）。
-/// 減少動態時不滾，直接出現。第三段會在旁邊再放一張「儲蓄深海 38% → 39%」。
+/// 減少動態時不滾，直接出現。月結的結果也用這張，換掉小標和 id。
 struct PearlGain: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let pearls: Int
+    /// 上面那行小標：哪裡拿到的。
+    var label: String = Words.Reconcile.earned
+    var id: String = "reconcilePearls"
 
     /// 畫面上現在寫幾顆。出現之後才換成 pearls，數字就會滾過去。
     @State private var shown = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.tight) {
-            Text(Words.Reconcile.earned)
+            Text(label)
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
             HStack(alignment: .firstTextBaseline, spacing: Gap.item) {
@@ -234,7 +239,30 @@ struct PearlGain: View {
         .card()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Words.Aquarium.gainedSpoken(Words.Aquarium.pearls, pearls))
-        .accessibilityIdentifier("reconcilePearls")
+        .accessibilityIdentifier(id)
         .onAppear { shown = pearls }
+    }
+}
+
+/// 這次對帳之後儲蓄深海到哪裡：「38% → 39%」。沒有變就只寫現在的。
+struct DepthChange: View {
+    let before: Int
+    let after: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Gap.tight) {
+            Text(Words.Reconcile.depth)
+                .font(Typo.footnote.font)
+                .foregroundStyle(Theme.secondaryText)
+            Text(Words.Reconcile.depthChange(from: before, to: after))
+                .font(Typo.title3.font.monospacedDigit())
+                .foregroundStyle(Theme.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Words.Reconcile.depthSpoken(from: before, to: after))
+        .accessibilityIdentifier("reconcileDepth")
     }
 }

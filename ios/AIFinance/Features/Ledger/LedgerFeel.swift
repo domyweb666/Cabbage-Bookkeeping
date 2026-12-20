@@ -2,7 +2,8 @@ import FinanceCore
 import SwiftUI
 
 // 明細的手感（docs/handoff/gamified-changes.md「手感」一節，多米 2026-12-20）。
-// 遊戲層還沒做，照「遊戲層關掉」那一欄：掉進今天（掉進清單＋數字滾動）、揉掉紙條。
+// 這裡是「遊戲層關掉」那一欄：掉進今天（掉進清單＋數字滾動）、揉掉紙條。
+// 水族館開著時換成魚游進缸裡、游走，在 Features/Aquarium/AquariumFeel.swift。
 // 兩個都只是過場：資料在按下去那一刻就存好、提示條也已經出來，動畫期間不擋點擊；減少動態時不做。
 // 都不加震動：記下、刪除原本各有一次（LedgerModel），一個動作最多一次。
 

@@ -29,6 +29,8 @@ enum Preferences {
         UserDefaults.standard.removeObject(forKey: GameLayer.storageKey)
         // 成就拿到的、看過的、匯出過幾次也一起清（多米 2026-12-15）：清除所有資料之後成就歸零。
         AchievementCenter.shared.forget()
+        // 水族館看過哪幾條魚也清掉（進度本身跟紀錄一起清）。
+        AquariumCenter.shared.forget()
         // 「產品更新」開關回到開著，查詢和提示的紀錄也清掉。
         UpdateNoticeSetup.center.reset()
     }

@@ -6,21 +6,29 @@ import UIKit
 /// 上面一條：左邊選單、中間月份（點了跳月曆查某一天）、右邊分析。下面是總額卡和每天的明細，
 /// 最下面浮著一顆「記一筆」，再下面是橫幅廣告。
 /// 有兩本以上的帳時，上面那條下面多一顆換帳本；有在存錢時，總額卡下面多一條存錢。
+/// 水族館開著、這個月有訂預算時，總額卡下面再多一條小魚缸（HomeTanksStrip，多米 2026-12-20）。
 struct LedgerView: View {
     @Environment(LedgerModel.self) private var model
 
-    /// 打開左上選單、推進分析頁、彈出記一筆，都交給外面的 RootView。
+    /// 打開左上選單、推進分析頁、彈出記一筆、去水族館頁，都交給外面的 RootView。
     private let onMenu: () -> Void
     private let onAnalysis: () -> Void
     private let onEntry: () -> Void
+    private let onAquarium: () -> Void
 
-    init(onMenu: @escaping () -> Void, onAnalysis: @escaping () -> Void, onEntry: @escaping () -> Void) {
+    init(
+        onMenu: @escaping () -> Void, onAnalysis: @escaping () -> Void, onEntry: @escaping () -> Void,
+        onAquarium: @escaping () -> Void = {}
+    ) {
         self.onMenu = onMenu
         self.onAnalysis = onAnalysis
         self.onEntry = onEntry
+        self.onAquarium = onAquarium
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 設定頁的水族館開關。一動主畫面就跟著變，所以放在這裡讀。
+    @AppStorage(GameLayer.storageKey) private var aquariumOn = true
 
     @State private var editing: Txn?
     @State private var showBudget = false
@@ -44,6 +52,12 @@ struct LedgerView: View {
                     summary
                         .card()
                         .padding(.horizontal, Gap.screenMargin)
+                    if !tanks.isEmpty {
+                        tanksStrip
+                            .card()
+                            .padding(.horizontal, Gap.screenMargin)
+                            .padding(.top, Gap.group)
+                    }
                     if let progress = model.savings {
                         SavingsBar(progress: progress) { showSavings = true }
                             .card()
@@ -103,7 +117,11 @@ struct LedgerView: View {
     private var summary: some View {
         let report = model.home
         if let budget = report.budget {
-            HomeBudgetCard(expense: report.expense, status: budget, settlesLate: justAdded) { showBudget = true }
+            HomeBudgetCard(
+                expense: report.expense, status: budget, settlesLate: justAdded,
+                // 那一筆有對應的缸就晃那一缸，線只換顏色；沒有缸（水族館關著也是）照舊晃線。
+                sloshesLine: { model.stripTouched(in: tanks) == nil }
+            ) { showBudget = true }
         } else if !model.isEmpty {
             summaryWithoutBudget(report)
         } else {
@@ -192,6 +210,15 @@ struct LedgerView: View {
                     EdgeInsets(top: Gap.cardPad, leading: Gap.cardPad, bottom: Gap.cardPad, trailing: Gap.cardPad)
                 )
             }
+            if !tanks.isEmpty {
+                Section {
+                    tanksStrip
+                        .listRowInsets(
+                            EdgeInsets(top: Gap.group, leading: Gap.cardPad, bottom: Gap.group, trailing: Gap.cardPad)
+                        )
+                }
+                .listSectionSpacing(Gap.group)
+            }
             if let progress = model.savings {
                 Section {
                     SavingsBar(progress: progress) { showSavings = true }
@@ -250,13 +277,22 @@ struct LedgerView: View {
 // MARK: - 手感（多米 2026-12-20，零件在 LedgerFeel.swift）
 
 extension LedgerView {
+    /// 總額卡下面那一條要畫的缸。水族館關著、或一缸預算都沒訂，就是空的，那一條不出現。
+    private var tanks: [TankStatus] { model.stripTanks(on: aquariumOn) }
+
+    private var tanksStrip: some View {
+        HomeTanksStrip(tanks: tanks, leaving: Array(crumpling.values), action: onAquarium)
+    }
+
     /// 提示條是不是「剛記下一筆」那一則。是的話，總額卡上的數字等記一筆的視窗收掉才滾（掉進今天）。
     private var justAdded: Bool { model.toast?.addedId != nil }
 
     /// 這一列是不是剛記下、要「掉進今天」的那一筆：提示條還是它的「記好了」，而且是這幾秒內記的。
     /// 補記的大概、連續記帳記的也算；復原放回來的、開 app 自動記的固定支出不算。
+    /// 有對應的缸時改成一條魚游進缸裡，這一列直接在位置上。
     private func isFresh(_ item: Txn) -> Bool {
         model.toast?.addedId == item.id && Date().timeIntervalSince(item.createdAt) < Motion.dropWindow
+            && model.stripTank(of: item, in: tanks) == nil
     }
 
     /// 清單上畫的每一天：還在揉的那幾筆先放回原來的位置，其他照 model 的。

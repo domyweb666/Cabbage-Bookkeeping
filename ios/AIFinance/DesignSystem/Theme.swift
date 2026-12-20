@@ -176,3 +176,80 @@ enum Motion {
     static let crumpleScale: CGFloat = 0.2
     static let crumpleDegrees: Double = -8
 }
+
+// MARK: - 水族館（白菜水族館第二段，多米 2026-12-20）
+
+/// 水族館的顏色都在這裡。對比用 design/contrast.py 的算法算過，值寫在旁邊。
+extension Theme {
+    /// 缸裡的水。淺色是淡水色、深色是暗的水色：小魚用分類色（Theme.tint），五個分類色在上面都過 3。
+    static let tankWater = Color(domyLight: 0xB4DDE5, domyDark: 0x1B414D)
+    /// 水面上面空的那一段。
+    static let tankAir = Color(domyLight: 0xEFF5F7, domyDark: 0x26292C)
+    /// 水面那條線：水和空的那一段顏色接近，靠這條線看得出水位在哪。對空的那一段過 3。
+    static let tankSurface = Color(domyLight: 0x3B8595, domyDark: 0x7CC0CE)
+    /// 「好擠」「滿出來了」小標的底和字。淡橘，不用紅。字對底淺色 5.6、深色 6.7。
+    static let crowdSoft = Color(domyLight: 0xFCEBDD, domyDark: 0x3D2A18)
+    static let crowdText = Color(domyLight: 0x9C4A08, domyDark: 0xF2A65A)
+    /// 儲蓄深海那張卡：不管淺色深色都是深海的顏色。
+    static let deepSea = Color(domyLight: 0x13374A, domyDark: 0x10303F)
+    /// 深海卡上的大字（12.5）、小字（8.2）、進度條（7.2）。
+    static let onDeepSea = Color(domyLight: 0xFFFFFF, domyDark: 0xF5F5F7)
+    static let onDeepSeaSoft = Color(domyLight: 0xB9D6E2, domyDark: 0xB9D6E2)
+    static let deepSeaBar = Color(domyLight: 0x7FD1E6, domyDark: 0x7FD1E6)
+    /// 進度條還沒走到的那一段。
+    static let deepSeaTrack = Color(domyLight: 0x2C5569, domyDark: 0x2C5569)
+
+    /// 魚和造景身上的顏色（AquariumLooks.swift 的造型表用）。是圖案，不帶意思。
+    /// 會畫在水裡、白卡片和深色卡片上，兩種外觀各給一個。
+    enum Aqua {
+        static let orange = Color(domyLight: 0xE9782F, domyDark: 0xF0904E)
+        static let yellow = Color(domyLight: 0xE5B52E, domyDark: 0xF0C850)
+        static let coral = Color(domyLight: 0xD9604F, domyDark: 0xEA7B6B)
+        static let pink = Color(domyLight: 0xDB7C9D, domyDark: 0xE899B4)
+        static let purple = Color(domyLight: 0x8463B5, domyDark: 0xA98BD6)
+        static let blue = Color(domyLight: 0x2F6FC1, domyDark: 0x5B97E0)
+        static let sky = Color(domyLight: 0x5AA3D8, domyDark: 0x7DBDEB)
+        static let navy = Color(domyLight: 0x34497A, domyDark: 0x7087C4)
+        static let teal = Color(domyLight: 0x2A9286, domyDark: 0x4DB8AA)
+        static let green = Color(domyLight: 0x4A8C4F, domyDark: 0x6DB272)
+        static let kelp = Color(domyLight: 0x5F7332, domyDark: 0x8FA657)
+        static let lime = Color(domyLight: 0x86AE4C, domyDark: 0xA3CB69)
+        static let sand = Color(domyLight: 0xCDA56B, domyDark: 0xDDB982)
+        static let brown = Color(domyLight: 0x7D5738, domyDark: 0xA97E5A)
+        static let stone = Color(domyLight: 0x84898F, domyDark: 0xA3A8AE)
+        static let silver = Color(domyLight: 0x9DB0BE, domyDark: 0xB9CAD6)
+        static let glow = Color(domyLight: 0xF6D75A, domyDark: 0xFBE27A)
+        static let pale = Color(domyLight: 0xF7F3EA, domyDark: 0xF7F3EA)
+        static let ink = Color(domyLight: 0x25262B, domyDark: 0x25262B)
+    }
+}
+
+extension Theme.Part {
+    /// 水族館頁一缸的高。TankView 自己不定高，由外面給。
+    static let tankHeight: CGFloat = 96
+    /// 調缸視窗上的缸比較高，水位動起來看得清楚。
+    static let tankTall: CGFloat = 168
+    /// 水面那條線。
+    static let tankSurfaceLine: CGFloat = 2
+    /// 好擠、滿出來的缸，卡片外面那一圈。
+    static let tankRing: CGFloat = 2
+    /// 記一筆一條的小魚：一顆小膠囊。
+    static let tankFishWidth: CGFloat = 16
+    static let tankFishHeight: CGFloat = 8
+    /// 孵出來的魚、缸底造景的大小。
+    static let tankResident: CGFloat = 30
+    static let tankDecor: CGFloat = 34
+    /// 水很淺時，魚至少有這麼高的地方待著，不會擠成一條線。
+    static let tankSwimMin: CGFloat = 44
+    /// 魚慢慢左右游，往兩邊各游這麼遠。
+    static let tankDrift: CGFloat = 5
+    /// 儲蓄深海的進度條。
+    static let deepSeaBarHeight: CGFloat = 8
+}
+
+extension Motion {
+    /// 缸裡的魚慢慢游過去、游回來，一直重複。減少動態時不游。
+    static let swim = Animation.easeInOut(duration: 3.6).repeatForever(autoreverses: true)
+    /// 每一條晚一點點開始，才不會整缸一起動。
+    static let swimStagger: Double = 0.4
+}

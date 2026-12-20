@@ -23,8 +23,11 @@ struct BudgetBar: View {
 
 /// 溫和的水位線：超出預算那一下，那條線像水面一樣輕輕斜過去、斜回來，晃兩下停住。
 /// progress 每加 1 晃一次；停著的時候（整數）一定是平的。
-private struct Slosh: GeometryEffect {
+/// 主畫面的小魚缸也用這個（HomeTanksStrip），缸比較窄，度數另外給。
+struct Slosh: GeometryEffect {
     var progress: CGFloat
+    /// 最多斜幾度。
+    var degrees: Double = Motion.sloshDegrees
 
     var animatableData: CGFloat {
         get { progress }
@@ -35,7 +38,7 @@ private struct Slosh: GeometryEffect {
         let phase = Double(progress - progress.rounded(.down))
         // 越晃越小，晃到最後剛好停平。
         let swing = sin(phase * 2 * Double.pi * Motion.sloshSwings) * (1 - phase)
-        let angle = CGFloat(Motion.sloshDegrees * Double.pi / 180 * swing)
+        let angle = CGFloat(degrees * Double.pi / 180 * swing)
         // 繞著線的中心轉。
         let toCenter = CGAffineTransform(translationX: -size.width / 2, y: -size.height / 2)
         let back = CGAffineTransform(translationX: size.width / 2, y: size.height / 2)
@@ -56,6 +59,8 @@ struct HomeBudgetCard: View {
     let status: BudgetStatus
     /// 剛記下一筆：數字等記一筆的視窗收掉才滾（AmountText.settlesLate）。
     var settlesLate = false
+    /// 剛超出那一下這條線要不要晃。水族館開著、那一筆有對應的缸時改成晃那一缸，這條線只換顏色（HomeTanksStrip）。
+    var sloshesLine: () -> Bool = { true }
     let onEdit: () -> Void
 
     /// 晃過幾次。加 1 就晃一次。
@@ -88,7 +93,7 @@ struct HomeBudgetCard: View {
         .accessibilityIdentifier("homeBudgetCard")
         // 從還能花變成超出的那一下才晃；本來就超出的、打開時就超出的不晃。
         .onChange(of: status.isOver) { _, isOver in
-            guard isOver, !reduceMotion else { return }
+            guard isOver, !reduceMotion, sloshesLine() else { return }
             withAnimation(Motion.slosh) { sloshes += 1 }
         }
     }

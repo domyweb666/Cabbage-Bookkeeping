@@ -59,6 +59,14 @@ extension Words {
 
         /// 珍珠那一列上面的小字。
         static let earned = "對帳後拿到"
+        /// 深度那一列：「儲蓄深海」「38% → 39%」。
+        static let depth = "儲蓄深海"
+        static func depthChange(from before: Int, to after: Int) -> String {
+            before == after ? "\(after)%" : "\(before)% → \(after)%"
+        }
+        static func depthSpoken(from before: Int, to after: Int) -> String {
+            before == after ? "\(depth)，\(after)%" : "\(depth)，從 \(before)% 到 \(after)%"
+        }
         static let savedFirst = "記下了"
         static let firstNext = "下次打開就能對了。"
 

@@ -1,0 +1,302 @@
+import XCTest
+
+/// 水族館頁、調缸、選單入口（白菜水族館第二段，多米 2026-12-20）。截圖編號 220 到 234。
+/// 圖鑑、造景兩頁裡面的東西在 AquariumDexTests，這裡只看入口在不在。
+/// 魚游的動畫在畫面測試裡關掉（資料放記憶體時不游），要看游的樣子用真機。
+/// helper 照 ReconcileTests 抄（那邊是 private），改那邊不影響這裡。
+///
+/// 數字（示範資料 byCategory，今天固定 11/25）：
+/// - 居住 9,000／9,000（剛好用完，好擠）、交通 5,450／6,000（好擠）、飲食 6,670／6,000（滿出來了）、購物 800／2,000。
+/// - 調缸預設從購物移到飲食；購物還能移 1,200，一半是 600：購物 2,000 → 1,400、飲食 6,000 → 6,600。
+/// - 沒有固定支出、沒有在存錢，所以固定缸和儲蓄深海都還不能開。
+final class AquariumTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-memoryStore", "-slowToast", "-today", "2026-11-25",
+            "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
+            "-noAutoEntry",
+        ]
+    }
+
+    // MARK: - 小工具（照抄 ReconcileTests）
+
+    private func launch(demo: String = "byCategory", aquarium: Bool = true, extra: [String] = []) {
+        app.launchArguments += ["-demo", demo]
+        if aquarium { app.launchArguments.append("-aquarium") }
+        app.launchArguments += extra
+        app.launch()
+    }
+
+    private func shot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// 等數字滾完、視窗收好再拍。
+    private func settledShot(_ name: String) {
+        Thread.sleep(forTimeInterval: 1)
+        shot(name)
+    }
+
+    private func any(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id].firstMatch
+    }
+
+    private func wait(_ id: String, contains fragment: String, timeout: TimeInterval = 30) -> Bool {
+        let predicate = NSPredicate(format: "label CONTAINS %@", fragment)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: any(id))
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    private func disappears(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    private func scrollTo(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(element.exists, "捲到底還是找不到")
+    }
+
+    private var largeText: [String] {
+        ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    }
+
+    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
+    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+
+    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    private func backToHome() {
+        for _ in 0..<5 {
+            if menuButton.exists, menuButton.isHittable { return }
+            let named = app.navigationBars.buttons["BackButton"]
+            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
+            guard back.exists else { break }
+            back.tap()
+            _ = menuButton.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+    }
+
+    /// 打開左上選單，等「明細」那一列出來。CI 的模擬器偶爾吃掉第一下，沒出來就再點，最多三次。
+    private func showMenu() {
+        backToHome()
+        let first = app.buttons["menu_明細"]
+        for _ in 0..<3 {
+            menuButton.tap()
+            if first.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "點左上要打開選單")
+    }
+
+    /// 選單開著的時候點一項，選單要收起來。
+    private func pick(_ label: String) {
+        let item = app.buttons["menu_\(label)"]
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
+        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
+        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
+        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
+        item.tap()
+        XCTAssertTrue(disappears(item), "點了選單要收起來")
+    }
+
+    // MARK: - 這個檔自己的
+
+    private func openAquarium() {
+        showMenu()
+        pick("水族館")
+        XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "選單點水族館要到水族館頁")
+    }
+
+    /// 按「調缸」，等視窗出來。第一下被吃掉就再按一次。
+    private func openMove() {
+        let move = app.buttons["aquariumMove"]
+        XCTAssertTrue(move.waitForExistence(timeout: 10))
+        XCTAssertTrue(move.isEnabled, "兩缸以上有訂預算就能調缸")
+        move.tap()
+        if !any("moveIntro").waitForExistence(timeout: 10), move.isHittable { move.tap() }
+        XCTAssertTrue(any("moveIntro").waitForExistence(timeout: 30), "按調缸要彈出視窗")
+    }
+
+    // MARK: - 選單、水族館頁
+
+    /// 選單有水族館；頁面上四缸、固定缸、儲蓄深海、兩個入口、底部兩顆都在；看過之後選單的小紅點收掉。
+    func testPageHasEverything() {
+        launch()
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
+        showMenu()
+        XCTAssertTrue(app.buttons["menu_水族館"].exists, "帶 -aquarium 選單要有水族館")
+        settledShot("220-選單-水族館")
+        pick("水族館")
+
+        XCTAssertTrue(wait("aquariumStatus", contains: "這週還沒對帳"))
+        XCTAssertTrue(wait("aquariumStatus", contains: "珍珠 0"))
+        XCTAssertTrue(wait("aquariumFeed", contains: "飼料"))
+        XCTAssertTrue(app.navigationBars["11 月的水族館"].exists, "標題寫這個月")
+        XCTAssertTrue(wait("tank_居住", contains: "居住缸"))
+        XCTAssertTrue(wait("tank_居住", contains: "好擠"), "剛好用完是好擠")
+        XCTAssertTrue(wait("tank_交通", contains: "好擠"))
+        XCTAssertTrue(wait("tank_飲食", contains: "花了 6,670"))
+        XCTAssertTrue(wait("tank_飲食", contains: "預算 6,000"))
+        XCTAssertTrue(wait("tank_飲食", contains: "滿出來了"))
+        XCTAssertTrue(wait("tank_購物", contains: "花了 800"))
+        XCTAssertFalse(any("tank_購物").label.contains("擠"), "還有位子就沒有小標")
+        XCTAssertTrue(app.buttons["aquariumEntry"].isHittable, "底部有記一筆")
+        settledShot("221-水族館-上半")
+
+        // 還沒有固定支出、還沒開始存錢：兩張卡都說要先有什麼，沒有打開的按鈕。
+        let decor = any("aquariumDecor")
+        scrollTo(decor)
+        XCTAssertTrue(any("aquariumDex").exists, "有圖鑑入口")
+        XCTAssertTrue(app.staticTexts["設了固定支出才有固定缸"].exists)
+        XCTAssertTrue(app.staticTexts["開始存錢才有儲蓄深海"].exists)
+        XCTAssertFalse(app.buttons["aquariumOpen_fixed"].exists)
+        XCTAssertFalse(app.buttons["aquariumOpen_deep"].exists)
+        settledShot("222-水族館-下半")
+
+        showMenu()
+        XCTAssertFalse(app.buttons["menu_水族館"].label.contains("有新遇到的魚"), "進去看過，小紅點就收掉")
+    }
+
+    /// 不帶 -aquarium（跟設定頁關掉一樣）選單沒有水族館。
+    func testMenuWithoutAquarium() {
+        launch(aquarium: false)
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
+        showMenu()
+        XCTAssertFalse(app.buttons["menu_水族館"].exists, "水族館沒開，選單不出現")
+        XCTAssertTrue(app.buttons["menu_對帳"].exists, "對帳是工具，一直都在")
+    }
+
+    /// 有固定支出但珍珠不夠：固定缸寫要幾顆、還差幾顆，按鈕不能按。只有總預算時是一缸「這個月」，不能調缸。
+    func testFixedTankNeedsPearlsAndSingleTank() {
+        launch(demo: "planned")
+        openAquarium()
+        XCTAssertTrue(wait("tank_month", contains: "這個月"))
+        XCTAssertTrue(wait("tank_month", contains: "預算 36,000"))
+        XCTAssertFalse(app.buttons["aquariumMove"].isEnabled, "只有一缸不能調缸")
+        let open = app.buttons["aquariumOpen_fixed"]
+        scrollTo(open)
+        XCTAssertTrue(open.label.contains("30 顆珍珠"))
+        XCTAssertFalse(open.isEnabled, "珍珠不夠不能按")
+        XCTAssertTrue(wait("aquariumShort_fixed", contains: "還差 30 顆珍珠"))
+        settledShot("223-水族館-固定缸-珍珠不夠")
+    }
+
+    /// 一個預算都沒訂：一缸空的，寫訂了預算才有水位，點了打開預算視窗。
+    func testNoBudget() {
+        launch(demo: "fresh")
+        openAquarium()
+        XCTAssertTrue(wait("tank_month", contains: "訂了預算，缸裡才有水位"))
+        XCTAssertFalse(app.buttons["aquariumMove"].isEnabled, "沒訂預算不能調缸")
+        settledShot("224-水族館-沒訂預算")
+        any("tank_month").tap()
+        XCTAssertTrue(any("budgetHint").waitForExistence(timeout: 30), "點那一缸要打開預算視窗")
+        app.buttons["budgetCancel"].tap()
+        XCTAssertTrue(disappears(any("budgetHint")), "按取消要關掉預算視窗")
+    }
+
+    // MARK: - 調缸
+
+    /// 預設從最空的購物移到滿出來的飲食，移完水族館頁的兩缸數字都變了；再打開寫調過 1 次，滑桿拉得動。
+    func testMoveBudget() {
+        launch()
+        openAquarium()
+        openMove()
+        XCTAssertTrue(wait("moveFrom", contains: "購物缸"), "預設從最空的")
+        XCTAssertTrue(wait("moveTo", contains: "飲食缸"), "預設移到最擠的")
+        XCTAssertTrue(wait("moveAmount", contains: "NT$600"))
+        XCTAssertTrue(wait("moveFromFigure", contains: "1,400"))
+        XCTAssertTrue(wait("moveToFigure", contains: "6,600"))
+        XCTAssertTrue(wait("moveResult", contains: "移完飲食缸變成 101%"))
+        XCTAssertTrue(wait("moveResult", contains: "還剩 5 天"))
+        XCTAssertTrue(wait("moveTip", contains: "調缸不會讓總預算變多"))
+        settledShot("225-調缸")
+
+        let done = app.buttons["moveDone"]
+        XCTAssertTrue(done.label.contains("移 NT$600 過去"))
+        done.tap()
+        XCTAssertTrue(disappears(any("moveIntro")), "移好了視窗要收起來")
+        XCTAssertTrue(wait("tank_飲食", contains: "預算 6,600"), "移入的那一缸預算變多")
+        XCTAssertTrue(wait("tank_購物", contains: "預算 1,400"), "移出的那一缸預算變少")
+        settledShot("226-水族館-調缸之後")
+
+        // 再打開：這次購物只剩 600 能移。拉滑桿，數字跟著變。
+        openMove()
+        XCTAssertTrue(wait("moveTip", contains: "這個月調過 1 次缸"))
+        XCTAssertTrue(wait("moveAmount", contains: "NT$300"))
+        let slider = app.sliders["moveSlider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        slider.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertFalse(any("moveAmount").label.hasSuffix("NT$300"), "拉了滑桿，金額要變")
+        settledShot("227-調缸-拉滑桿")
+
+        // 換來源：居住剛好用完，沒有可以移的，按鈕不能按。
+        app.buttons["moveFrom"].tap()
+        let home = app.buttons["居住缸"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 10), "選缸的清單要有居住缸")
+        home.tap()
+        XCTAssertTrue(wait("moveNothing", contains: "這一缸沒有可以移的"))
+        XCTAssertFalse(app.buttons["moveDone"].isEnabled, "沒有可以移的就不能按")
+        settledShot("228-調缸-沒有可以移的")
+        app.buttons["moveCancel"].tap()
+        XCTAssertTrue(disappears(any("moveIntro")), "先不要就收起來")
+        XCTAssertTrue(wait("tank_購物", contains: "預算 1,400"), "按先不要，預算不動")
+    }
+
+    // MARK: - 設定頁關掉
+
+    /// 設定頁關掉水族館：選單沒有水族館，對帳還在。
+    func testSwitchOffHidesMenu() {
+        launch()
+        showMenu()
+        pick("設定")
+        XCTAssertTrue(app.buttons["ledgersRow"].waitForExistence(timeout: 30))
+        let byID = app.switches["settings_aquarium"].firstMatch
+        let toggle = byID.waitForExistence(timeout: 10) ? byID : app.switches["水族館"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 30), "一般那一區要有「水族館」")
+        for _ in 0..<4 where !toggle.isHittable { app.swipeUp(velocity: .slow) }
+        toggle.tap()
+        if toggle.value as? String != "0" {
+            // 點在開關外框的正中間沒切到時，改點開關本體。
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(toggle.value as? String, "0", "點一下就關掉")
+
+        showMenu()
+        XCTAssertFalse(app.buttons["menu_水族館"].exists, "關掉之後選單沒有水族館")
+        XCTAssertTrue(app.buttons["menu_對帳"].exists, "對帳還在")
+        settledShot("229-選單-關掉水族館")
+    }
+
+    // MARK: - 深色、大字
+
+    func testInDark() {
+        launch(extra: ["-forceDark"])
+        openAquarium()
+        XCTAssertTrue(wait("tank_飲食", contains: "滿出來了"))
+        settledShot("230-深色-水族館")
+        openMove()
+        settledShot("231-深色-調缸")
+    }
+
+    func testInLargeText() {
+        launch(extra: largeText)
+        openAquarium()
+        XCTAssertTrue(wait("tank_居住", contains: "居住缸"))
+        settledShot("232-大字-水族館")
+        XCTAssertTrue(app.buttons["aquariumEntry"].isHittable, "大字時記一筆按得到")
+        openMove()
+        settledShot("233-大字-調缸")
+        XCTAssertTrue(app.buttons["moveDone"].isHittable, "大字時移過去按得到")
+        app.buttons["moveCancel"].tap()
+        XCTAssertTrue(disappears(any("moveIntro")))
+        scrollTo(any("aquariumDecor"))
+        settledShot("234-大字-水族館-捲到底")
+    }
+}

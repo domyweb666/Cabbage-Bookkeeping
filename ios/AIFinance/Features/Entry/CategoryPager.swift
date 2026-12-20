@@ -10,6 +10,7 @@ struct CategoryPager: View {
     /// 換了就翻回第一頁：連續記帳清成下一筆、換支出收入。
     let resetKey: String
 
+    @Environment(LedgerModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: Int?
     /// 第一頁量到的高度。還沒量到先用兩排的估計值。
@@ -64,7 +65,11 @@ struct CategoryPager: View {
     private func grid(_ items: [TxCategory], bottomInset: CGFloat) -> some View {
         LazyVGrid(columns: columns, spacing: Theme.Part.cellRowGap) {
             ForEach(items) { category in
-                CategoryCell(category: category, isSelected: category.id == selection) {
+                CategoryCell(
+                    category: category, isSelected: category.id == selection,
+                    // 水族館開著時，選中的分類亮出對應那一缸的顏色（分類糖果鍵）。
+                    isLit: category.id == selection && model.lightsTank(category)
+                ) {
                     if selection != category.id { Haptics.selected() }
                     selection = category.id
                 }

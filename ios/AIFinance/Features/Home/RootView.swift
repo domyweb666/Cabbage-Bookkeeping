@@ -10,7 +10,7 @@ extension EnvironmentValues {
 }
 
 /// 整個 app 的骨架（主畫面 B，多米 2026-12-15 選的）：沒有分頁列，一個主畫面就是明細。
-/// - 左上選單：明細、分析、預算、對帳、成就、固定支出、常用分類、存錢，分隔線下面是設定。
+/// - 左上選單：明細、水族館（設定頁可以關掉）、分析、預算、對帳、成就、固定支出、常用分類、存錢，分隔線下面是設定。
 ///   點了推進那一頁（預算、對帳是彈出視窗）。
 /// - 右上分析：直接推進分析頁。
 /// - 底部「記一筆」：彈出記一筆視窗，記下後回到主畫面。
@@ -38,7 +38,8 @@ struct RootView: View {
             LedgerView(
                 onMenu: { menuOpen = true },
                 onAnalysis: { route.append(.analysis) },
-                onEntry: { EntryRequest.shared.ask() }
+                onEntry: { EntryRequest.shared.ask() },
+                onAquarium: { route.append(.aquarium) }
             )
             .environment(\.isCurrentPage, route.isEmpty)
             // 推進去的頁左上角回來的按鈕寫「明細」。主畫面自己有上面那一條，不要系統的導覽列。
@@ -60,6 +61,8 @@ struct RootView: View {
             ReconcileSheet(onRemember: { entryAfterReconcile = true })
         }
         .onAppear {
+            // 水族館：資料變了就算有沒有新遇到的魚、給飼料。關掉或還沒開始時什麼都不做。
+            AquariumCenter.shared.start(model)
             if AppConfig.current.autoEntry, !model.loadFailed { EntryRequest.shared.ask() }
             // 開 app 這一次不做動畫：冷啟動時畫面還在建，升起來的動畫一定掉格。
             // 打開 app，記一筆就已經在那裡（多米 2026-12-15）。之後從背景回來、點記一筆的照常有動畫。
@@ -93,6 +96,7 @@ struct RootView: View {
     @ViewBuilder
     private func page(_ target: MenuRoute) -> some View {
         switch target {
+        case .aquarium: AquariumView(onRemember: openEntryNow)
         case .analysis: AnalysisView()
         case .achievements: AchievementsView()
         case .fixed: FixedListView()
@@ -125,6 +129,11 @@ struct RootView: View {
     private func reconcileClosed() {
         guard entryAfterReconcile else { return }
         entryAfterReconcile = false
+        openEntryNow()
+    }
+
+    /// 視窗剛收完，直接打開記一筆。水族館頁上的對帳視窗收掉之後也走這裡。
+    private func openEntryNow() {
         model.refreshToday()
         showEntry = true
     }

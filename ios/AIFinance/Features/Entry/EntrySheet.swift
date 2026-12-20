@@ -344,7 +344,11 @@ struct EntrySheet: View {
     private var categoryGrid: some View {
         LazyVGrid(columns: columns, spacing: Theme.Part.cellRowGap) {
             ForEach(model.book.choices(type, keeping: original?.categoryId)) { category in
-                CategoryCell(category: category, isSelected: category.id == categoryId) {
+                CategoryCell(
+                    category: category, isSelected: category.id == categoryId,
+                    // 水族館開著時，選中的分類亮出對應那一缸的顏色，跟 CategoryPager 一樣。
+                    isLit: category.id == categoryId && model.lightsTank(category)
+                ) {
                     if categoryId != category.id { Haptics.selected() }
                     categoryId = category.id
                 }

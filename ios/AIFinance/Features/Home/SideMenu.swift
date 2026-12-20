@@ -15,6 +15,8 @@ extension Theme.Part {
 /// 選單裡的一項。
 enum MenuItem: Hashable {
     case ledger
+    /// 水族館（第二段，2026-12-20）。設定頁關掉就不出現。
+    case aquarium
     case analysis
     case budget
     /// 對帳（水族館第一段，2026-12-20）。工具功能，水族館關掉也在。
@@ -25,56 +27,44 @@ enum MenuItem: Hashable {
     case savings
     case settings
 
-    /// 分隔線上面那幾項，照設計稿的順序（對帳排在預算後面）。設定放在分隔線下面。
-    static let upper: [MenuItem] = [
-        .ledger, .analysis, .budget, .reconcile, .achievements, .fixed, .categories, .savings,
-    ]
-
-    var title: String {
-        switch self {
-        case .ledger: Words.Tab.ledger
-        case .analysis: Words.Analysis.title
-        case .budget: Words.Home.budget
-        case .reconcile: Words.Reconcile.title
-        case .achievements: Words.Achievements.title
-        case .fixed: Words.Fixed.title
-        case .categories: Words.Categories.title
-        case .savings: Words.Saving.title
-        case .settings: Words.Settings.title
-        }
+    /// 一項長什麼樣、點了去哪。
+    private struct Look {
+        let title: String
+        let icon: String
+        /// 點了要推進去的頁。明細就是主畫面、預算和對帳是彈出視窗，這三項沒有。
+        var route: MenuRoute?
     }
 
     /// 圖示跟設定頁同一個功能用的一樣，換地方點也認得出來。
-    var icon: String {
-        switch self {
-        case .ledger: "list.bullet"
-        case .analysis: "chart.bar"
-        case .budget: "creditcard"
-        case .reconcile: "checkmark.shield"
-        case .achievements: "rosette"
-        case .fixed: "calendar.badge.clock"
-        case .categories: "square.grid.2x2"
-        case .savings: "banknote"
-        case .settings: "gearshape"
-        }
+    private static let looks: [MenuItem: Look] = [
+        .ledger: Look(title: Words.Tab.ledger, icon: "list.bullet"),
+        .aquarium: Look(title: Words.Aquarium.title, icon: "fish", route: .aquarium),
+        .analysis: Look(title: Words.Analysis.title, icon: "chart.bar", route: .analysis),
+        .budget: Look(title: Words.Home.budget, icon: "creditcard"),
+        .reconcile: Look(title: Words.Reconcile.title, icon: "checkmark.shield"),
+        .achievements: Look(title: Words.Achievements.title, icon: "rosette", route: .achievements),
+        .fixed: Look(title: Words.Fixed.title, icon: "calendar.badge.clock", route: .fixed),
+        .categories: Look(title: Words.Categories.title, icon: "square.grid.2x2", route: .categories),
+        .savings: Look(title: Words.Saving.title, icon: "banknote", route: .savings),
+        .settings: Look(title: Words.Settings.title, icon: "gearshape", route: .settings),
+    ]
+
+    /// 分隔線上面那幾項，照設計稿的順序（水族館排在明細後面、對帳排在預算後面）。設定放在分隔線下面。
+    static func upper(aquarium: Bool) -> [MenuItem] {
+        let items: [MenuItem] = [
+            .ledger, .aquarium, .analysis, .budget, .reconcile, .achievements, .fixed, .categories, .savings,
+        ]
+        return items.filter { aquarium || $0 != .aquarium }
     }
 
-    /// 點了要推進去的頁。明細就是主畫面、預算和對帳是彈出視窗，這三項沒有。
-    var route: MenuRoute? {
-        switch self {
-        case .ledger, .budget, .reconcile: nil
-        case .analysis: .analysis
-        case .achievements: .achievements
-        case .fixed: .fixed
-        case .categories: .categories
-        case .savings: .savings
-        case .settings: .settings
-        }
-    }
+    var title: String { Self.looks[self]?.title ?? "" }
+    var icon: String { Self.looks[self]?.icon ?? "" }
+    var route: MenuRoute? { Self.looks[self]?.route }
 }
 
 /// 從主畫面推進去的頁（NavigationStack 的路徑）。
 enum MenuRoute: Hashable {
+    case aquarium
     case analysis
     case achievements
     case fixed
@@ -126,6 +116,8 @@ private struct SideMenuPanel: View {
 
     @Environment(LedgerModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 設定頁的水族館開關。關掉就沒有水族館那一列。
+    @AppStorage(GameLayer.storageKey) private var aquariumOn = true
 
     /// 往左拖的距離（只會是 0 或負的）。放手就彈回 0，夠遠的話同時收起來。
     @GestureState(resetTransaction: SwiftUI.Transaction(animation: Motion.sideMenu)) private var drag: CGFloat = 0
@@ -141,7 +133,7 @@ private struct SideMenuPanel: View {
                 header
                     .padding(.horizontal, Gap.group)
                     .padding(.bottom, Gap.section)
-                ForEach(MenuItem.upper, id: \.self) { item in
+                ForEach(MenuItem.upper(aquarium: GameLayer.shows(aquariumOn)), id: \.self) { item in
                     row(item)
                 }
                 RowDivider()
@@ -254,9 +246,10 @@ private struct SideMenuPanel: View {
 
     @ViewBuilder
     private func valueView(_ item: MenuItem, value: String?) -> some View {
-        if item == .achievements || value != nil {
+        let isNew = hasNew(item)
+        if isNew || value != nil {
             HStack(spacing: Gap.item) {
-                if item == .achievements, center.hasFresh {
+                if isNew {
                     AchievementDot()
                 }
                 if let value {
@@ -266,6 +259,15 @@ private struct SideMenuPanel: View {
                         .lineLimit(1)
                 }
             }
+        }
+    }
+
+    /// 要不要亮小紅點：有新拿到的成就、新遇到的魚還沒看過。
+    private func hasNew(_ item: MenuItem) -> Bool {
+        switch item {
+        case .achievements: return center.hasFresh
+        case .aquarium: return AquariumCenter.shared.hasFresh
+        default: return false
         }
     }
 
@@ -289,7 +291,8 @@ private struct SideMenuPanel: View {
         if item == .achievements, let value {
             return Words.Achievements.rowSpoken(score: value, hasNew: center.hasFresh)
         }
-        return [item.title, value].compactMap { $0 }.joined(separator: "，")
+        let news = item == .aquarium && hasNew(item) ? Words.Aquarium.hasNewFish : nil
+        return [item.title, value, news].compactMap { $0 }.joined(separator: "，")
     }
 
     private var dragToClose: some Gesture {

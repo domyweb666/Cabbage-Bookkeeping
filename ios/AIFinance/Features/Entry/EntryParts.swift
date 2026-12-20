@@ -64,6 +64,8 @@ struct CategoryHeader: View {
 struct CategoryCell: View {
     let category: TxCategory
     let isSelected: Bool
+    /// 選中、而且這一類在水族館有自己的缸：後面亮出那一缸的顏色。水族館關著時一定是 false，樣子跟以前一樣。
+    var isLit = false
     let onTap: () -> Void
 
     var body: some View {
@@ -86,6 +88,9 @@ struct CategoryCell: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, minHeight: Theme.Part.cell, alignment: .top)
+            .background {
+                if isLit { StripGlow(tint: category.tint) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.candy)

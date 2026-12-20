@@ -27,6 +27,14 @@ struct AIFinanceApp: App {
             try? store.save(demo.transactions(today: today, days: days))
             demo.budgets(today: today, days: days).forEach { try? store.save($0) }
             demo.fixed(today: today, days: days).forEach { try? store.save($0) }
+            if config.aquariumPlayed {
+                let played = AquariumDemo(
+                    today: today, transactions: demo.transactions(today: today, days: days), days: days
+                )
+                try? store.save([played.goal])
+                played.reconciliations.forEach { try? store.save($0, with: nil) }
+                try? store.save(played.state)
+            }
         }
         // 畫面測試互不影響：設定從頭開始，要的話連手機上的資料庫也清掉。
         if config.inMemory { Preferences.forget() }

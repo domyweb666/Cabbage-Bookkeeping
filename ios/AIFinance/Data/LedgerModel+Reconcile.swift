@@ -17,6 +17,9 @@ struct ReconcileOutcome: Equatable {
     let adjustment: Txn?
     /// 這次拿到幾顆珍珠。水族館關著、這一週拿過了都是 0。
     let pearls: Int
+    /// 對帳前、對帳後儲蓄深海到百分之幾。水族館關著、深海還沒打開、這本帳沒有進行中的存錢，兩個都是 nil。
+    let depthBefore: Int?
+    let depthAfter: Int?
 }
 
 extension LedgerModel {
@@ -52,6 +55,7 @@ extension LedgerModel {
         }
         let check = reconcileCheck(actual: actual)
         let now = Date()
+        let depthBefore = savingsDepth
         // 補差額的那一筆不走 add：不另外震、不跳「記好了」的提示條，結果畫面自己會講。
         let row = Reconcile.adjustment(for: check, day: today, note: Words.Reconcile.adjustmentNote).map {
             Txn(fields: $0, createdAt: now, timeZone: days.timeZone.identifier, ledgerId: currentLedgerId)
@@ -73,7 +77,9 @@ extension LedgerModel {
         if let row { allTransactions.append(row) }
         changed()
         publish()
-        let pearls = creditReconcilePearls()
+        let depthAfter = savingsDepth
+        let pearls = creditReconcile(depth: depthAfter)
+        let showsDepth = GameLayer.isOn && aquarium.isOpen(.deep)
         if check.isFirst {
             Haptics.saved()
         } else {
@@ -81,7 +87,8 @@ extension LedgerModel {
             Sounds.vaultClick()
         }
         return ReconcileOutcome(
-            isFirst: check.isFirst, balance: actual, difference: check.difference, adjustment: row, pearls: pearls
+            isFirst: check.isFirst, balance: actual, difference: check.difference, adjustment: row, pearls: pearls,
+            depthBefore: showsDepth ? depthBefore : nil, depthAfter: showsDepth ? depthAfter : nil
         )
     }
 
@@ -101,15 +108,21 @@ extension LedgerModel {
         return true
     }
 
-    /// 對帳完成給珍珠：水族館開著才給，一週一次。回傳拿到幾顆。
+    /// 這本帳進行中的存錢現在到百分之幾，照最後一次對帳為止的紀錄算。沒有在存錢是 nil。
+    private var savingsDepth: Int? {
+        savingsGoal.map { Depth.percent(goal: $0, transactions: transactions, reconciliations: reconciliations) }
+    }
+
+    /// 對帳完成給珍珠：水族館開著才給，一週一次。回傳拿到幾顆。順手記下最深到過多少（depth 是對完之後的深度）。
     /// 水族館還沒開始的話，從這一天算開始（第二段的水族館頁做好之後，通常在那之前就開始了）。
     /// 珍珠沒存成不影響對帳，這次算沒拿到，這一週再對一次還拿得到。
-    private func creditReconcilePearls() -> Int {
+    private func creditReconcile(depth: Int?) -> Int {
         guard GameLayer.isOn else { return 0 }
         var gained = 0
         let saved = updateAquarium { state in
             AquariumRules.start(&state, on: today)
             gained = AquariumRules.creditReconcile(&state, day: today, days: days)
+            if let depth { AquariumRules.updateDeepest(&state, percent: depth) }
         }
         return saved ? gained : 0
     }

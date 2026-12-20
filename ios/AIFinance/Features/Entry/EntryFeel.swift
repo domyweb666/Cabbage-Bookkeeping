@@ -2,7 +2,8 @@ import FinanceCore
 import SwiftUI
 
 // 記一筆的手感（docs/handoff/gamified-changes.md「手感」一節，多米 2026-12-20）。
-// 遊戲層還沒做，照「遊戲層關掉」那一欄：點鈔鍵盤、分類糖果鍵（只有壓扁回彈，不浮起、不換顏色）。
+// 這裡是「遊戲層關掉」那一欄：點鈔鍵盤、分類糖果鍵（只有壓扁回彈，不浮起、不換顏色）。
+// 水族館開著時，選中的分類另外亮出那一缸的顏色，在 Features/Aquarium/AquariumFeel.swift（StripGlow）。
 // 動畫只是過場，不擋點擊；減少動態時只剩畫面上的結果。震動在 Haptics.swift，跟著設定頁的開關。
 
 /// 點鈔鍵盤：正在打的金額一個字一個字排，新按的數字從右邊滑進來，前面的往左讓。
