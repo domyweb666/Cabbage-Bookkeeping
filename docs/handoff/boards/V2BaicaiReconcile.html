@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>白菜記帳：每週對帳</title>
+<!-- 模擬畫板（靜態 HTML，非 app 程式碼）。原設計稿：https://claude.ai/artifact/6QT23kr5LskeAhzDkQurfU 。畫板尺寸 390x844。-->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0b5563}a:hover{color:#083f49}
+</style>
+</head>
+<body>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F7F2; font-family: 'Noto Sans TC', system-ui, sans-serif; color: #1D2B2A; display: flex; flex-direction: column; gap: 14px; padding: 56px 20px 30px; overflow: hidden">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 700">每週對帳</h1>
+    <div style="font-size: 13px; color: #4A5B58">打開銀行 app 看一眼餘額，輸入這裡就好</div>
+  </div>
+
+  <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <label for="bal" style="font-size: 14px; color: #4A5B58">薪轉戶現在的餘額</label>
+    <input id="bal" value="NT$ 42,180" style="height: 48px; border: 1px solid #B9CBC6; border-radius: 12px; padding: 0 14px; font-family: inherit; font-size: 20px; font-weight: 700; color: #1D2B2A">
+    <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #4A5B58">白菜記帳算出來的</span><span>NT$ 42,520</span></div>
+    <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 700"><span>差額</span><span style="color: #8A3F0F">少了 NT$ 340</span></div>
+  </div>
+
+  <div style="background: #FFF4E6; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 15px; font-weight: 700">這 340 元可能是忘了記的</div>
+    <div style="font-size: 13px; line-height: 1.6; color: #6B4A2A">補一筆「其他」就對上了。對帳本身就是好習慣，所以照樣拿珍珠。這筆會算進日用缸。</div>
+    <button type="button" style="align-self: flex-start; height: 44px; padding: 0 16px; border: 1px solid #E2B98F; border-radius: 22px; background: #FFFFFF; color: #6B4A2A; font-family: inherit; font-size: 14px">我想起來了，自己補記</button>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <div style="background: #FFFFFF; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4A5B58">對帳後拿到</span><span style="font-size: 20px; font-weight: 700">珍珠 +5</span></div>
+    <div style="background: #FFFFFF; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #4A5B58">儲蓄深海</span><span style="font-size: 20px; font-weight: 700">38% → 39%</span></div>
+  </div>
+
+  <div style="font-size: 12px; line-height: 1.6; color: #4A5B58; padding: 0 4px">為什麼要對帳：「預算內」相關的魚只看對過帳的月份，少記支出會在這裡變成差額，所以作假拿不到東西。</div>
+
+  <div style="margin-top: auto">
+    <button type="button" style="width: 100%; height: 52px; border: 0; border-radius: 26px; background: #2E8C8C; color: #FFFFFF; font-family: inherit; font-size: 17px; font-weight: 700">補一筆其他並完成對帳</button>
+  </div>
+</div>
+</body>
+</html>
