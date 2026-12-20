@@ -1,6 +1,7 @@
 import FinanceCore
 import SwiftUI
 import UIKit
+import UpdateNotice
 import VeggieKit
 
 /// 設定頁照蔬菜家族的順序：app 專屬 → 一般 → 資料 →（購買還沒有）→ 支援 → 關於 → 頁尾。
@@ -11,6 +12,8 @@ struct SettingsView: View {
     @AppStorage(VeggieHaptics.storageKey) private var haptics = true
     /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread = 0
+    /// App Store 有新版本時要不要提醒。關掉就不查、不提醒（Packages/UpdateNotice 讀同一個鍵）。
+    @AppStorage(UpdateNoticeSetup.enabledKey) private var productUpdates = true
 
     @State private var exportFile: ExportFile?
     @State private var alertText: String?
@@ -31,6 +34,7 @@ struct SettingsView: View {
             dataSection
             supportSection
             aboutSection
+            updateTestSection
             VeggieFooter(config: config, logo: Image("AppLogo")) {
                 model.notice($0)
                 // 這個回呼只有長按版本號、複製好版本資訊時才會來。有一個秘密成就看這件事。
@@ -131,6 +135,8 @@ struct SettingsView: View {
             }
             RowDivider()
             VeggieToggleRow(icon: "iphone.radiowaves.left.and.right", title: VeggieText.haptics, isOn: $haptics)
+            RowDivider()
+            VeggieToggleRow(icon: "bell.badge", title: UpdateNoticeText.settingsTitle, isOn: $productUpdates)
         }
     }
 
@@ -203,6 +209,44 @@ struct SettingsView: View {
                 VeggieRow(icon: "hand.raised", title: Words.Settings.privacy, accessory: .push)
             }
             .buttonStyle(.row)
+        }
+    }
+
+    /// 更新提示的測試開關：只在 Debug 和 TestFlight 版出現，App Store 下載的版本看不到。
+    @ViewBuilder private var updateTestSection: some View {
+        if UpdateNoticeSetup.showsTestTools {
+            VStack(alignment: .leading, spacing: Gap.item) {
+                RowCard(UpdateNoticeText.testSection) {
+                    Button {
+                        UpdateNoticeSetup.center.simulateUpdate()
+                    } label: {
+                        VeggieRow(icon: "arrow.down.circle", title: UpdateNoticeText.simulateUpdate)
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityIdentifier("updateSimulatePrompt")
+                    RowDivider()
+                    Button {
+                        UpdateNoticeSetup.center.simulateWhatsNew()
+                    } label: {
+                        VeggieRow(icon: "sparkles", title: UpdateNoticeText.simulateWhatsNew)
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityIdentifier("updateSimulateWhatsNew")
+                    RowDivider()
+                    Button {
+                        UpdateNoticeSetup.center.clearRecords()
+                        model.notice(UpdateNoticeText.cleared)
+                    } label: {
+                        VeggieRow(icon: "arrow.counterclockwise", title: UpdateNoticeText.clearRecords)
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityIdentifier("updateClearRecords")
+                }
+                Text(UpdateNoticeText.testFooter)
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

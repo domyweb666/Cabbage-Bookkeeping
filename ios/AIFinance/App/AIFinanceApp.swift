@@ -30,6 +30,10 @@ struct AIFinanceApp: App {
         }
         // 畫面測試互不影響：設定從頭開始，要的話連手機上的資料庫也清掉。
         if config.inMemory { Preferences.forget() }
+        // 畫面測試驗「更新後第一次打開」：假裝上次打開的是比較舊的版本。
+        if let version = config.lastOpenedVersion {
+            UpdateNoticeSetup.center.setLastOpenedVersionForTesting(version)
+        }
         if config.wipe { try? store.wipe() }
         // 廣告 SDK 先在背景準備，主畫面、分析頁的橫幅比較快出來。
         Ads.start()
@@ -54,6 +58,8 @@ struct AIFinanceApp: App {
                     RootView()
                         // 成就：資料變了重新算、拿到時從上面滑一條下來（要在 environment(model) 裡面）。
                         .achievementsHost()
+                        // 更新提示：有新版本、更新後的新功能頁。等記一筆這類視窗收了才出現。
+                        .updateNotices { model.hasAnyRecord }
                         .environment(model)
                 case .loading(let store):
                     // 只有底色，一下子就換掉。不放「還沒有紀錄」，免得有紀錄的人先看到空的。

@@ -18,6 +18,9 @@ settings:
 packages:
   FinanceCore:
     path: Packages/FinanceCore
+  # 更新提示：App Store 有新版本時提醒、更新後的新功能頁。自成一包，可以整個資料夾搬到別款 app。
+  UpdateNotice:
+    path: Packages/UpdateNotice
   # 蔬菜家族設定頁的共用元件（公開 repo）。版本鎖在 tag，升版要自己改這裡。
   VeggieKit:
     url: https://github.com/domyweb666/VeggieKit
@@ -40,6 +43,7 @@ targets:
       - path: Shared
     dependencies:
       - package: FinanceCore
+      - package: UpdateNotice
       - package: VeggieKit
       - package: GoogleMobileAds
         product: GoogleMobileAds

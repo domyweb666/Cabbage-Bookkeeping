@@ -30,6 +30,9 @@ jobs:
       - name: FinanceCore 單元測試
         run: swift test --package-path ios/Packages/FinanceCore
 
+      - name: UpdateNotice 單元測試
+        run: swift test --package-path ios/Packages/UpdateNotice
+
       # 規則還沒在這裡跑過，先當參考不擋。看過一輪沒問題就拿掉 continue-on-error。
       - name: SwiftLint（參考，不擋）
         continue-on-error: true

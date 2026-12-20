@@ -56,6 +56,9 @@ jobs:
       - name: FinanceCore 單元測試
         run: swift test --package-path ios/Packages/FinanceCore
 
+      - name: UpdateNotice 單元測試
+        run: swift test --package-path ios/Packages/UpdateNotice
+
       - name: 產生 Xcode 專案，抓套件
         run: |
           set -euo pipefail
