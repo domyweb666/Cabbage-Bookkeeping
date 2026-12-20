@@ -232,7 +232,10 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(wait("moveAmount", contains: "NT$300"))
         let slider = app.sliders["moveSlider"]
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
-        slider.adjust(toNormalizedSliderPosition: 1)
+        // 滑桿念的是金額不是百分比，adjust 算不出圓點在哪。現在 300／600，圓點在正中間，直接從那裡往右拖。
+        for _ in 0..<4 where !slider.isHittable { app.swipeUp(velocity: .slow) }
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
         XCTAssertFalse(any("moveAmount").label.hasSuffix("NT$300"), "拉了滑桿，金額要變")
         settledShot("227-調缸-拉滑桿")
 

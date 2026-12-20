@@ -178,13 +178,14 @@ final class AquariumPlayedTests: XCTestCase {
         let field = app.textFields["reconcileBalance"]
         XCTAssertTrue(field.waitForExistence(timeout: 30))
         field.tap()
-        field.typeText("63000")
+        // 帳上算出來的餘額：一開始 20,000 加四個月的收入減支出 91,450。填別的數字會補一大筆差額，深度會倒退。
+        field.typeText("111450")
         let done = app.buttons["reconcileDone"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
         done.tap()
         XCTAssertTrue(any("reconcileResultTitle").waitForExistence(timeout: 30))
         XCTAssertTrue(any("reconcileDepth").exists, "深海打開了，結果要寫深度")
-        XCTAssertTrue(wait("reconcileDepth", contains: "從"), "這次對完比月初深")
+        XCTAssertTrue(wait("reconcileDepth", contains: "從 25% 到 72%"), "這次對完比月初深")
         settledShot("272-對帳-深度")
     }
 
