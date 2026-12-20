@@ -14,6 +14,8 @@ struct SettingsView: View {
     @AppStorage(SupportChatSetup.unreadKey) private var supportUnread = 0
     /// App Store 有新版本時要不要提醒。關掉就不查、不提醒（Packages/UpdateNotice 讀同一個鍵）。
     @AppStorage(UpdateNoticeSetup.enabledKey) private var productUpdates = true
+    /// 水族館（遊戲層）開著沒有。沒存過算開著；關掉後記帳、預算、分析、對帳都照舊（Data/GameLayer.swift）。
+    @AppStorage(GameLayer.storageKey) private var aquariumOn = true
 
     @State private var exportFile: ExportFile?
     @State private var alertText: String?
@@ -117,7 +119,21 @@ struct SettingsView: View {
         }
     }
 
+    /// 一般。水族館准出現的時候（畫面測試預設不准，AppConfig.aquarium）多一列開關，卡片下面一句說明關掉會怎樣。
     private var generalSection: some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            generalCard
+            if GameLayer.allowed {
+                Text(Words.Aquarium.settingsNote)
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings_aquariumNote")
+            }
+        }
+    }
+
+    private var generalCard: some View {
         RowCard(VeggieText.general) {
             Menu {
                 Picker(VeggieText.appearance, selection: $appearance) {
@@ -137,6 +153,11 @@ struct SettingsView: View {
             VeggieToggleRow(icon: "iphone.radiowaves.left.and.right", title: VeggieText.haptics, isOn: $haptics)
             RowDivider()
             VeggieToggleRow(icon: "bell.badge", title: UpdateNoticeText.settingsTitle, isOn: $productUpdates)
+            if GameLayer.allowed {
+                RowDivider()
+                VeggieToggleRow(icon: "fish", title: Words.Aquarium.title, isOn: $aquariumOn)
+                    .accessibilityIdentifier("settings_aquarium")
+            }
         }
     }
 

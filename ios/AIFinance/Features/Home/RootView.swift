@@ -10,7 +10,8 @@ extension EnvironmentValues {
 }
 
 /// 整個 app 的骨架（主畫面 B，多米 2026-12-15 選的）：沒有分頁列，一個主畫面就是明細。
-/// - 左上選單：明細、分析、預算、成就、固定支出、常用分類、存錢，分隔線下面是設定。點了推進那一頁（預算是彈出視窗）。
+/// - 左上選單：明細、分析、預算、對帳、成就、固定支出、常用分類、存錢，分隔線下面是設定。
+///   點了推進那一頁（預算、對帳是彈出視窗）。
 /// - 右上分析：直接推進分析頁。
 /// - 底部「記一筆」：彈出記一筆視窗，記下後回到主畫面。
 /// 開 app 自動彈記一筆（2026-11-27），離開超過 5 分鐘再回來也會彈；小工具、控制中心（baicai://entry）也是彈這個。
@@ -23,6 +24,9 @@ struct RootView: View {
     @State private var menuOpen = false
     @State private var showEntry = false
     @State private var showBudget = false
+    @State private var showReconcile = false
+    /// 對帳視窗按了「我想起來了，自己補記」：等對帳視窗收掉，再打開記一筆。
+    @State private var entryAfterReconcile = false
     /// 什麼時候退到背景。離開夠久再回來，當作「重新打開」，自動彈記一筆。
     @State private var leftAt: Date?
 
@@ -52,6 +56,9 @@ struct RootView: View {
             EntrySheet(mode: .new) { route.removeAll() }
         }
         .sheet(isPresented: $showBudget) { BudgetSheet() }
+        .sheet(isPresented: $showReconcile, onDismiss: reconcileClosed) {
+            ReconcileSheet(onRemember: { entryAfterReconcile = true })
+        }
         .onAppear {
             if AppConfig.current.autoEntry, !model.loadFailed { EntryRequest.shared.ask() }
             // 開 app 這一次不做動畫：冷啟動時畫面還在建，升起來的動畫一定掉格。
@@ -106,6 +113,20 @@ struct RootView: View {
         }
         withAnimation(Motion.sideMenu) { menuOpen = false }
         if item == .budget { showBudget = true }
+        if item == .reconcile {
+            // 對帳看的是今天：過了半夜沒關 app 的話先換日。
+            model.refreshToday()
+            showReconcile = true
+        }
+    }
+
+    /// 對帳視窗收掉了。剛才按的是「自己補記」就接著打開記一筆。
+    /// 不走 EntryRequest：它看到還有視窗開著會整個不開，這裡是等視窗收完才來的，直接開。
+    private func reconcileClosed() {
+        guard entryAfterReconcile else { return }
+        entryAfterReconcile = false
+        model.refreshToday()
+        showEntry = true
     }
 
     /// 要開記一筆（開 app、小工具、控制中心、主畫面的記一筆）。已經有別的畫面開著就不打斷，免得填到一半的不見。

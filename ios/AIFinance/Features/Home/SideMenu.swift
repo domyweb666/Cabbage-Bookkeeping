@@ -17,20 +17,25 @@ enum MenuItem: Hashable {
     case ledger
     case analysis
     case budget
+    /// 對帳（水族館第一段，2026-12-20）。工具功能，水族館關掉也在。
+    case reconcile
     case achievements
     case fixed
     case categories
     case savings
     case settings
 
-    /// 分隔線上面那幾項，照設計稿的順序。設定放在分隔線下面。
-    static let upper: [MenuItem] = [.ledger, .analysis, .budget, .achievements, .fixed, .categories, .savings]
+    /// 分隔線上面那幾項，照設計稿的順序（對帳排在預算後面）。設定放在分隔線下面。
+    static let upper: [MenuItem] = [
+        .ledger, .analysis, .budget, .reconcile, .achievements, .fixed, .categories, .savings,
+    ]
 
     var title: String {
         switch self {
         case .ledger: Words.Tab.ledger
         case .analysis: Words.Analysis.title
         case .budget: Words.Home.budget
+        case .reconcile: Words.Reconcile.title
         case .achievements: Words.Achievements.title
         case .fixed: Words.Fixed.title
         case .categories: Words.Categories.title
@@ -45,6 +50,7 @@ enum MenuItem: Hashable {
         case .ledger: "list.bullet"
         case .analysis: "chart.bar"
         case .budget: "creditcard"
+        case .reconcile: "checkmark.shield"
         case .achievements: "rosette"
         case .fixed: "calendar.badge.clock"
         case .categories: "square.grid.2x2"
@@ -53,10 +59,10 @@ enum MenuItem: Hashable {
         }
     }
 
-    /// 點了要推進去的頁。明細就是主畫面、預算是彈出視窗，這兩項沒有。
+    /// 點了要推進去的頁。明細就是主畫面、預算和對帳是彈出視窗，這三項沒有。
     var route: MenuRoute? {
         switch self {
-        case .ledger, .budget: nil
+        case .ledger, .budget, .reconcile: nil
         case .analysis: .analysis
         case .achievements: .achievements
         case .fixed: .fixed
@@ -263,12 +269,15 @@ private struct SideMenuPanel: View {
         }
     }
 
-    /// 右邊的小字。預算：還能花多少或超出多少，沒訂就不寫；成就：拿到幾個。
+    /// 右邊的小字。預算：還能花多少或超出多少，沒訂就不寫；對帳：這週對了沒，還沒對過不寫；成就：拿到幾個。
     private func detail(of item: MenuItem) -> String? {
         switch item {
         case .budget:
             guard !model.loadFailed, let status = model.home.budget else { return nil }
             return Words.Home.budgetValue(status)
+        case .reconcile:
+            guard !model.loadFailed, model.hasReconciled else { return nil }
+            return model.reconciledThisWeek ? Words.Reconcile.menuDone : Words.Reconcile.menuTodo
         case .achievements:
             return Words.Achievements.score(center.unlockedCount, of: Achievement.all.count)
         default:

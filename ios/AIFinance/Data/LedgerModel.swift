@@ -51,10 +51,15 @@ final class LedgerModel {
     /// 全部帳本的紀錄。要被觀察：匯出鈕、帳本選單上的金額看的是它。
     var allTransactions: [Txn] = []
     @ObservationIgnored var allBudgets: [Budget] = []
-    @ObservationIgnored private var allFixed: [FixedExpense] = []
+    /// 全部帳本的固定支出、存錢。水族館要看全部帳本的，所以別的檔讀得到、也觀察得到；只有這個檔能改。
+    private(set) var allFixed: [FixedExpense] = []
     /// 存過的帳本，刪掉的也在。
     @ObservationIgnored private var savedLedgers: [Ledger] = []
-    @ObservationIgnored private var allGoals: [SavingsGoal] = []
+    private(set) var allGoals: [SavingsGoal] = []
+    /// 對帳紀錄：全部帳本的、目前這本的。水族館的進度全 app 一份。動作在 LedgerModel+Reconcile.swift。
+    var allReconciliations: [Reconciliation] = []
+    private(set) var reconciliations: [Reconciliation] = []
+    private(set) var aquarium = AquariumState()
     /// 帳本選單上每本這個月花多少。紀錄變了就丟掉。
     @ObservationIgnored private var cachedLedgerTotals: [UUID: Int] = [:]
 
@@ -84,6 +89,8 @@ final class LedgerModel {
             book = data.book
             savedLedgers = data.ledgers
             allGoals = data.goals
+            allReconciliations = data.reconciliations
+            aquarium = data.aquarium
         case .failure:
             loadFailed = true
         }
@@ -168,6 +175,7 @@ final class LedgerModel {
         transactions = allTransactions.filter { $0.belongs(to: current) }
         budgets = allBudgets.filter { $0.belongs(to: current) }
         fixed = allFixed.filter { $0.belongs(to: current) }
+        reconciliations = allReconciliations.filter { $0.belongs(to: current) }
         savingsGoal = Savings.active(in: allGoals, ledger: current)
         savings = savingsGoal.map { Savings.progress(of: $0, transactions: transactions) }
         cachedLedgerTotals = [:]
@@ -295,6 +303,8 @@ final class LedgerModel {
             allFixed = []
             savedLedgers = []
             allGoals = []
+            allReconciliations = []
+            aquarium = AquariumState()
             currentLedgerId = Ledger.mainID
             loadFailed = false
             toast = nil
@@ -479,6 +489,9 @@ extension LedgerModel {
     var currentLedger: Ledger {
         ledgerList.first { $0.id == currentLedgerId } ?? ledgerList.first ?? .main
     }
+
+    /// 水族館的進度存進手機之後才換（只給 LedgerModel+Reconcile.swift 的 updateAquarium 叫）。
+    func adoptAquarium(_ next: AquariumState) { aquarium = next }
 
     /// 全部帳本裡有沒有還在的紀錄（匯出用，匯出是全部帳本一起）。
     var hasAnyRecord: Bool { allTransactions.contains { $0.deletedAt == nil } }

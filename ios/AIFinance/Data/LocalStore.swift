@@ -74,8 +74,33 @@ final class StoredCategoryBook {
     }
 }
 
+/// 對帳紀錄一次一列。只會多，不會改。
+@Model
+final class StoredReconciliation {
+    @Attribute(.unique) var id: UUID
+    var payload: Data
+
+    init(id: UUID, payload: Data) {
+        self.id = id
+        self.payload = payload
+    }
+}
+
+/// 水族館的進度整份存一列（全 app 一份，不分帳本）。
+@Model
+final class StoredAquarium {
+    @Attribute(.unique) var id: UUID
+    var payload: Data
+
+    init(id: UUID, payload: Data) {
+        self.id = id
+        self.payload = payload
+    }
+}
+
 final class LocalStore {
     private static let bookID = UUID(uuid: (0xBA, 0x1C, 0xA1, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0))
+    private static let aquariumID = UUID(uuid: (0xBA, 0x1C, 0xA1, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x02))
 
     private let container: ModelContainer
     private let context: ModelContext
@@ -87,7 +112,8 @@ final class LocalStore {
         let config = ModelConfiguration("Baicai", isStoredInMemoryOnly: inMemory, groupContainer: .none)
         container = try ModelContainer(
             for: StoredTxn.self, StoredBudget.self, StoredCategoryBook.self, StoredFixed.self,
-            StoredLedger.self, StoredSavings.self, configurations: config
+            StoredLedger.self, StoredSavings.self, StoredReconciliation.self, StoredAquarium.self,
+            configurations: config
         )
         context = ModelContext(container)
         context.autosaveEnabled = false
@@ -102,6 +128,9 @@ final class LocalStore {
     /// 存過的帳本，刪掉的也在。沒存過「我的帳本」的話這裡沒有它，由 Ledgers.alive 補上。
     func ledgers() throws -> [Ledger] { try StoreReader.ledgers(context, decoder) }
     func savingsGoals() throws -> [SavingsGoal] { try StoreReader.savingsGoals(context, decoder) }
+    func reconciliations() throws -> [Reconciliation] { try StoreReader.reconciliations(context, decoder) }
+    /// 沒存過就是還沒開始的樣子。
+    func aquarium() throws -> AquariumState { try StoreReader.aquarium(context, decoder) }
 
     func save(_ ledger: Ledger) throws {
         try upsert(ledger)
@@ -124,6 +153,29 @@ final class LocalStore {
         } catch {
             context.rollback()
             throw error
+        }
+        try commit()
+    }
+
+    /// 對帳：對帳紀錄和補差額的那一筆（有的話）一次存，存不成就兩個都不留。
+    func save(_ item: Reconciliation, with row: Txn?) throws {
+        do {
+            context.insert(StoredReconciliation(id: item.id, payload: try encoder.encode(item)))
+            if let row { try upsert(row) }
+        } catch {
+            context.rollback()
+            throw error
+        }
+        try commit()
+    }
+
+    /// 水族館的進度整份換掉。
+    func save(_ state: AquariumState) throws {
+        let payload = try encoder.encode(state)
+        if let row = try context.fetch(FetchDescriptor<StoredAquarium>()).first {
+            row.payload = payload
+        } else {
+            context.insert(StoredAquarium(id: Self.aquariumID, payload: payload))
         }
         try commit()
     }
@@ -182,6 +234,8 @@ final class LocalStore {
             try context.fetch(FetchDescriptor<StoredFixed>()).forEach { context.delete($0) }
             try context.fetch(FetchDescriptor<StoredLedger>()).forEach { context.delete($0) }
             try context.fetch(FetchDescriptor<StoredSavings>()).forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredReconciliation>()).forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredAquarium>()).forEach { context.delete($0) }
         } catch {
             context.rollback()
             throw error
@@ -255,6 +309,8 @@ struct SavedData: @unchecked Sendable {
     var book: CategoryBook
     var ledgers: [Ledger]
     var goals: [SavingsGoal]
+    var reconciliations: [Reconciliation]
+    var aquarium: AquariumState
 }
 
 /// 只讀不寫。ModelContainer 可以跨執行緒，context 不行，所以每次讀都在呼叫的那條執行緒上新開一個。
@@ -270,7 +326,9 @@ struct StoreReader: @unchecked Sendable {
             fixed: try Self.fixedExpenses(context, decoder),
             book: try Self.categoryBook(context, decoder),
             ledgers: try Self.ledgers(context, decoder),
-            goals: try Self.savingsGoals(context, decoder)
+            goals: try Self.savingsGoals(context, decoder),
+            reconciliations: try Self.reconciliations(context, decoder),
+            aquarium: try Self.aquarium(context, decoder)
         )
     }
 
@@ -295,6 +353,18 @@ struct StoreReader: @unchecked Sendable {
     static func savingsGoals(_ context: ModelContext, _ decoder: JSONDecoder) throws -> [SavingsGoal] {
         try context.fetch(FetchDescriptor<StoredSavings>())
             .map { try decoder.decode(SavingsGoal.self, from: $0.payload) }
+    }
+
+    static func reconciliations(_ context: ModelContext, _ decoder: JSONDecoder) throws -> [Reconciliation] {
+        try context.fetch(FetchDescriptor<StoredReconciliation>())
+            .map { try decoder.decode(Reconciliation.self, from: $0.payload) }
+    }
+
+    /// 沒存過就是還沒開始的樣子。
+    /// 解不出來也當成還沒開始：水族館是蓋在記帳上面的一層，它壞了不能讓整個 app 進「打不開紀錄」不給記帳。
+    static func aquarium(_ context: ModelContext, _ decoder: JSONDecoder) throws -> AquariumState {
+        guard let row = try context.fetch(FetchDescriptor<StoredAquarium>()).first else { return AquariumState() }
+        return (try? decoder.decode(AquariumState.self, from: row.payload)) ?? AquariumState()
     }
 
     static func categoryBook(_ context: ModelContext, _ decoder: JSONDecoder) throws -> CategoryBook {
