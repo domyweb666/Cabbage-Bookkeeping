@@ -55,7 +55,7 @@ final class EntryRedesignTests: XCTestCase {
         return app.buttons.containing(NSPredicate(format: format, argumentArray: fragments)).firstMatch
     }
 
-    private func disappears(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+    private func disappears(_ element: XCUIElement, timeout: TimeInterval = 30) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }

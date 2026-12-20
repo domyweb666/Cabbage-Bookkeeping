@@ -37,7 +37,7 @@ struct AIFinanceApp: App {
             }
         }
         // 畫面測試互不影響：設定從頭開始，要的話連手機上的資料庫也清掉。
-        if config.inMemory { Preferences.forget() }
+        if config.inMemory || config.wipe { Preferences.forget() }
         // 畫面測試驗「更新後第一次打開」：假裝上次打開的是比較舊的版本。
         if let version = config.lastOpenedVersion {
             UpdateNoticeSetup.center.setLastOpenedVersionForTesting(version)
