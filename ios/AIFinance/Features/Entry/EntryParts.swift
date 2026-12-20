@@ -60,6 +60,7 @@ struct CategoryHeader: View {
 /// 分類格。記一筆、固定支出共用（常用分類頁用 CategoryPickCell，長得一樣）。
 /// 多米 2026-12-15 選「乙」：48 的圓角方塊、下面名字。選中的方塊填分類色、圖示白、字粗；
 /// 其他的方塊填淡色、圖示用分類色，一眼分得出是哪一類。
+/// 多米 2026-12-20 手感「分類糖果鍵」：按下壓扁、放開彈回來（CandyPressStyle）。
 struct CategoryCell: View {
     let category: TxCategory
     let isSelected: Bool
@@ -87,7 +88,7 @@ struct CategoryCell: View {
             .frame(maxWidth: .infinity, minHeight: Theme.Part.cell, alignment: .top)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.press)
+        .buttonStyle(.candy)
     }
 }
 
@@ -128,6 +129,7 @@ struct ContinuousToggle: View {
 }
 
 /// 數字鍵盤。右邊一欄是退格和記下。
+/// 多米 2026-12-20 手感「點鈔鍵盤」：數字鍵、退格每按一下輕震一下。「記下」不在這裡震，存好的那一下由 LedgerModel 震。
 struct Keypad: View {
     @Binding var pad: AmountPad
     let canSave: Bool
@@ -147,7 +149,7 @@ struct Keypad: View {
             }
             VStack(spacing: Gap.item) {
                 Button {
-                    pad.backspace()
+                    tap { $0.backspace() }
                 } label: {
                     Image(systemName: "delete.left")
                         .font(Typo.title2.font.weight(.regular))
@@ -179,11 +181,18 @@ struct Keypad: View {
         .foregroundStyle(Theme.primaryText)
     }
 
+    /// 按一鍵：金額有變才輕震一下。按了沒變的（已經是 0 再按 0 或退格、位數滿了）不震，手上就知道沒吃進去。
+    private func tap(_ change: (inout AmountPad) -> Void) {
+        let before = pad.value
+        change(&pad)
+        if pad.value != before { Haptics.keyTapped() }
+    }
+
     private func row(_ keys: [String]) -> some View {
         HStack(spacing: Gap.item) {
             ForEach(keys, id: \.self) { key in
                 Button {
-                    pad.press(key)
+                    tap { $0.press(key) }
                 } label: {
                     Text(key)
                         .font(Typo.title2.font.weight(.regular).monospacedDigit())

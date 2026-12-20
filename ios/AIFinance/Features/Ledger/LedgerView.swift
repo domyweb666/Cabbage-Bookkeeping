@@ -27,6 +27,9 @@ struct LedgerView: View {
     @State private var showNewLedger = false
     @State private var showSavings = false
     @State private var showDayLookup = false
+    /// 剛左滑刪掉、還在揉的那幾筆（刪之前的樣子）。資料當下就刪了、提示條也出來了；
+    /// 清單多畫它們一下，揉完才拿掉（揉掉紙條，多米 2026-12-20 手感）。
+    @State private var crumpling: [UUID: Txn] = [:]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,7 +39,8 @@ struct LedgerView: View {
             if model.loadFailed {
                 EmptyMessage(title: Words.Failure.loadTitle, message: Words.Failure.loadMessage)
             } else {
-                if model.isEmpty {
+                // 最後一筆左滑刪掉時，等它揉完才換成空的樣子。
+                if model.isEmpty, crumpling.isEmpty {
                     summary
                         .card()
                         .padding(.horizontal, Gap.screenMargin)
@@ -99,7 +103,7 @@ struct LedgerView: View {
     private var summary: some View {
         let report = model.home
         if let budget = report.budget {
-            HomeBudgetCard(expense: report.expense, status: budget) { showBudget = true }
+            HomeBudgetCard(expense: report.expense, status: budget, settlesLate: justAdded) { showBudget = true }
         } else if !model.isEmpty {
             summaryWithoutBudget(report)
         } else {
@@ -158,9 +162,11 @@ struct LedgerView: View {
     }
 
     private func monthAmount(_ report: HomeFigures) -> some View {
-        AmountText(text: Money.format(report.expense), value: report.expense, font: Typo.title1.font)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+        AmountText(
+            text: Money.format(report.expense), value: report.expense, font: Typo.title1.font, settlesLate: justAdded
+        )
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
 
     /// 點存錢那一條打開的頁。
@@ -179,7 +185,7 @@ struct LedgerView: View {
     }
 
     private var list: some View {
-        let sections = model.sections
+        let sections = shownSections
         return List {
             Section {
                 summary.listRowInsets(
@@ -198,20 +204,8 @@ struct LedgerView: View {
             ForEach(sections) { section in
                 Section {
                     ForEach(section.items) { item in
-                        Button {
-                            editing = item
-                        } label: {
-                            TxnRow(item: item)
-                        }
-                        .buttonStyle(.row)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button(role: .destructive) {
-                                model.delete(item)
-                            } label: {
-                                Label(Words.Ledger.delete, systemImage: "trash")
-                            }
-                        }
-                        .moveActions(item, in: section, model: model)
+                        row(item)
+                            .moveActions(item, in: section, model: model)
                     }
                     // 按住一筆可以拖到同一天的別的位置（多米 2026-12-15）。只在同一天裡換，不會拖到別天。
                     .onMove { source, destination in
@@ -225,6 +219,66 @@ struct LedgerView: View {
         .ledgerList()
         .contentMargins(.top, 0, for: .scrollContent)
         .animation(reduceMotion ? Motion.changeReduced : Motion.change, value: sections)
+    }
+
+    /// 明細的一列：點了改，左滑刪除。
+    private func row(_ item: Txn) -> some View {
+        let crumpled = crumpling[item.id] != nil
+        return Button {
+            editing = item
+        } label: {
+            TxnRow(item: item, isFresh: isFresh(item))
+                .modifier(Crumple(active: crumpled))
+        }
+        .buttonStyle(.row)
+        // 還在揉的那一列已經刪了，不能點、讀屏也不念。
+        .allowsHitTesting(!crumpled)
+        .accessibilityHidden(crumpled)
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            // 不用 role: .destructive：系統會自己把那一列滑走收掉，就看不到揉的那一下。
+            // 底色照樣用警示色，滑到底一樣直接刪。
+            Button {
+                swipeDelete(item)
+            } label: {
+                Label(Words.Ledger.delete, systemImage: "trash")
+            }
+            .tint(Theme.destructive)
+        }
+    }
+}
+
+// MARK: - 手感（多米 2026-12-20，零件在 LedgerFeel.swift）
+
+extension LedgerView {
+    /// 提示條是不是「剛記下一筆」那一則。是的話，總額卡上的數字等記一筆的視窗收掉才滾（掉進今天）。
+    private var justAdded: Bool { model.toast?.addedId != nil }
+
+    /// 這一列是不是剛記下、要「掉進今天」的那一筆：提示條還是它的「記好了」，而且是這幾秒內記的。
+    /// 補記的大概、連續記帳記的也算；復原放回來的、開 app 自動記的固定支出不算。
+    private func isFresh(_ item: Txn) -> Bool {
+        model.toast?.addedId == item.id && Date().timeIntervalSince(item.createdAt) < Motion.dropWindow
+    }
+
+    /// 清單上畫的每一天：還在揉的那幾筆先放回原來的位置，其他照 model 的。
+    private var shownSections: [DaySection] {
+        guard !crumpling.isEmpty else { return model.sections }
+        return Timeline.sections(from: model.transactions.map { crumpling[$0.id] ?? $0 })
+    }
+
+    /// 左滑刪除：資料馬上刪、提示條（含復原）馬上出來；那一列多留一下揉成一團，揉完清單才把它拿掉。
+    /// 減少動態時不揉，跟以前一樣直接拿掉。
+    private func swipeDelete(_ item: Txn) {
+        guard crumpling[item.id] == nil else { return }
+        guard !reduceMotion else {
+            model.delete(item)
+            return
+        }
+        crumpling[item.id] = item
+        model.delete(item)
+        Task {
+            try? await Task.sleep(for: .seconds(Motion.crumpleSeconds))
+            crumpling[item.id] = nil
+        }
     }
 }
 
@@ -291,6 +345,8 @@ struct TxnRow: View {
     let item: Txn
     /// 在分類明細裡要顯示日期，在每天的明細裡不用。
     var dayText: String?
+    /// 剛記下的那一筆，要「掉進今天」（Landing）。只有主畫面的明細會給。
+    var isFresh = false
 
     private var category: TxCategory { model.category(of: item) }
 
@@ -329,6 +385,7 @@ struct TxnRow: View {
                 font: Typo.headline.font
             )
         }
+        .modifier(Landing(isFresh: isFresh))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(model.title(of: item))，\(category.name)，\(item.type.label) \(Money.format(item.amount))")

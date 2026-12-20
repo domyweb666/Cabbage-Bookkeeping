@@ -40,15 +40,12 @@ struct EntryTopCard: View {
                 Text(Words.currency)
                     .font(Typo.subheadline.font)
                     .foregroundStyle(Theme.secondaryText)
-                AmountText(
-                    text: Money.grouped(amount),
-                    color: amount == 0 ? Theme.secondaryText : Theme.primaryText,
-                    font: .system(.largeTitle, design: .rounded).bold()
-                )
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .accessibilityIdentifier("entryAmount")
+                // 點鈔鍵盤：新按的數字從右邊滑進來（TypedAmount，多米 2026-12-20 手感）。
+                TypedAmount(amount: amount, font: .system(.largeTitle, design: .rounded).bold())
+                    .accessibilityIdentifier("entryAmount")
             }
+            // 前面的「NT$」跟著數字一起往左讓，不要它先跳過去、數字才滑。
+            .animation(reduceMotion ? nil : Motion.keyIn, value: amount)
             // 位置不夠的時候先縮分類名，金額最後才縮。
             .layoutPriority(1)
         }

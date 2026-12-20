@@ -96,11 +96,11 @@ private struct CategoryBudgetRow: View {
             .lineLimit(1)
     }
 
-    /// 還剩用一般的字色，超出才用警示色。
+    /// 還剩用一般的字色，超出用淡橘（跟明細頁總額卡一致，多米 2026-12-20 手感：超出不變紅）。
     private var left: some View {
         Text(AnalysisText.categoryBudgetLeft(item))
             .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
-            .foregroundStyle(item.isOver ? Theme.destructive : Theme.primaryText)
+            .foregroundStyle(item.isOver ? Theme.overBudgetText : Theme.primaryText)
             .lineLimit(1)
     }
 

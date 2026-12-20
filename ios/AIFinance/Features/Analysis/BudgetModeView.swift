@@ -47,11 +47,11 @@ struct BudgetModeView: View {
         VStack(alignment: .leading, spacing: Gap.group) {
             VStack(alignment: .leading, spacing: Gap.tight) {
                 AnalysisCardTitle(AnalysisText.homeBudgetLabel(status))
-                // 超出時大字是超出多少，用警示色（多米 2026-12-15）。
+                // 超出時大字是超出多少（多米 2026-12-15）；顏色 2026-12-20 從警示紅改成淡橘，跟明細頁總額卡一致。
                 AmountText(
                     text: Money.format(AnalysisText.homeBudgetAmount(status)),
                     value: AnalysisText.homeBudgetAmount(status),
-                    color: status.isOver ? Theme.destructive : Theme.accentStrong,
+                    color: status.isOver ? Theme.overBudgetText : Theme.accentStrong,
                     font: Typo.largeTitle.font
                 )
                 .accessibilityIdentifier("budgetHero")

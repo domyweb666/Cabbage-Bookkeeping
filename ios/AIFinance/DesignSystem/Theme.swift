@@ -37,6 +37,10 @@ enum Theme {
     static let disabled = Color(domyLight: 0xE5E5EA, domyDark: 0x2C2C2E)
     /// 圖上「平常範圍」那一段。
     static let band = Color(domyLight: 0x8E8E93, domyDark: 0x7C7C82)
+    /// 超出預算的那條線（多米 2026-12-20 手感「溫和的水位線」：超出不變紅，轉淡橘）。是圖形，對卡片過 3。
+    static let overBudget = Color(domyLight: 0xD9772B, domyDark: 0xF2A65A)
+    /// 超出多少的數字。字對卡片要過 4.5，淺色比線深一階；深色跟線同一色。
+    static let overBudgetText = Color(domyLight: 0xB5590F, domyDark: 0xF2A65A)
 
     /// 分類色塊，照大組配色，前四色跟蒜日子同一組。是哪一類的記號，不代表花多花少。
     static func tint(_ tint: CategoryTint) -> Color {
@@ -137,4 +141,38 @@ enum Motion {
     static let sideMenu = Animation.smooth(duration: 0.22)
     static let pressScale: CGFloat = 0.96
     static let pressOpacity: Double = 0.85
+
+    // 手感（docs/handoff/gamified-changes.md「手感」一節，2026-12-20）。秒數和幅度都是起始值，還沒在真機定過。
+    // 這幾個都只是過場：資料在動作那一刻就存好，動畫期間不擋點擊。減少動態時怎麼辦寫在每一格。
+
+    /// 點鈔鍵盤：新按的數字從右邊滑進來。減少動態時不滑，直接換。
+    static let keyIn = Animation.snappy(duration: 0.15)
+    /// 分類糖果鍵：按下去用 press，放開用這個，彈一點點回來。減少動態時不壓扁，只變淡。
+    static let candyBack = Animation.bouncy(duration: 0.3)
+    /// 分類糖果鍵壓扁時的高和寬（倍數）。
+    static let candyFlat: CGFloat = 0.9
+    static let candyWide: CGFloat = 1.04
+    /// 記一筆的視窗收掉大約要多久（秒）。記下那一刻明細被視窗蓋著，
+    /// 掉進今天、還能花的數字滾、水位線晃都等這麼久才開始，不然看不到。
+    static let afterSheet: Double = 0.3
+    /// 掉進今天：剛記下的那一列從下面升上來落定。減少動態時不做，直接在位置上。
+    static let drop = Animation.bouncy(duration: 0.4).delay(afterSheet)
+    /// 掉進今天的那一列從下面多遠的地方升上來。
+    static let dropRise: CGFloat = 20
+    /// 記下幾秒內才算「剛記下」。那一列捲出去再捲回來不會又掉一次。
+    static let dropWindow: Double = 2
+    /// 記下之後，明細上的數字等視窗收掉才滾。減少動態時不等，淡入淡出。
+    static let changeAfterSheet = Animation.snappy(duration: 0.25).delay(afterSheet)
+    /// 溫和的水位線：超出預算那一下，用掉多少的那條線輕輕晃兩下停住。減少動態時不晃，只換顏色。
+    static let slosh = Animation.easeOut(duration: 0.6).delay(afterSheet)
+    /// 水位線晃的時候最多斜幾度、來回幾下。
+    static let sloshDegrees: Double = 0.9
+    static let sloshSwings: Double = 2
+    /// 揉掉紙條：左滑刪掉的那一列縮成一團淡掉，揉完清單才把它拿掉（crumpleSeconds 跟這裡的秒數要一樣）。
+    /// 減少動態時不揉，直接拿掉。
+    static let crumple = Animation.snappy(duration: 0.25)
+    static let crumpleSeconds: Double = 0.25
+    /// 揉成一團時縮到多小、轉幾度。
+    static let crumpleScale: CGFloat = 0.2
+    static let crumpleDegrees: Double = -8
 }

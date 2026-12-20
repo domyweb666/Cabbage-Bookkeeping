@@ -198,6 +198,8 @@ final class LedgerModel {
     /// 新增一筆。成功回傳 true。
     func add(_ fields: TxnFields) -> Bool {
         let row = Txn(fields: fields, createdAt: Date(), timeZone: days.timeZone.identifier, ledgerId: currentLedgerId)
+        // 記下去之前有沒有超出預算：這一筆剛好讓它超出的話，震動換成超出的那一下（一個動作只震一次）。
+        let wasOver = home.isOver
         guard write(row) else { return false }
         let category = book.category(of: row)
         let total = Analysis.categoryTotal(
@@ -209,13 +211,14 @@ final class LedgerModel {
             ? AnalysisText.saved(category: category, amount: row.amount, monthTotal: total)
             : Words.Ledger.savedEarlier(category, row.amount)
         show(Toast(message: message, undo: .added(row)))
-        Haptics.saved()
+        Haptics.saved(wentOver: !wasOver && home.isOver)
         return true
     }
 
     func update(_ row: Txn, with fields: TxnFields) -> Bool {
+        let wasOver = home.isOver
         guard write(row.applying(fields, at: Date())) else { return false }
-        Haptics.saved()
+        Haptics.saved(wentOver: !wasOver && home.isOver)
         return true
     }
 

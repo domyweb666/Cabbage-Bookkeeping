@@ -50,13 +50,16 @@ struct AmountText: View {
     var value: Int?
     var color: Color = Theme.primaryText
     var font: Font = Typo.body.font
+    /// 晚一點才滾：記下那一刻明細被記一筆的視窗蓋著，等它收掉才看得到（多米 2026-12-20 手感「掉進今天」）。
+    /// 資料和讀屏念的當下就是新的，晚的只有畫面上滾過去的那一段。減少動態時不等。
+    var settlesLate = false
 
     var body: some View {
         Text(text)
             .font(font.monospacedDigit())
             .foregroundStyle(color)
             .contentTransition(transition)
-            .animation(Motion.change, value: value)
+            .animation(settlesLate && !reduceMotion ? Motion.changeAfterSheet : Motion.change, value: value)
     }
 
     private var transition: ContentTransition {

@@ -73,6 +73,7 @@ ios/
   Shared/                 App 和小工具共用的：快照、打開記一筆
   AIFinanceUITests/       畫面測試
   Packages/FinanceCore/   日期、金額、分類、固定支出、分析算法、分析頁文案、CSV，含單元測試
+  Packages/UpdateNotice/  App Store 有新版本時提醒、更新後的新功能頁，含單元測試；發版要改哪裡看裡面的 README.md
   project.yml             Xcode 專案設定（XcodeGen）
   ci/                     出 TestFlight 用的簽章與上傳腳本，不含任何金鑰
   .swiftlint.yml          擋裸數字、連網、直接震動的規則，CI 先跑不擋
