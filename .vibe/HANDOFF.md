@@ -3,6 +3,19 @@
 > 更新：2026-11-26｜分支 main（7b92f47，PR #6 併進來的）
 > 舊的交接檔備份在 .vibe/handoff/archive/（上一版 HANDOFF-2026-11-25-1740.md）
 
+## 2026-12-20 晚上：白菜水族館（遊戲層）進行中，分支 work/aquarium（從 work/update-notice 4551664 開出，已 push，沒併 main、沒出 TestFlight）
+
+多米說「我要做遊戲層」，選了：MVP 全做分三段、魚和缸先用程式畫（留圖檔位置，Assets 放 `Fish-代號`、`Decor-代號` 就換上）、加造景。
+
+- 規格（魚表、造景表、參數、三段各做什麼、每個子代理要守的）：`C:\Users\fcharlie\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_66123341-006c-46c8-a83b-28ceae6366f5\aquarium-spec.md`。這個資料夾在 repo 外面，找不到的話照這一段和程式裡的註解接。
+- 純邏輯（b1fec2c）：`ios/Packages/FinanceCore/Sources/FinanceCore/` 的 `Reconcile.swift` 和 `Aquarium*.swift` 七個檔，三段要用的都在裡面。數值只改 `AquariumParams`、`Fish.all`、`Decor.all`。單元測試 `ReconcileTests`、`AquariumTests`、`AquariumYearSimTests`（一年模擬，CI log 裡 `AQUASIM|` 開頭的行就是數值表）。
+- 第一段（b284e0d）：選單「對帳」彈出視窗（`Features/Reconcile/`）、存檔多兩張表（對帳紀錄、水族館進度）、設定頁「水族館」開關（`Data/GameLayer.swift`）、手感第六項「保險箱對上」（`Haptics.vaultMatched`、`Sounds.vaultClick` 系統音 1104 要真機聽）。畫面測試 `ReconcileTests.swift`，截圖 210–219。畫面測試預設不開水族館，要看帶 `-aquarium`。
+- 第一段的 CI：50574543208（98bc1b7）。FinanceCore 單元測試（含一年模擬）已綠，畫面測試還在跑。重跑 `gh workflow run ci.yml --ref work/aquarium`，等的時候 `gh run watch <編號> --interval 120`。
+- 第二段（子代理在寫，還沒提交）：水族館頁、魚缸畫法、調缸、選單「水族館」（`Features/Aquarium/`、`Data/LedgerModel+Aquarium.swift`），圖鑑、孵化、造景（`FishDexView.swift`、`DecorShopView.swift`）。之後還要做：主畫面一條小魚缸和手感「遊戲層開著」那一欄（記一筆魚游進缸、選分類亮缸的顏色、刪掉魚游走、超出那缸變擠），動 `LedgerView.swift`、`LedgerFeel.swift`、`EntryFeel.swift`、`HomeBudgetCard.swift`。截圖 220–244。
+- 第三段（還沒開始）：儲蓄深海的深度、月結、每月訪客的畫面。算法都寫好了（`AquariumMonth.swift`、`AquariumVisitors.swift`），只差畫面和接線。對帳結果畫面要加「儲蓄深海 38% → 39%」。
+- 收尾：README 補對帳和水族館、`docs/` 放數值模擬表和驗收結果、回報照 `docs/handoff/HANDOFF.md` 的「回報格式」。
+- 自己定的（多米沒說，可以改）：一本帳一個餘額；調缸是真的改預算、下個月沿用、來源缸至少留 100；水族館是選單裡的一頁，主畫面還是明細；飼料從開始那天起算；對帳補的差額備註寫「對帳差額」；水族館進度讀不出來當成還沒開始，不擋記帳；飛魚（D12）的條件從「補過大概的數字」改成「回頭補記過 3 筆以前的帳」，不然從不中斷的人遇不到；河豚多一個條件，那個月至少對過一次帳才留下。
+
 ## 2026-12-20 下午：main 上 docs/handoff/ 的交接做了前兩項（分支 work/update-notice，從 main 83f96f6 開出，已 push，沒併 main、沒出 TestFlight）
 
 多米說「我要做這個：main 上的新交接（12/20）」。三項裡做了兩項，第三項要先問。
