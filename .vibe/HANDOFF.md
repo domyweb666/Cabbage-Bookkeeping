@@ -1,3 +1,18 @@
+# Handoff: 水族館改像素＋地圖，多米選 A；第一段（像素魚）做到一半
+
+> 產出時間：2026-12-22 05:30｜分支 work/aquarium-pixel-1222（從 work/menu-entry-1222 開，還沒 push）
+
+## 現在在哪
+
+- 多米 2026-12-22 看畫布 https://claude.ai/artifact/6AJTUXTS4Lp548Rkj3Q87u 後選 **A 往下潛的海**。魚用程式算 24 方向、卡片清單版不留，這兩題他沒回，我照推薦走，回報時要講。
+- 三段：1 像素魚＋缸內會游會掉頭；2 地圖頁 A；3 造景／訪客／月結動畫／首頁小魚缸。每段出 TestFlight 前先問。
+- 第一段 Swift 已提交：`Features/Aquarium/PixelSprite.swift`（切轉身圖、SwimPose 算位置和朝向）、`TankView.swift`（有 FishSheet-Small 就整缸用像素魚，沒有就退回色塊）、圖一律 `.interpolation(.none)`、tankResident／tankDecor 改 32。**沒編譯過**，要等 CI。
+- 第一段素材：子代理在做 `design/aquarium/make_assets.py`，輸出到 `ios/AIFinance/Resources/Assets.xcassets/Aquarium/`（52 個 imageset：Fish-代號、FishSheet-代號 768x64 兩列各 24 格、Visitor-*、VisitorSheet-*、Fish-Small、FishSheet-Small 384x32、Decor-G01~08），總覽圖 `design/aquarium/assets_contact.png`。回來後要自己看總覽圖、提交、push、`gh workflow run ci.yml --ref work/aquarium-pixel-1222`，看截圖 265–274。
+- work/menu-entry-1222（選單／設定去重複、每次回來彈記一筆）的 CI run 50896130170 還沒看結果；第一次 50892973830 是排不到 macOS 機器被取消。
+- 還沒做：固定缸卡、深海卡、訪客卡、首頁小魚缸條裡的魚還是靜止圖（有圖會自動換成像素圖但不會游）；海葵、海星這種不該游的還沒分開處理。
+
+---
+
 # Handoff: 選單／設定不重複、每次回來彈記一筆做完等 CI；水族館改地圖佈局與像素畫風等多米選
 
 > 產出時間：2026-12-22 04:40｜分支 work/menu-entry-1222（從 main 1151847 開，已 push，沒併 main、沒出 TestFlight）
