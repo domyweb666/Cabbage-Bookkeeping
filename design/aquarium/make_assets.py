@@ -15,6 +15,7 @@ E:\\青蛙擺盪\\tools\\make_frog.py）。每顆像素切 5x5 投票、三階�
 """
 import json
 import os
+import re
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -1125,7 +1126,8 @@ def contact(sheets, decor):
 def check(expect):
     """尺寸、alpha、Contents.json、imageset 數量。"""
     bad = []
-    sets = sorted(p for p in XCASSETS.iterdir() if p.suffix == ".imageset")
+    # 分類小魚（FishSheet-Small-<編號>、Fish-Small-<編號>）是 make_small_fish.py 產的，這裡不算
+    sets = sorted(p for p in XCASSETS.iterdir() if p.suffix == ".imageset" and not re.search(r"-Small-\d+$", p.stem))
     if len(sets) != 52:
         bad.append(f"imageset 數量 {len(sets)}，應該 52")
     if not (XCASSETS / "Contents.json").exists():

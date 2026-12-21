@@ -13,6 +13,7 @@ struct TankView: View {
     let animated: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(LedgerModel.self) private var model
 
     init(status: TankStatus, residents: [Fish], decor: [Decor], animated: Bool) {
         self.status = status
@@ -29,6 +30,15 @@ struct TankView: View {
 
     private var tint: Color { Theme.tint(status.category?.tint ?? .other) }
 
+    /// 缸裡每一條記帳小魚是哪一種。一類一缸的整缸同一種；「這個月」那一缸照這個月各類記了幾筆混著放。
+    /// 裡面的 nil、或整個是空的，就用共用的小魚。
+    private var school: [String?] {
+        if let category = status.category {
+            return [AquariumArtMode.species(of: category)]
+        }
+        return model.monthSchool(limit: status.fishCount).map { AquariumArtMode.species(of: $0) }
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -37,7 +47,8 @@ struct TankView: View {
                     .animation(reduceMotion ? nil : Motion.change, value: status.fillPercent)
                 TankFloor(decor: decor, size: geo.size)
                 TankSwimmers(
-                    count: status.fishCount, tint: tint, residents: residents, size: geo.size,
+                    count: status.fishCount, tint: tint, species: school,
+                    residents: residents, size: geo.size,
                     depth: swimDepth(in: geo.size.height), swims: swims
                 )
             }
@@ -99,6 +110,8 @@ private struct TankFloor: View {
 private struct TankSwimmers: View {
     let count: Int
     let tint: Color
+    /// 每一條記帳小魚是哪一種（各分類自己的全彩轉身圖），不夠長就從頭輪。nil 或空的就用共用的灰階小魚，乘上分類的顏色。
+    let species: [String?]
     let residents: [Fish]
     let size: CGSize
     /// 魚待的地方從缸底往上多高。
@@ -181,10 +194,13 @@ private struct TankSwimmers: View {
     /// 記一筆一條的小魚。像素圖是灰階的，乘上分類的顏色。
     @ViewBuilder
     private func smallFish(_ index: Int, at point: CGPoint, now: TimeInterval?) -> some View {
-        if pixel, let frames = PixelSheet.frames(AquariumArtMode.smallSheet, cell: Theme.Part.pixelCellSmall) {
+        let own: String? = species.isEmpty ? nil : species[index % species.count]
+        let sheet: String = own ?? AquariumArtMode.smallSheet
+        if pixel, let frames = PixelSheet.frames(sheet, cell: Theme.Part.pixelCellSmall) {
             let pose = SwimPose(now: now, index: index, reach: Theme.Part.tankSmallReach)
             PixelFrame(image: frames[pose.row][pose.turn], size: Theme.Part.tankFishWidth)
-                .colorMultiply(tint)
+                // 各分類自己的魚已經有顏色；共用的灰階小魚才乘上分類的顏色。
+                .colorMultiply(own == nil ? tint : Color.white)
                 .offset(x: pose.x)
                 .position(point)
         } else {
@@ -239,6 +255,26 @@ private struct TankSwimmers: View {
 enum AquariumArtMode {
     /// 記帳小魚的轉身圖。
     static let smallSheet = "FishSheet-Small"
+
+    /// 這個分類的記帳小魚是哪一種（多米 2026-12-22：一個分類圖示一種魚，圖是 FishSheet-Small-分類編號）。
+    /// 自己加的分類沒有編號，跟著同一組的第一個大分類；還是對不到、或 Assets 裡沒有圖，回 nil 用共用的小魚。
+    static func species(of category: TxCategory?) -> String? {
+        guard let category else { return nil }
+        var codes: [Int] = []
+        if let number = category.number { codes.append(number) }
+        if let head = groupHead[category.group] { codes.append(head) }
+        for code in codes {
+            let name = "FishSheet-Small-\(code)"
+            if PixelSheet.frames(name, cell: Theme.Part.pixelCellSmall) != nil { return name }
+        }
+        return nil
+    }
+
+    /// 每一組帶頭的大分類編號。
+    private static let groupHead: [String: Int] = [
+        "吃喝": 1, "交通": 2, "購物": 3, "住家": 5, "玩樂": 6,
+        "身體": 7, "學習與工作": 8, "家人與人情": 11, "錢": 12
+    ]
 
     static func sheet(of fish: Fish) -> String { "FishSheet-" + fish.id }
 }

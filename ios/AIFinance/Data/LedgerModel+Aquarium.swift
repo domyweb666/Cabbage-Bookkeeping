@@ -15,6 +15,25 @@ extension LedgerModel {
         return Tanks.daily(report: report(month: today))
     }
 
+    /// 「這個月」那一缸裡的記帳小魚各是哪一類：這個月每一類記了幾筆就幾條，各類輪流排，最多 limit 條。
+    func monthSchool(limit: Int) -> [TxCategory] {
+        _ = transactions
+        _ = book
+        let lines: [CategoryLine] = report(month: today).categories
+        var left: [Int] = lines.map { $0.count }
+        var school: [TxCategory] = []
+        var added = true
+        while added, school.count < limit {
+            added = false
+            for index in lines.indices where left[index] > 0 && school.count < limit {
+                school.append(lines[index].category)
+                left[index] -= 1
+                added = true
+            }
+        }
+        return school
+    }
+
     /// 全部帳本裡還在用的固定支出，設得早的在前。固定缸全 app 一個，不分帳本。
     var aquariumFixed: [FixedExpense] {
         allFixed.filter { $0.endedOn == nil }.sorted { $0.createdAt < $1.createdAt }
