@@ -273,4 +273,96 @@ final class AquariumDexTests: XCTestCase {
         XCTAssertTrue(app.buttons["fishClose"].isHittable, "大字時關閉按得到")
         closeDetail()
     }
+
+    // MARK: - 記帳小魚（多米 2026-12-22：每個支出分類一種，67 種）。截圖編號 283 到 286。
+    //
+    // 示範資料 byCategory 記過飲食、交通、購物、日用、居住、訂閱（固定支出到期自動記的另外算），
+    // 所以圖鑑那一區是一部分遇到、一部分剪影。沒記過宵夜、娛樂。
+
+    /// 往下捲到看得到這個東西。記帳小魚在圖鑑最下面，格子多，捲的次數比 scrollTo 多。
+    private func scrollDown(to element: XCUIElement) {
+        for _ in 0..<14 where !(element.exists && element.isHittable) {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "捲到底還是看不到")
+    }
+
+    /// 進圖鑑，捲到記帳小魚那一區，停在看得到遇到的和剪影的地方。
+    private func openSmallFish() {
+        openDex()
+        scrollDown(to: any("smallFishSection"))
+        XCTAssertTrue(wait("smallFishSection", contains: "記帳小魚"))
+        XCTAssertTrue(wait("smallFishScore", contains: "／67"), "標題右邊寫遇到幾種，一共 67 種")
+        scrollDown(to: any("smallFish_104"))
+    }
+
+    /// 圖鑑最下面多一區記帳小魚：記過的分類是魚名和分類名，沒記過的是剪影、寫記一筆哪一類。
+    func testSmallFishSection() {
+        launch()
+        openSmallFish()
+        XCTAssertTrue(wait("smallFish_1", contains: "金魚"), "記過飲食，遇到金魚")
+        XCTAssertTrue(wait("smallFish_1", contains: "遇到了"))
+        XCTAssertTrue(wait("smallFish_1", contains: "飲食"))
+        XCTAssertTrue(wait("smallFish_104", contains: "還沒遇到"), "沒記過宵夜")
+        XCTAssertTrue(wait("smallFish_104", contains: "記一筆宵夜"))
+        XCTAssertFalse(any("smallFish_104").label.contains("出目金"), "還沒遇到的不寫魚名")
+        settledShot("283-圖鑑-記帳小魚")
+        // 下一組的第一格也在：交通記過，遇到劍尾魚。
+        scrollDown(to: any("smallFish_2"))
+        XCTAssertTrue(wait("smallFish_2", contains: "劍尾魚"))
+    }
+
+    func testSmallFishSectionInDark() {
+        launch(extra: ["-forceDark"])
+        openSmallFish()
+        XCTAssertTrue(wait("smallFish_1", contains: "金魚"))
+        settledShot("284-深色-圖鑑-記帳小魚")
+    }
+
+    /// 字放很大時一排兩格。
+    func testSmallFishSectionInLargeText() {
+        launch(extra: largeText)
+        openDex()
+        scrollDown(to: any("smallFishSection"))
+        scrollDown(to: any("smallFish_101"))
+        XCTAssertTrue(wait("smallFish_1", contains: "金魚"))
+        XCTAssertTrue(wait("smallFish_101", contains: "記一筆早餐"))
+        settledShot("285-大字-圖鑑-記帳小魚")
+    }
+
+    /// 點主畫面底部的「記一筆」，選一個分類、打 100、按記下，等視窗收掉（照 AquariumFeelTests 抄）。
+    private func record(_ category: String) {
+        let add = app.buttons["entryButton"]
+        XCTAssertTrue(add.waitForExistence(timeout: 30))
+        let save = app.buttons["entrySave"]
+        for _ in 0..<3 {
+            if add.exists, add.isHittable { add.tap() }
+            if save.waitForExistence(timeout: 10) { break }
+        }
+        XCTAssertTrue(save.waitForExistence(timeout: 30))
+        for key in ["1", "0", "0"] { app.buttons["key_\(key)"].tap() }
+        let cell = app.buttons["category_\(category)"]
+        XCTAssertTrue(cell.waitForExistence(timeout: 10), "記一筆要有「\(category)」")
+        cell.tap()
+        save.tap()
+        XCTAssertTrue(disappears(save), "記下之後記一筆要收起來")
+    }
+
+    /// 第一次記娛樂：記一筆收掉之後升起小卡「遇到鬥魚」；按好收掉。同一類再記一次不會再跳。
+    func testSmallFishMetCard() {
+        launch()
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
+        record("娛樂")
+        XCTAssertTrue(any("smallFishMetTitle").waitForExistence(timeout: 30), "第一次記娛樂要跳小卡")
+        XCTAssertTrue(wait("smallFishMetTitle", contains: "遇到鬥魚"))
+        XCTAssertTrue(wait("smallFishMetNote", contains: "第一次記娛樂"))
+        settledShot("286-記帳小魚-第一次遇到小卡")
+        let okay = app.buttons["smallFishMetOK"]
+        XCTAssertTrue(okay.waitForExistence(timeout: 10))
+        okay.tap()
+        XCTAssertTrue(disappears(any("smallFishMetTitle")), "按好要收掉小卡")
+
+        record("娛樂")
+        XCTAssertFalse(any("smallFishMetTitle").waitForExistence(timeout: 5), "同一類第二次記不再跳")
+    }
 }

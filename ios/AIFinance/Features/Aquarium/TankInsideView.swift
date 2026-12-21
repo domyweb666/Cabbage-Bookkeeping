@@ -6,11 +6,16 @@ import SwiftUI
 /// 上面一條預算、已經花、還能花；下面整面是那一缸的側面：水位、魚、造景、沙底。
 /// 缸裡的東西就是地圖上那一缸（同一個 TankView）放大兩倍，所以魚和造景跟地圖上看到的是同一批。
 /// 魚游不游由 TankView 管：減少動態、畫面測試時不游。
+/// 缸裡的魚點得到：每條記帳小魚對到這個月的一筆帳，點了牠轉一圈，缸下面出現那一筆的資訊卡（TankFishCard）；
+/// 孵出來的魚寫名字和圖鑑那句介紹。點別條換內容，點缸裡空的地方或卡上的關閉就收起來。
 struct TankInsideView: View {
     @Environment(LedgerModel.self) private var model
 
     /// 哪一缸（TankStatus.id）。每次重畫都從現在的日常缸裡找，數字是最新的。
     let tankID: String
+
+    /// 現在點著哪一條魚。nil 是沒有。
+    @State private var picked: TankFishTap?
 
     var body: some View {
         let tanks: [TankStatus] = model.dailyTanks
@@ -36,15 +41,71 @@ struct TankInsideView: View {
     private func content(_ status: TankStatus, index: Int, count: Int) -> some View {
         let fish: [Fish] = model.aquarium.swimming(in: .daily)
         let decor: [Decor] = Decor.all.filter { model.aquarium.owns($0) }
+        let residents: [Fish] = AquariumShare.items(fish, tank: index, of: count)
+        let entries: [Txn] = model.tankEntries(of: status)
         return VStack(spacing: Gap.group) {
             TankInsideFigures(status: status)
             TankInsideGlass(
                 status: status,
-                residents: AquariumShare.items(fish, tank: index, of: count),
-                decor: AquariumShare.items(decor, tank: index, of: count)
+                residents: residents,
+                decor: AquariumShare.items(decor, tank: index, of: count),
+                entries: entries,
+                rows: rows(entries: entries, residents: residents),
+                onPick: { (fish: TankFishTap?) in picked = fish }
             )
+            slot(entries: entries, residents: residents)
         }
         .padding(Gap.screenMargin)
+    }
+
+    /// 缸下面那一格：點了魚是資訊卡，還沒點是一句提示。缸裡有魚就一直留著這一格的高，點了缸才不會跳一下。
+    /// 缸裡一條魚都沒有就整格不留。
+    @ViewBuilder
+    private func slot(entries: [Txn], residents: [Fish]) -> some View {
+        if !entries.isEmpty || !residents.isEmpty {
+            ZStack(alignment: .top) {
+                if let info = info(entries: entries, residents: residents) {
+                    TankFishCard(info: info, onClose: { picked = nil })
+                } else if !entries.isEmpty {
+                    Text(Words.Aquarium.fishHint)
+                        .font(Typo.subheadline.font)
+                        .foregroundStyle(Theme.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: Theme.Part.tankCardMin)
+                        .accessibilityIdentifier("tankFishHint")
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: Theme.Part.tankCardMin, alignment: .top)
+            // 換內容只淡入淡出，不滑不縮，減少動態時也一樣。
+            .animation(Motion.changeReduced, value: picked)
+        }
+    }
+
+    /// 點著的那一條要寫什麼。那一筆、那一條已經不在了（資料變了）就是 nil，卡片收掉。
+    private func info(entries: [Txn], residents: [Fish]) -> TankFishInfo? {
+        guard let picked else { return nil }
+        switch picked {
+        case .entry(let index):
+            guard index >= 0, index < entries.count else { return nil }
+            let row: Txn = entries[index]
+            return .entry(row, model.category(of: row))
+        case .resident(let id):
+            guard let fish = residents.first(where: { $0.id == id }) else { return nil }
+            return .resident(fish)
+        }
+    }
+
+    /// 給讀螢幕的清單：先是每一筆帳，再是孵出來的魚。
+    private func rows(entries: [Txn], residents: [Fish]) -> [TankFishRow] {
+        var list: [TankFishRow] = []
+        for (index, row) in entries.enumerated() {
+            list.append(TankFishRow(fish: .entry(index), label: model.fishSpoken(row)))
+        }
+        for fish in residents {
+            list.append(TankFishRow(fish: .resident(fish.id), label: Words.Aquarium.residentSpoken(fish)))
+        }
+        return list
     }
 }
 
@@ -94,10 +155,21 @@ private struct TankInsideFigures: View {
 
 /// 整面的缸：粗外框，裡面是放大兩倍的 TankView，最下面一條沙。
 /// TankView 自己有圓角，放大之後是 24 點：外框加粗一倍蓋住上面兩個角，沙往上多蓋一點蓋住下面兩個角。
+/// 魚點得到：缸是用 scaleEffect 放大的，點的位置會跟著放大，所以魚點得到的範圍先除掉倍數，放大後剛好 44 點。
+/// 點缸裡空的地方就是「沒有點著哪一條」。
+/// 讀螢幕：開著的時候魚不給念（會動），改念疊在缸上面那份不會動的清單，一筆一個元素。
 private struct TankInsideGlass: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
     let status: TankStatus
     let residents: [Fish]
     let decor: [Decor]
+    /// 每條記帳小魚對到的那一筆帳。
+    let entries: [Txn]
+    /// 給讀螢幕的清單。
+    let rows: [TankFishRow]
+    /// 點了哪一條；nil 是點了空的地方。
+    let onPick: (TankFishTap?) -> Void
 
     private var zoom: CGFloat { Theme.Part.mapInsideZoom }
 
@@ -111,7 +183,10 @@ private struct TankInsideGlass: View {
             // 水和魚佔的高：整面扣掉沙，再讓沙往上蓋住一個外框的寬。
             let water: CGFloat = max(0, geo.size.height - sandHeight + frameWidth)
             ZStack(alignment: .bottom) {
-                TankView(status: status, residents: residents, decor: decor, animated: true)
+                TankView(
+                    status: status, residents: residents, decor: decor, animated: true,
+                    entries: entries, touch: Metric.touch / zoom, onFish: { (fish: TankFishTap) in onPick(fish) }
+                )
                     .frame(width: geo.size.width / zoom, height: water / zoom)
                     .scaleEffect(zoom)
                     .frame(width: geo.size.width, height: water)
@@ -119,6 +194,8 @@ private struct TankInsideGlass: View {
                 floor
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
+            .onTapGesture { onPick(nil) }
         }
         .frame(minHeight: Theme.Part.tankTall)
         .background(Theme.mapFrame)
@@ -128,8 +205,13 @@ private struct TankInsideGlass: View {
                 .allowsHitTesting(false)
         }
         .clipped()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.Aquarium.tankSpoken(status))
+        .overlay {
+            if voiceOver {
+                TankFishList(rows: rows, onPick: { (fish: TankFishTap) in onPick(fish) })
+            }
+        }
+        // 這一缸花多少、預算多少，上面那一條已經念過；這裡只把裡面的魚交給讀螢幕。
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tankInside")
     }
 

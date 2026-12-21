@@ -6,20 +6,31 @@ import SwiftUI
 /// 自己不定高，外面要給 `.frame(height:)`。位置全部照固定表，不用亂數，同一份資料每次長得一樣。
 /// residents、decor 給「分到這一缸的」（外面用 AquariumShare 分）。
 /// animated：魚要不要慢慢左右游。減少動態時一律不游。
+/// entries、touch、onFish 只有缸內頁會給（點魚）：entries 是每條記帳小魚對到的那一筆帳，第 i 條就是第 i 筆；
+/// onFish 有給，魚才點得到，點了會轉一圈；touch 是一條魚點得到的範圍多大（缸被放大時外面要先除掉倍數）。
 struct TankView: View {
     let status: TankStatus
     let residents: [Fish]
     let decor: [Decor]
     let animated: Bool
+    let entries: [Txn]
+    let touch: CGFloat
+    let onFish: ((TankFishTap) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(LedgerModel.self) private var model
 
-    init(status: TankStatus, residents: [Fish], decor: [Decor], animated: Bool) {
+    init(
+        status: TankStatus, residents: [Fish], decor: [Decor], animated: Bool,
+        entries: [Txn] = [], touch: CGFloat = Metric.touch, onFish: ((TankFishTap) -> Void)? = nil
+    ) {
         self.status = status
         self.residents = residents
         self.decor = decor
         self.animated = animated
+        self.entries = entries
+        self.touch = touch
+        self.onFish = onFish
     }
 
     /// 畫面測試（資料放記憶體）時也不游：停不下來的動畫會讓測試一直等畫面靜止。
@@ -32,11 +43,20 @@ struct TankView: View {
 
     /// 缸裡每一條記帳小魚是哪一種。一類一缸的整缸同一種；「這個月」那一缸照這個月各類記了幾筆混著放。
     /// 裡面的 nil、或整個是空的，就用共用的小魚。
+    /// 缸內頁有給每條魚對到的帳，就照那一筆的分類挑，點到的魚和帳才對得上。
     private var school: [String?] {
+        if !entries.isEmpty {
+            return entries.map { (row: Txn) -> String? in AquariumArtMode.species(of: model.category(of: row)) }
+        }
         if let category = status.category {
             return [AquariumArtMode.species(of: category)]
         }
         return model.monthSchool(limit: status.fishCount).map { AquariumArtMode.species(of: $0) }
+    }
+
+    /// 每條點得到的記帳小魚給讀螢幕（和畫面測試）念的那一句。
+    private var entryLabels: [String] {
+        entries.map { (row: Txn) -> String in model.fishSpoken(row) }
     }
 
     var body: some View {
@@ -49,14 +69,14 @@ struct TankView: View {
                 TankSwimmers(
                     count: status.fishCount, tint: tint, species: school,
                     residents: residents, size: geo.size,
-                    depth: swimDepth(in: geo.size.height), swims: swims
+                    depth: swimDepth(in: geo.size.height), swims: swims,
+                    labels: entryLabels, touch: touch, onFish: onFish
                 )
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.Aquarium.tankSpoken(status))
+        .modifier(TankSpeech(status: status, isOpen: onFish != nil))
     }
 
     /// 魚待的地方從缸底往上多高：有水就在水裡；水太淺時至少留一段；沒訂預算（沒有水位）就整缸都能待。
@@ -117,9 +137,19 @@ private struct TankSwimmers: View {
     /// 魚待的地方從缸底往上多高。
     let depth: CGFloat
     let swims: Bool
+    /// 點得到的記帳小魚各念什麼（第 i 條對第 i 句）。排在這後面的小魚沒有對到帳，點不到。
+    let labels: [String]
+    /// 一條魚點得到的範圍多大。
+    let touch: CGFloat
+    /// 點了一條魚。nil 就整缸都點不到。
+    let onFish: ((TankFishTap) -> Void)?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 魚游的時候往右偏還是往左偏。一開始是 false，出現之後才變 true，開始來回。
     @State private var drifting = false
+    /// 點到的那一條正在轉一圈。轉完就清掉。
+    @State private var spin: TankSpin?
 
     /// 小魚的位置（跟魚待的那一塊的比例，最多 12 條）。順序排過：前幾條就散在整缸。
     private static let spots: [CGPoint] = [
@@ -139,18 +169,45 @@ private struct TankSwimmers: View {
 
     var body: some View {
         Group {
-            if swims, pixel {
-                // 像素魚自己照時間算位置和朝哪，一秒十格。
-                TimelineView(.periodic(from: .now, by: Motion.pixelTick)) { context in
-                    school(now: context.date.timeIntervalSinceReferenceDate)
+            if pixel, swims || spin != nil {
+                // 像素魚自己照時間算位置和朝哪，一秒十格；有魚在轉圈的那一秒換快一點。
+                TimelineView(.periodic(from: .now, by: spin == nil ? Motion.pixelTick : Motion.spinTick)) { context in
+                    school(now: swims ? context.date.timeIntervalSinceReferenceDate : nil, clock: context.date)
                 }
             } else {
-                school(now: nil)
+                school(now: nil, clock: nil)
             }
         }
         .onAppear { drifting = swims }
         .onDisappear { drifting = false }
         .onChange(of: swims) { _, now in drifting = now }
+        .task(id: spin) {
+            // 轉完一圈就停，不然畫面會一直用快的那個速度重畫。
+            guard spin != nil else { return }
+            try? await Task.sleep(for: .seconds(Motion.spinSeconds))
+            guard !Task.isCancelled else { return }
+            spin = nil
+        }
+    }
+
+    /// 點了一條魚：轉一圈（減少動態、沒有像素圖時不轉），再告訴外面點了哪一條。
+    private func touched(_ fish: TankFishTap) {
+        if pixel, !reduceMotion {
+            spin = TankSpin(fish: fish, start: Date())
+        }
+        onFish?(fish)
+    }
+
+    /// 這一條點了要做什麼。nil 是點不到。
+    private func action(isOn: Bool) -> ((TankFishTap) -> Void)? {
+        guard isOn, onFish != nil else { return nil }
+        return { (fish: TankFishTap) in touched(fish) }
+    }
+
+    /// 這一條這一刻朝哪一格：正在轉圈就照轉到哪，不然就是游的方向。
+    private func turn(_ base: Int, of fish: TankFishTap, at clock: Date?) -> Int {
+        guard let spin else { return base }
+        return spin.turn(from: base, for: fish, at: clock)
     }
 
     /// Assets 裡有像素小魚的轉身圖就整缸用像素魚；沒有就照舊畫色塊。
@@ -158,15 +215,15 @@ private struct TankSwimmers: View {
         PixelSheet.frames(AquariumArtMode.smallSheet, cell: Theme.Part.pixelCellSmall) != nil
     }
 
-    /// 整缸的魚。now 是 nil 就停在原位。
-    private func school(now: TimeInterval?) -> some View {
+    /// 整缸的魚。now 是 nil 就停在原位。clock 是現在幾點，只有轉圈用得到。
+    private func school(now: TimeInterval?, clock: Date?) -> some View {
         let points = smallPoints
         return ZStack {
             ForEach(0..<max(0, count), id: \.self) { index in
-                smallFish(index, at: points[index % points.count], now: now)
+                smallFish(index, at: points[index % points.count], now: now, clock: clock)
             }
             ForEach(residents.indices, id: \.self) { index in
-                resident(index, now: now)
+                resident(index, now: now, clock: clock)
             }
         }
     }
@@ -193,20 +250,27 @@ private struct TankSwimmers: View {
 
     /// 記一筆一條的小魚。像素圖是灰階的，乘上分類的顏色。
     @ViewBuilder
-    private func smallFish(_ index: Int, at point: CGPoint, now: TimeInterval?) -> some View {
+    private func smallFish(_ index: Int, at point: CGPoint, now: TimeInterval?, clock: Date?) -> some View {
         let own: String? = species.isEmpty ? nil : species[index % species.count]
         let sheet: String = own ?? AquariumArtMode.smallSheet
+        let touching = TankFishTouch(
+            fish: .entry(index), label: index < labels.count ? labels[index] : "",
+            size: max(touch, Theme.Part.tankFishWidth), action: action(isOn: index < labels.count)
+        )
         if pixel, let frames = PixelSheet.frames(sheet, cell: Theme.Part.pixelCellSmall) {
             let pose = SwimPose(now: now, index: index, reach: Theme.Part.tankSmallReach)
-            PixelFrame(image: frames[pose.row][pose.turn], size: Theme.Part.tankFishWidth)
+            let facing: Int = turn(pose.turn, of: .entry(index), at: clock)
+            PixelFrame(image: frames[pose.row][facing], size: Theme.Part.tankFishWidth)
                 // 各分類自己的魚已經有顏色；共用的灰階小魚才乘上分類的顏色。
                 .colorMultiply(own == nil ? tint : Color.white)
+                .modifier(touching)
                 .offset(x: pose.x)
                 .position(point)
         } else {
             Capsule()
                 .fill(tint)
                 .frame(width: Theme.Part.tankFishWidth, height: Theme.Part.tankFishHeight)
+                .modifier(touching)
                 .offset(x: drift(index))
                 // 只管左右游那一段；position 放在外面，版面變的時候不會跟著慢慢飄過去。
                 .animation(swimming(index), value: drifting)
@@ -216,15 +280,22 @@ private struct TankSwimmers: View {
 
     /// 孵出來的魚。有轉身圖就游到邊上會掉頭；沒有就照舊左右晃。排在小魚後面算，才不會跟小魚同時掉頭。
     @ViewBuilder
-    private func resident(_ index: Int, now: TimeInterval?) -> some View {
+    private func resident(_ index: Int, now: TimeInterval?, clock: Date?) -> some View {
         let fish = residents[index]
+        let touching = TankFishTouch(
+            fish: .resident(fish.id), label: Words.Aquarium.residentSpoken(fish),
+            size: max(touch, Theme.Part.tankResident), action: action(isOn: true)
+        )
         if pixel, let frames = PixelSheet.frames(AquariumArtMode.sheet(of: fish), cell: Theme.Part.pixelCell) {
             let pose = SwimPose(now: now, index: index + count, reach: Theme.Part.tankReach)
-            PixelFrame(image: frames[pose.row][pose.turn], size: Theme.Part.tankResident)
+            let facing: Int = turn(pose.turn, of: .resident(fish.id), at: clock)
+            PixelFrame(image: frames[pose.row][facing], size: Theme.Part.tankResident)
+                .modifier(touching)
                 .offset(x: pose.x)
                 .position(residentPoint(index))
         } else {
             FishArt(fish: fish, size: Theme.Part.tankResident)
+                .modifier(touching)
                 .offset(x: -drift(index))
                 .animation(swimming(index), value: drifting)
                 .position(residentPoint(index))

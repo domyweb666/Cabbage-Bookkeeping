@@ -2,6 +2,7 @@ import XCTest
 
 /// 水族館頁、調缸、選單入口（白菜水族館第二段，多米 2026-12-20）。截圖編號 220 到 234。
 /// 2026-12-22 水族館頁改成地圖（往下潛的海）：入口在海面上、缸點了升起小卡、「進去看」是缸內頁，截圖 275 到 278。
+/// 2026-12-22 缸內頁的魚點得到：點一條記帳小魚，缸下面出現那一筆的資訊卡，截圖 279 到 280（281、282 留著沒用）。
 /// 圖鑑、造景兩頁裡面的東西在 AquariumDexTests，這裡只看入口在不在。
 /// 魚游的動畫在畫面測試裡關掉（資料放記憶體時不游），要看游的樣子用真機。
 /// helper 照 ReconcileTests 抄（那邊是 private），改那邊不影響這裡。
@@ -367,6 +368,68 @@ final class AquariumTests: XCTestCase {
         app.buttons["tankPeekEnter"].tap()
         XCTAssertTrue(any("tankInsideFigures").waitForExistence(timeout: 30))
         settledShot("277-深色-缸內頁")
+    }
+
+    // MARK: - 缸內頁點魚
+
+    /// 進一座缸的缸內頁，等缸和缸下面那句提示出來。
+    private func openInside(_ name: String) {
+        openPeek(name)
+        app.buttons["tankPeekEnter"].tap()
+        XCTAssertTrue(any("tankInsideFigures").waitForExistence(timeout: 30), "按進去看要到缸內頁")
+        XCTAssertTrue(any("tankFishHint").waitForExistence(timeout: 10), "缸裡有魚，下面要有一句提示")
+    }
+
+    /// 點缸裡的第幾條記帳小魚，等資訊卡出來。畫面測試時魚不游，停在原位。第一下被吃掉就再點一次（點同一條不會收掉）。
+    private func tapFish(_ index: Int) {
+        let fish = any("tankFish_\(index)")
+        XCTAssertTrue(fish.waitForExistence(timeout: 10), "缸裡要有第 \(index) 條小魚")
+        fish.tap()
+        if !any("tankFishCard").waitForExistence(timeout: 5) { fish.tap() }
+        XCTAssertTrue(any("tankFishCard").waitForExistence(timeout: 10), "點小魚要出現資訊卡")
+    }
+
+    /// 購物缸這個月只有一筆（11/12，800）：點那條小魚，卡上是那一筆；按關閉收起來；再點出來後點缸裡空的地方也收起來。
+    func testTapFishInside() {
+        launch()
+        openAquarium()
+        openInside("購物")
+        XCTAssertTrue(any("tankFish_0").label.contains("購物"), "小魚念得出是哪一筆")
+        XCTAssertFalse(any("tankFish_1").exists, "一筆帳一條魚")
+
+        tapFish(0)
+        XCTAssertTrue(wait("tankFishCard", contains: "購物"))
+        XCTAssertTrue(wait("tankFishCard", contains: "800 元"))
+        XCTAssertTrue(wait("tankFishCard", contains: "11 月 12 日"))
+        XCTAssertFalse(any("tankFishHint").exists, "卡出來了，提示那一句收掉")
+        XCTAssertTrue(any("tankInside").exists, "缸還在，沒被卡蓋掉")
+        settledShot("279-缸內頁-點小魚")
+
+        app.buttons["tankFishCardClose"].tap()
+        XCTAssertTrue(disappears(any("tankFishCard")), "按關閉要收起來")
+        XCTAssertTrue(any("tankFishHint").waitForExistence(timeout: 10))
+
+        // 點缸裡空的地方也收起來。購物缸的水只到四成，最上面那一段沒有魚。
+        tapFish(0)
+        any("tankInside").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(disappears(any("tankFishCard")), "點空的地方要收起來")
+    }
+
+    /// 深色。飲食缸滿出來了，缸裡 12 條擠在一起：最新的一筆是今天的午餐 190；點別條，卡換成那一筆。
+    func testTapFishInsideInDark() {
+        launch(extra: ["-forceDark"])
+        openAquarium()
+        openInside("飲食")
+        tapFish(0)
+        XCTAssertTrue(wait("tankFishCard", contains: "190 元"))
+        XCTAssertTrue(wait("tankFishCard", contains: "今天"))
+        XCTAssertTrue(wait("tankFishCard", contains: "午餐"), "有備註就寫出來")
+        settledShot("280-深色-缸內頁-點小魚")
+
+        // 下一條是昨天的飲料 160（同一天裡晚記的排前面，跟明細一樣）。
+        any("tankFish_1").tap()
+        XCTAssertTrue(wait("tankFishCard", contains: "160 元"), "點別條，卡換成那一筆")
+        XCTAssertTrue(wait("tankFishCard", contains: "昨天"))
     }
 
     func testPeekInLargeText() {

@@ -34,6 +34,33 @@ extension LedgerModel {
         return school
     }
 
+    /// 缸內頁每條記帳小魚對到的那一筆帳：這一缸這個月的支出，新的在前（同一天照明細的順序），最多 fishCount 筆。
+    /// 一類一缸的只拿那個分類的；「這個月」那一缸拿這個月全部的支出。
+    /// 「這個月」跟報表同一個算法：日期落在同一個月（Days.monthStart）、沒刪掉的支出。
+    func tankEntries(of status: TankStatus) -> [Txn] {
+        _ = book
+        let month: String = days.monthStart(of: today)
+        let rows: [Txn] = transactions.filter { (row: Txn) -> Bool in
+            guard row.deletedAt == nil, row.type == .expense, days.monthStart(of: row.occurredOn) == month else {
+                return false
+            }
+            guard let category = status.category else { return true }
+            return book.category(of: row).id == category.id
+        }
+        let newest: [Txn] = rows.sorted { (a: Txn, b: Txn) -> Bool in
+            if a.occurredOn != b.occurredOn { return a.occurredOn > b.occurredOn }
+            return a.rank > b.rank
+        }
+        return Array(newest.prefix(max(0, status.fishCount)))
+    }
+
+    /// 一條記帳小魚給讀螢幕念的：魚名、分類、金額、日期。
+    func fishSpoken(_ row: Txn) -> String {
+        Words.Aquarium.fishSpoken(
+            category: book.category(of: row), amount: row.amount, day: title(for: row.occurredOn)
+        )
+    }
+
     /// 全部帳本裡還在用的固定支出，設得早的在前。固定缸全 app 一個，不分帳本。
     var aquariumFixed: [FixedExpense] {
         allFixed.filter { $0.endedOn == nil }.sorted { $0.createdAt < $1.createdAt }

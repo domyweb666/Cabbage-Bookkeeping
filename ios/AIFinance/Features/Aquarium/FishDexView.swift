@@ -2,7 +2,7 @@ import FinanceCore
 import SwiftUI
 
 /// 圖鑑（白菜水族館第二段，多米 2026-12-20）：上面一行手上的飼料，下面照缸分三區的格子，一排三條（字放很大時兩條），
-/// 最下面是訪客簿。還沒遇到的是灰色剪影，條件全部明寫；遇到了可以用飼料孵化。點一格出詳情，孵化在詳情裡。
+/// 再來是訪客簿，最下面是記帳小魚 67 種（SmallFishViews.swift）。還沒遇到的是灰色剪影，條件全部明寫；遇到了可以用飼料孵化。點一格出詳情，孵化在詳情裡。
 /// 從水族館頁推進來。版面照成就頁（AchievementsView）。
 struct FishDexView: View {
     @Environment(LedgerModel.self) private var model
@@ -27,6 +27,8 @@ struct FishDexView: View {
                     section(tank)
                 }
                 visitors
+                // 記帳小魚 67 種放最下面：格子多，放訪客簿上面的話訪客簿要捲很久才看得到。
+                SmallFishSection()
             }
             .padding(Gap.screenMargin)
             .frame(maxWidth: .infinity, alignment: .leading)

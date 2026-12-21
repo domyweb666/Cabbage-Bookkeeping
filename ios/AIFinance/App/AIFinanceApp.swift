@@ -66,6 +66,8 @@ struct AIFinanceApp: App {
                     RootView()
                         // 成就：資料變了重新算、拿到時從上面滑一條下來（要在 environment(model) 裡面）。
                         .achievementsHost()
+                        // 記帳小魚：第一次記某個分類，等視窗收了升起一張小卡（要在 environment(model) 裡面）。
+                        .smallFishHost()
                         // 更新提示：有新版本、更新後的新功能頁。等記一筆這類視窗收了才出現。
                         .updateNotices { model.hasAnyRecord }
                         .environment(model)
