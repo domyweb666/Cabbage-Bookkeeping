@@ -154,7 +154,9 @@ private struct ArtPicture: View {
     var body: some View {
         ZStack {
             if Self.drawn.contains(imageName) {
+                // 像素圖：放大時保持一顆一顆的。
                 Image(imageName)
+                    .interpolation(.none)
                     .resizable()
                     .scaledToFit()
             } else {

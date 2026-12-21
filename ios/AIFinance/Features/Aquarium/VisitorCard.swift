@@ -116,6 +116,7 @@ struct VisitorArt: View {
         Group {
             if hasImage {
                 Image(imageName)
+                    .interpolation(.none)
                     .resizable()
                     .scaledToFit()
             } else {

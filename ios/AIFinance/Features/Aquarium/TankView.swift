@@ -125,18 +125,37 @@ private struct TankSwimmers: View {
     ]
 
     var body: some View {
-        let points = smallPoints
-        return ZStack {
-            ForEach(0..<max(0, count), id: \.self) { index in
-                smallFish(index, at: points[index % points.count])
-            }
-            ForEach(residents.indices, id: \.self) { index in
-                resident(index)
+        Group {
+            if swims, pixel {
+                // 像素魚自己照時間算位置和朝哪，一秒十格。
+                TimelineView(.periodic(from: .now, by: Motion.pixelTick)) { context in
+                    school(now: context.date.timeIntervalSinceReferenceDate)
+                }
+            } else {
+                school(now: nil)
             }
         }
         .onAppear { drifting = swims }
         .onDisappear { drifting = false }
         .onChange(of: swims) { _, now in drifting = now }
+    }
+
+    /// Assets 裡有像素小魚的轉身圖就整缸用像素魚；沒有就照舊畫色塊。
+    private var pixel: Bool {
+        PixelSheet.frames(AquariumArtMode.smallSheet, cell: Theme.Part.pixelCellSmall) != nil
+    }
+
+    /// 整缸的魚。now 是 nil 就停在原位。
+    private func school(now: TimeInterval?) -> some View {
+        let points = smallPoints
+        return ZStack {
+            ForEach(0..<max(0, count), id: \.self) { index in
+                smallFish(index, at: points[index % points.count], now: now)
+            }
+            ForEach(residents.indices, id: \.self) { index in
+                resident(index, now: now)
+            }
+        }
     }
 
     /// 小魚排在哪。孵出來的魚比較大，先排離牠們遠的位子，不會疊在一起；不夠排了才排近的（在牠們後面）。
@@ -159,32 +178,52 @@ private struct TankSwimmers: View {
         place(Self.residentSpots[index % Self.residentSpots.count], half: Theme.Part.tankResident / 2)
     }
 
-    private func smallFish(_ index: Int, at point: CGPoint) -> some View {
-        Capsule()
-            .fill(tint)
-            .frame(width: Theme.Part.tankFishWidth, height: Theme.Part.tankFishHeight)
-            .offset(x: drift(index))
-            // 只管左右游那一段；position 放在外面，版面變的時候不會跟著慢慢飄過去。
-            .animation(swimming(index), value: drifting)
-            .position(point)
+    /// 記一筆一條的小魚。像素圖是灰階的，乘上分類的顏色。
+    @ViewBuilder
+    private func smallFish(_ index: Int, at point: CGPoint, now: TimeInterval?) -> some View {
+        if pixel, let frames = PixelSheet.frames(AquariumArtMode.smallSheet, cell: Theme.Part.pixelCellSmall) {
+            let pose = SwimPose(now: now, index: index, reach: Theme.Part.tankSmallReach)
+            PixelFrame(image: frames[pose.row][pose.turn], size: Theme.Part.tankFishWidth)
+                .colorMultiply(tint)
+                .offset(x: pose.x)
+                .position(point)
+        } else {
+            Capsule()
+                .fill(tint)
+                .frame(width: Theme.Part.tankFishWidth, height: Theme.Part.tankFishHeight)
+                .offset(x: drift(index))
+                // 只管左右游那一段；position 放在外面，版面變的時候不會跟著慢慢飄過去。
+                .animation(swimming(index), value: drifting)
+                .position(point)
+        }
     }
 
-    private func resident(_ index: Int) -> some View {
-        FishArt(fish: residents[index], size: Theme.Part.tankResident)
-            .offset(x: -drift(index))
-            .animation(swimming(index), value: drifting)
-            .position(residentPoint(index))
+    /// 孵出來的魚。有轉身圖就游到邊上會掉頭；沒有就照舊左右晃。排在小魚後面算，才不會跟小魚同時掉頭。
+    @ViewBuilder
+    private func resident(_ index: Int, now: TimeInterval?) -> some View {
+        let fish = residents[index]
+        if pixel, let frames = PixelSheet.frames(AquariumArtMode.sheet(of: fish), cell: Theme.Part.pixelCell) {
+            let pose = SwimPose(now: now, index: index + count, reach: Theme.Part.tankReach)
+            PixelFrame(image: frames[pose.row][pose.turn], size: Theme.Part.tankResident)
+                .offset(x: pose.x)
+                .position(residentPoint(index))
+        } else {
+            FishArt(fish: fish, size: Theme.Part.tankResident)
+                .offset(x: -drift(index))
+                .animation(swimming(index), value: drifting)
+                .position(residentPoint(index))
+        }
     }
 
     /// 單數雙數往不同邊游。
     private func drift(_ index: Int) -> CGFloat {
-        guard drifting else { return 0 }
+        guard drifting, !pixel else { return 0 }
         return index % 2 == 0 ? Theme.Part.tankDrift : -Theme.Part.tankDrift
     }
 
     /// 停下來的時候（離開畫面、打開減少動態）不用動畫，直接回原位。
     private func swimming(_ index: Int) -> Animation? {
-        guard drifting else { return nil }
+        guard drifting, !pixel else { return nil }
         return Motion.swim.delay(Double(index % 4) * Motion.swimStagger)
     }
 
@@ -194,6 +233,14 @@ private struct TankSwimmers: View {
         let room = max(0, depth - half * 2)
         return CGPoint(x: spot.x * size.width, y: top + half + spot.y * room)
     }
+}
+
+/// 轉身圖在 Assets 裡叫什麼名字。
+enum AquariumArtMode {
+    /// 記帳小魚的轉身圖。
+    static let smallSheet = "FishSheet-Small"
+
+    static func sheet(of fish: Fish) -> String { "FishSheet-" + fish.id }
 }
 
 /// 東西怎麼分到幾個缸：第 i 個放在第 i 除以缸數的餘數那一缸。水族館頁和調缸都用這個，同一條魚不會換缸。

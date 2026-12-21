@@ -237,8 +237,9 @@ extension Theme.Part {
     static let tankFishWidth: CGFloat = 16
     static let tankFishHeight: CGFloat = 8
     /// 孵出來的魚、缸底造景的大小。
-    static let tankResident: CGFloat = 30
-    static let tankDecor: CGFloat = 34
+    /// 像素圖一格 32 顆，畫成 32 點，一顆像素剛好是整數倍，不會有的粗有的細。
+    static let tankResident: CGFloat = 32
+    static let tankDecor: CGFloat = 32
     /// 水很淺時，魚至少有這麼高的地方待著，不會擠成一條線。
     static let tankSwimMin: CGFloat = 44
     /// 缸裡只有小魚時，留這麼高就夠。
