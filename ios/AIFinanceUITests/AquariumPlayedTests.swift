@@ -51,7 +51,7 @@ final class AquariumPlayedTests: XCTestCase {
     }
 
     private func scrollTo(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
             app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(element.exists, "捲到底還是找不到")
@@ -110,6 +110,9 @@ final class AquariumPlayedTests: XCTestCase {
     /// 水族館頁 → 圖鑑或造景。
     private func push(_ entry: String, until id: String) {
         let link = any(entry)
+        XCTAssertTrue(link.waitForExistence(timeout: 30), "水族館頁要有入口 \(entry)")
+        // 入口在地圖最上面的海面（2026-12-22 起）：前面往下捲過的話先捲回來。
+        for _ in 0..<12 where !link.isHittable { app.swipeDown(velocity: .fast) }
         scrollTo(link)
         link.tap()
         if !any(id).waitForExistence(timeout: 10), link.exists, link.isHittable { link.tap() }

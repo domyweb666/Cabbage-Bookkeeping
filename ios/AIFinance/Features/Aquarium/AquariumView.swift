@@ -2,15 +2,14 @@ import FinanceCore
 import SwiftUI
 
 /// 水族館頁（白菜水族館第二段，多米 2026-12-20）。從左上選單「水族館」推進來。
-/// 示意圖：docs/handoff/boards/V2BaicaiHome.png（顏色、字體照 app 現有的）。
-/// 由上到下：對帳和珍珠那顆膠囊、飼料；日常缸一類一缸；固定缸；儲蓄深海；第三段的月結和訪客；圖鑑、造景兩個入口。
-/// 最下面固定兩顆：調缸、記一筆。
+/// 2026-12-22 從卡片清單改成地圖「往下潛的海」（docs/水族館地圖佈局規劃-2026-12-22.md，示意圖 design/aquarium/map_a.png）。
+/// 最上面固定薄薄一條：對帳和珍珠那顆膠囊、飼料。中間是一張直的海（AquariumMap），往下捲就是下潛。
+/// 最下面固定兩顆：調缸、記一筆。點一座缸升起小卡（TankPeekCard），按「進去看」推進缸內頁（TankInsideView）。
 struct AquariumView: View {
     /// 對帳視窗按了「我想起來了，自己補記」，等那個視窗收完再叫，由 RootView 直接打開記一筆。
     var onRemember: () -> Void = {}
 
     @Environment(LedgerModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var showReconcile = false
     @State private var showBudget = false
@@ -18,6 +17,12 @@ struct AquariumView: View {
     @State private var openFailed = false
     /// 對帳視窗收掉之後要不要接著打開記一筆。
     @State private var entryAfterReconcile = false
+    /// 點了哪一座缸，小卡開著。
+    @State private var peek: TankPeek?
+    /// 小卡上按了什麼。等小卡收完才做，兩個視窗才不會疊在一起。
+    @State private var afterPeek: TankPeekAction?
+    /// 推進哪一缸的缸內頁。
+    @State private var inside: TankPeek?
 
     private var center: AquariumCenter { .shared }
 
@@ -33,6 +38,13 @@ struct AquariumView: View {
         .navigationTitle(Words.Aquarium.pageTitle(Days.shortMonth(of: model.today)))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        // 海的顏色淺色深色都一樣，導覽列一直鋪頁面的底色，標題才不會壓在海上看不清楚。
+        .toolbarBackground(Theme.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .navigationDestination(item: $inside) { TankInsideView(tankID: $0.id) }
+        .sheet(item: $peek, onDismiss: peekClosed) { picked in
+            TankPeekCard(tankID: picked.id, onPick: { afterPeek = $0 })
+        }
         .sheet(isPresented: $showReconcile, onDismiss: reconcileClosed) {
             ReconcileSheet(onRemember: { entryAfterReconcile = true })
         }
@@ -57,18 +69,22 @@ struct AquariumView: View {
     private var page: some View {
         let tanks = model.dailyTanks
         return ScrollView {
-            VStack(alignment: .leading, spacing: Gap.group) {
-                status
-                daily(tanks)
-                FixedTankCard(onOpen: { open(.fixed) })
-                DeepTankCard(depth: center.snapshot.depth, onOpen: { open(.deep) })
-                // 第三段：月結卡、訪客卡。
-                AquariumExtras()
-                entries
-            }
-            .padding(Gap.screenMargin)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            AquariumMap(
+                tanks: tanks,
+                depth: center.snapshot.depth,
+                onTank: { peek = TankPeek(id: $0.id) },
+                onBudget: { showBudget = true },
+                onOpen: { open($0) }
+            )
         }
+        // 捲過頭的時候，上面露出來的是天空，下面是海底。
+        .background {
+            VStack(spacing: 0) {
+                Theme.mapSky
+                Theme.mapAbyss
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar(canMove: Self.movable(tanks).count > 1) }
     }
 
@@ -78,6 +94,15 @@ struct AquariumView: View {
     }
 
     // MARK: - 最上面
+
+    /// 固定在最上面的薄薄一條，地圖在它下面捲。
+    private var topBar: some View {
+        status
+            .padding(.horizontal, Gap.screenMargin)
+            .padding(.vertical, Gap.item)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.background)
+    }
 
     private var status: some View {
         ViewThatFits(in: .horizontal) {
@@ -125,50 +150,7 @@ struct AquariumView: View {
         .accessibilityIdentifier("aquariumFeed")
     }
 
-    // MARK: - 日常缸
-
-    /// 一排兩缸。只有一缸、或字放很大時一排一缸。
-    private func daily(_ tanks: [TankStatus]) -> some View {
-        let single = tanks.count < 2 || typeSize.isAccessibilitySize
-        let column = GridItem(.flexible(), spacing: Gap.group, alignment: .top)
-        let columns = Array(repeating: column, count: single ? 1 : 2)
-        let fish = model.aquarium.swimming(in: .daily)
-        let decor = Decor.all.filter { model.aquarium.owns($0) }
-        return LazyVGrid(columns: columns, spacing: Gap.group) {
-            ForEach(tanks.indices, id: \.self) { index in
-                TankCard(
-                    status: tanks[index],
-                    residents: AquariumShare.items(fish, tank: index, of: tanks.count),
-                    decor: AquariumShare.items(decor, tank: index, of: tanks.count),
-                    onBudget: { showBudget = true }
-                )
-            }
-        }
-    }
-
-    // MARK: - 入口、底部
-
-    private var entries: some View {
-        VStack(spacing: 0) {
-            NavigationLink {
-                FishDexView()
-            } label: {
-                AquariumEntryRow(title: Words.AquariumDex.title, icon: "book")
-            }
-            .buttonStyle(.row)
-            .accessibilityIdentifier("aquariumDex")
-            RowDivider()
-            NavigationLink {
-                DecorShopView()
-            } label: {
-                AquariumEntryRow(title: Words.AquariumShop.title, icon: "leaf")
-            }
-            .buttonStyle(.row)
-            .accessibilityIdentifier("aquariumDecor")
-        }
-        .padding(.horizontal, Gap.cardPad)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-    }
+    // MARK: - 底部
 
     /// 調缸要有兩缸以上訂了預算才能按。字放大到一排放不下時，兩顆改成上下排。
     private func bottomBar(canMove: Bool) -> some View {
@@ -221,6 +203,19 @@ struct AquariumView: View {
         guard entryAfterReconcile else { return }
         entryAfterReconcile = false
         onRemember()
+    }
+
+    /// 小卡收完了：按了「進去看」就推進缸內頁，按了「調缸」就打開調缸。直接拉掉的話什麼都不做。
+    private func peekClosed() {
+        guard let action = afterPeek else { return }
+        afterPeek = nil
+        switch action {
+        case .enter(let id):
+            inside = TankPeek(id: id)
+        case .move:
+            model.refreshToday()
+            showMove = true
+        }
     }
 
     private func open(_ tank: SpecialTank) {

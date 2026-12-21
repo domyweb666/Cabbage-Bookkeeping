@@ -57,7 +57,7 @@ final class AquariumMonthTests: XCTestCase {
     }
 
     private func scrollTo(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
             app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(element.exists, "捲到底還是找不到")

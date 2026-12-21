@@ -256,3 +256,26 @@ extension Motion {
     /// 每一條晚一點點開始，才不會整缸一起動。
     static let swimStagger: Double = 0.4
 }
+
+// MARK: - 水族館地圖（往下潛的海，多米 2026-12-22）
+
+/// 地圖是一張畫，淺色深色都同一組顏色（像素圖本身不會跟著變）。
+/// 海水和沙的顏色要跟 design/aquarium/make_map_assets.py 的圖接得起來：
+/// Map-Wave 最下面一列是 mapSea，Map-Sand 最下面一列是 mapSand。
+/// 地圖上的字不直接寫在海上：淺的地方寫在白色小牌子上，深海用 onDeepSea。
+extension Theme {
+    /// 海面上面的天空。
+    static let mapSky = Color(domyLight: 0xDDF2FA, domyDark: 0xDDF2FA)
+    /// 海面下第一段的海水。
+    static let mapSea = Color(domyLight: 0x6CCBDC, domyDark: 0x6CCBDC)
+    /// 日常缸下面、固定缸那一段。
+    static let mapSeaMid = Color(domyLight: 0x3F9FC4, domyDark: 0x3F9FC4)
+    /// 固定缸下面，往深海接過去。
+    static let mapSeaLow = Color(domyLight: 0x1F5F85, domyDark: 0x1F5F85)
+    /// 還沒潛到的地方、海的最底下。
+    static let mapAbyss = Color(domyLight: 0x081A26, domyDark: 0x081A26)
+    /// 沙。
+    static let mapSand = Color(domyLight: 0xF1DCA6, domyDark: 0xF1DCA6)
+    /// 玻璃缸的粗外框。
+    static let mapFrame = Color(domyLight: 0x26303A, domyDark: 0x26303A)
+}

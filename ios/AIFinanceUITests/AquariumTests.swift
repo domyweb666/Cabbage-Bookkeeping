@@ -1,6 +1,7 @@
 import XCTest
 
 /// 水族館頁、調缸、選單入口（白菜水族館第二段，多米 2026-12-20）。截圖編號 220 到 234。
+/// 2026-12-22 水族館頁改成地圖（往下潛的海）：入口在海面上、缸點了升起小卡、「進去看」是缸內頁，截圖 275 到 278。
 /// 圖鑑、造景兩頁裡面的東西在 AquariumDexTests，這裡只看入口在不在。
 /// 魚游的動畫在畫面測試裡關掉（資料放記憶體時不游），要看游的樣子用真機。
 /// helper 照 ReconcileTests 抄（那邊是 private），改那邊不影響這裡。
@@ -60,7 +61,8 @@ final class AquariumTests: XCTestCase {
     }
 
     private func scrollTo(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
+        // 地圖比以前的清單長（大字時一欄排下去更長），多捲幾次。
+        for _ in 0..<12 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
             app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(element.exists, "捲到底還是找不到")
@@ -133,9 +135,20 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(any("moveIntro").waitForExistence(timeout: 30), "按調缸要彈出視窗")
     }
 
+    /// 點地圖上的一座缸，等小卡升起來。第一下被吃掉就再點一次。
+    private func openPeek(_ name: String) {
+        let tank = any("tank_\(name)")
+        XCTAssertTrue(tank.waitForExistence(timeout: 30), "地圖上要有\(name)缸")
+        scrollTo(tank)
+        tank.tap()
+        let enter = app.buttons["tankPeekEnter"]
+        if !enter.waitForExistence(timeout: 10), tank.isHittable { tank.tap() }
+        XCTAssertTrue(enter.waitForExistence(timeout: 30), "點一座缸要升起小卡")
+    }
+
     // MARK: - 選單、水族館頁
 
-    /// 選單有水族館；頁面上四缸、固定缸、儲蓄深海、兩個入口、底部兩顆都在；看過之後選單的小紅點收掉。
+    /// 選單有水族館；地圖上四缸、固定缸、儲蓄深海、海面上兩個入口、底部兩顆都在；看過之後選單的小紅點收掉。
     func testPageHasEverything() {
         launch()
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
@@ -157,12 +170,13 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(wait("tank_購物", contains: "花了 800"))
         XCTAssertFalse(any("tank_購物").label.contains("擠"), "還有位子就沒有小標")
         XCTAssertTrue(app.buttons["aquariumEntry"].isHittable, "底部有記一筆")
+        // 入口在海面上：小船是造景、燈塔是圖鑑，一進來就按得到。
+        XCTAssertTrue(any("aquariumDecor").isHittable, "有造景入口")
+        XCTAssertTrue(any("aquariumDex").isHittable, "有圖鑑入口")
         settledShot("221-水族館-上半")
 
-        // 還沒有固定支出、還沒開始存錢：兩張卡都說要先有什麼，沒有打開的按鈕。
-        let decor = any("aquariumDecor")
-        scrollTo(decor)
-        XCTAssertTrue(any("aquariumDex").exists, "有圖鑑入口")
+        // 往下潛到深海。還沒有固定支出、還沒開始存錢：兩塊礁石都說要先有什麼，沒有打開的按鈕。
+        scrollTo(any("aquariumDepth"))
         XCTAssertTrue(app.staticTexts["設了固定支出才有固定缸"].exists)
         XCTAssertTrue(app.staticTexts["開始存錢才有儲蓄深海"].exists)
         XCTAssertFalse(app.buttons["aquariumOpen_fixed"].exists)
@@ -308,7 +322,59 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(app.buttons["moveDone"].isHittable, "大字時移過去按得到")
         app.buttons["moveCancel"].tap()
         XCTAssertTrue(disappears(any("moveIntro")))
-        scrollTo(any("aquariumDecor"))
+        scrollTo(any("aquariumDepth"))
         settledShot("234-大字-水族館-捲到底")
+    }
+
+    // MARK: - 點缸的小卡、缸內頁
+
+    /// 點一座缸升起小卡：名字、還能花多少；「進去看」推進缸內頁；滿出來的缸寫超出多少，「調缸」打開調缸。
+    func testPeekAndInside() {
+        launch()
+        openAquarium()
+        openPeek("購物")
+        XCTAssertTrue(wait("tankPeekName", contains: "購物缸"))
+        XCTAssertTrue(wait("tankPeekLeft", contains: "還能花 1,200"))
+        XCTAssertTrue(app.buttons["tankPeekMove"].isEnabled, "兩缸以上有訂預算就能調缸")
+        settledShot("275-水族館-點缸小卡")
+
+        app.buttons["tankPeekEnter"].tap()
+        XCTAssertTrue(any("tankInsideFigures").waitForExistence(timeout: 30), "按進去看要到缸內頁")
+        XCTAssertTrue(app.navigationBars["購物缸"].exists, "標題寫是哪一缸")
+        XCTAssertTrue(wait("tankInsideFigures", contains: "花了 800"))
+        XCTAssertTrue(wait("tankInsideFigures", contains: "預算 2,000"))
+        XCTAssertTrue(any("tankInside").exists, "下面是那一缸")
+        settledShot("276-缸內頁")
+
+        let named = app.navigationBars.buttons["BackButton"]
+        let back = named.exists ? named : app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+        XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "退回水族館頁")
+
+        openPeek("飲食")
+        XCTAssertTrue(wait("tankPeekLeft", contains: "超出 670"), "滿出來的缸寫超出多少")
+        app.buttons["tankPeekMove"].tap()
+        XCTAssertTrue(any("moveIntro").waitForExistence(timeout: 30), "小卡上按調缸要打開調缸")
+        app.buttons["moveCancel"].tap()
+        XCTAssertTrue(disappears(any("moveIntro")))
+    }
+
+    func testInsideInDark() {
+        launch(extra: ["-forceDark"])
+        openAquarium()
+        openPeek("飲食")
+        app.buttons["tankPeekEnter"].tap()
+        XCTAssertTrue(any("tankInsideFigures").waitForExistence(timeout: 30))
+        settledShot("277-深色-缸內頁")
+    }
+
+    func testPeekInLargeText() {
+        launch(extra: largeText)
+        openAquarium()
+        openPeek("居住")
+        XCTAssertTrue(wait("tankPeekName", contains: "居住缸"))
+        settledShot("278-大字-點缸小卡")
+        XCTAssertTrue(app.buttons["tankPeekEnter"].isHittable, "大字時進去看按得到")
     }
 }
