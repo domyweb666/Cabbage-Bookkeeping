@@ -94,16 +94,23 @@ final class AchievementsTests: XCTestCase {
         if label == "明細" { backToHome() } else { openMenu(label) }
     }
 
-    /// 設定頁「成就」那一列。大字時可能在畫面外，先捲到按得到。
+    /// 選單裡「成就」那一列（設定頁那列 2026-12-22 拿掉了）。選單還沒開就先打開；大字時可能在畫面外，先捲到按得到。
     private func achievementsRow() -> XCUIElement {
-        showTab("設定")
-        let row = app.buttons["achievementsRow"]
+        let row = app.buttons["menu_成就"]
+        if !row.exists {
+            backToHome()
+            for _ in 0..<3 {
+                menuButton.tap()
+                if row.waitForExistence(timeout: 5) { break }
+            }
+        }
         XCTAssertTrue(row.waitForExistence(timeout: 30))
-        scrollTo(row)
+        let menu = any("sideMenu")
+        for _ in 0..<4 where !row.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
         return row
     }
 
-    /// 從設定頁進成就頁。CI 的模擬器忙的時候第一下會被吃掉，還沒進去就再點一次。
+    /// 從選單進成就頁。CI 的模擬器忙的時候第一下會被吃掉，還沒進去就再點一次。
     private func openAchievements() {
         let row = achievementsRow()
         row.tap()
@@ -127,15 +134,15 @@ final class AchievementsTests: XCTestCase {
 
     // MARK: - 成就頁、詳情
 
-    /// 用了四個月的人第一次打開有成就的版本：以前做到的一次全給，不滑橫幅，設定頁那一列有小紅點。
+    /// 用了四個月的人第一次打開有成就的版本：以前做到的一次全給，不滑橫幅，選單那一列有小紅點。
     func testAchievementsPageAndDetail() {
         launch(demo: "steady", extra: ["-achievementBanner"])
         XCTAssertFalse(app.buttons["achievementBanner"].waitForExistence(timeout: 3), "第一次算不滑橫幅")
 
         let row = achievementsRow()
-        XCTAssertTrue(wait("achievementsRow", contains: "10／25"))
-        XCTAssertTrue(wait("achievementsRow", contains: "有新拿到的"))
-        shot("160-設定-成就那一列")
+        XCTAssertTrue(wait("menu_成就", contains: "10／25"))
+        XCTAssertTrue(wait("menu_成就", contains: "有新拿到的"))
+        shot("160-選單-成就那一列")
 
         row.tap()
         let summary = any("achievementsSummary")
@@ -170,11 +177,11 @@ final class AchievementsTests: XCTestCase {
         app.swipeUp(velocity: .slow)
         settledShot("162-成就頁-下半")
 
-        // 看過了，回設定頁小紅點收掉。
+        // 看過了，回主畫面再打開選單，小紅點收掉。
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["achievementsRow"].waitForExistence(timeout: 30))
+        let again = achievementsRow()
         let cleared = NSPredicate(format: "NOT (label CONTAINS %@)", "有新拿到的")
-        let expectation = XCTNSPredicateExpectation(predicate: cleared, object: app.buttons["achievementsRow"])
+        let expectation = XCTNSPredicateExpectation(predicate: cleared, object: again)
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed, "看過之後小紅點要收掉")
     }
 
@@ -224,7 +231,7 @@ final class AchievementsTests: XCTestCase {
     func testAchievementsInLargeText() {
         launch(demo: "steady", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         _ = achievementsRow()
-        shot("170-設定-成就那一列-大字")
+        shot("170-選單-成就那一列-大字")
         openAchievements()
         settledShot("171-成就頁-大字")
         openDetail("R04")

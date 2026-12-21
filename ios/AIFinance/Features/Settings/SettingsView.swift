@@ -74,9 +74,10 @@ struct SettingsView: View {
         .tint(Theme.accent)
     }
 
+    /// 這一區只剩帳本。常用分類、固定支出、存錢、成就在左上選單裡，多米 2026-12-22 說兩邊不要重複，設定頁的拿掉。
     private var appSection: some View {
         RowCard(Words.Settings.appSection) {
-            // 帳本放第一列（K6）：右邊寫現在這本，點進去換、新增、改名字、刪除。
+            // 右邊寫現在這本，點進去換、新增、改名字、刪除。
             NavigationLink {
                 LedgerListView()
             } label: {
@@ -86,36 +87,6 @@ struct SettingsView: View {
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("ledgersRow")
-            RowDivider()
-            NavigationLink {
-                CategoryPickerView(showsDone: false)
-            } label: {
-                VeggieRow(icon: "square.grid.2x2", title: Words.Categories.title, accessory: .push)
-            }
-            .buttonStyle(.row)
-            .accessibilityIdentifier("categoriesRow")
-            RowDivider()
-            NavigationLink {
-                FixedListView()
-            } label: {
-                VeggieRow(icon: "calendar.badge.clock", title: Words.Fixed.title, accessory: .push)
-            }
-            .buttonStyle(.row)
-            .accessibilityIdentifier("fixedRow")
-            RowDivider()
-            NavigationLink {
-                SavingsPage()
-            } label: {
-                VeggieRow(
-                    icon: "banknote", title: Words.Saving.title,
-                    value: Words.Saving.settingsValue(model.savings, today: model.today), accessory: .push
-                )
-            }
-            .buttonStyle(.row)
-            .accessibilityIdentifier("savingsRow")
-            // 成就放這一區最後一列（多米 2026-12-15）：是紀念品，不擠到上面每天會用的幾列。
-            RowDivider()
-            AchievementsEntry()
         }
     }
 

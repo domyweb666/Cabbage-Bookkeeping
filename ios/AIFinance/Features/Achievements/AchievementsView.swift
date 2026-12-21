@@ -136,39 +136,6 @@ struct AchievementsView: View {
     }
 }
 
-/// 設定頁「記帳」那一區的一列：成就，右邊寫「10／25」，有新拿到還沒看過的多一個小紅點。點了進成就頁。
-/// 左半邊用 VeggieRow（圖示和名稱跟別列對齊）；它的右邊放不了小紅點，所以右半邊自己排，間距照它的。
-struct AchievementsEntry: View {
-    private var center: AchievementCenter { .shared }
-
-    var body: some View {
-        let score = Words.Achievements.score(center.unlockedCount, of: Achievement.all.count)
-        NavigationLink {
-            AchievementsView()
-        } label: {
-            HStack(spacing: Gap.group) {
-                VeggieRow(icon: "rosette", title: Words.Achievements.title)
-                HStack(spacing: Gap.item) {
-                    if center.hasFresh {
-                        AchievementDot()
-                    }
-                    Text(score)
-                        .font(Typo.body.font.monospacedDigit())
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                Image(systemName: "chevron.right")
-                    .font(Typo.footnote.font.weight(.semibold))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .accessibilityHidden(true)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.row)
-        .accessibilityLabel(Words.Achievements.rowSpoken(score: score, hasNew: center.hasFresh))
-        .accessibilityIdentifier("achievementsRow")
-    }
-}
-
 /// 點一個成就出來的詳情（中等高度的視窗）：大圖章、名稱、條件，下面是拿到的日期或現在數到哪。
 struct AchievementDetailView: View {
     let achievement: Achievement

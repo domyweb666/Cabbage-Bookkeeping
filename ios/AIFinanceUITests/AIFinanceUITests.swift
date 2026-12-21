@@ -168,21 +168,10 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["categoriesDone"].waitForExistence(timeout: 30))
     }
 
+    /// 常用分類從左上選單進（設定頁那一列 2026-12-22 拿掉了，名字沿用）。
     private func openCategoriesFromSettings() {
-        showTab("設定")
-        let row = app.buttons["categoriesRow"]
-        XCTAssertTrue(row.waitForExistence(timeout: 30))
-        // 大字時一列很高，先捲到按得到再點；CI 的模擬器忙的時候剛推進設定頁的第一下也會被吃掉，還停在設定頁就再點，最多三次。
-        let first = app.buttons["pick_飲食"]
-        scrollTo(row)
-        for _ in 0..<3 {
-            if first.exists { break }
-            // 已經推進常用分類頁、只是還在載入時，設定那一列還在但被蓋住、點不到，這時只等不點（2026-11-26 CI 45818119916）。
-            guard waitHittable(row, timeout: 5) else { break }
-            row.tap()
-            if first.waitForExistence(timeout: 10) { break }
-        }
-        XCTAssertTrue(first.waitForExistence(timeout: 30))
+        openMenu("常用分類")
+        XCTAssertTrue(app.buttons["pick_飲食"].waitForExistence(timeout: 30))
     }
 
     private func waitHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
@@ -612,9 +601,7 @@ final class AIFinanceUITests: XCTestCase {
     // MARK: - 固定支出
 
     private func openFixed() {
-        showTab("設定")
-        XCTAssertTrue(app.buttons["fixedRow"].waitForExistence(timeout: 30))
-        app.buttons["fixedRow"].tap()
+        openMenu("固定支出")
         XCTAssertTrue(app.buttons["fixedAdd"].waitForExistence(timeout: 30))
     }
 

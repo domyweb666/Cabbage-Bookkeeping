@@ -271,7 +271,7 @@ private struct SideMenuPanel: View {
         }
     }
 
-    /// 右邊的小字。預算：還能花多少或超出多少，沒訂就不寫；對帳：這週對了沒，還沒對過不寫；成就：拿到幾個。
+    /// 右邊的小字。預算：還能花多少或超出多少，沒訂就不寫；對帳：這週對了沒，還沒對過不寫；成就：拿到幾個；存錢：存到哪。
     private func detail(of item: MenuItem) -> String? {
         switch item {
         case .budget:
@@ -282,6 +282,10 @@ private struct SideMenuPanel: View {
             return model.reconciledThisWeek ? Words.Reconcile.menuDone : Words.Reconcile.menuTodo
         case .achievements:
             return Words.Achievements.score(center.unlockedCount, of: Achievement.all.count)
+        case .savings:
+            // 原本寫在設定頁那一列的右邊，設定頁那列拿掉後搬來這裡。
+            guard !model.loadFailed else { return nil }
+            return Words.Saving.settingsValue(model.savings, today: model.today)
         default:
             return nil
         }

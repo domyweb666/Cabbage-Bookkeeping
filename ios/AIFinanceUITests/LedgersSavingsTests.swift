@@ -198,13 +198,17 @@ final class LedgersSavingsTests: XCTestCase {
 
     // MARK: - 存錢
 
-    /// 從設定開始存錢；還沒有收入時說怎麼開始算；記一筆收入後明細頁那一條跟著變。
+    /// 從選單開始存錢；還沒有收入時說怎麼開始算；記一筆收入後明細頁那一條跟著變。
     func testSavingsGoalFollowsIncome() {
         launch()
-        showTab("設定")
-        let entry = app.buttons["savingsRow"]
+        backToHome()
+        let entry = app.buttons["menu_存錢"]
+        for _ in 0..<3 {
+            menuButton.tap()
+            if entry.waitForExistence(timeout: 5) { break }
+        }
         XCTAssertTrue(entry.waitForExistence(timeout: 30))
-        XCTAssertTrue(wait("savingsRow", contains: "還沒開始"))
+        XCTAssertTrue(wait("menu_存錢", contains: "還沒開始"))
         entry.tap()
         let start = any("savingsStart")
         if !start.waitForExistence(timeout: 10), entry.exists { entry.tap() }

@@ -14,7 +14,8 @@ extension EnvironmentValues {
 ///   點了推進那一頁（預算、對帳是彈出視窗）。
 /// - 右上分析：直接推進分析頁。
 /// - 底部「記一筆」：彈出記一筆視窗，記下後回到主畫面。
-/// 開 app 自動彈記一筆（2026-11-27），離開超過 5 分鐘再回來也會彈；小工具、控制中心（baicai://entry）也是彈這個。
+/// 開 app 自動彈記一筆（2026-11-27）；退到背景再回來，不管隔多久也彈（多米 2026-12-22：每次打開都要）。
+/// 小工具、控制中心（baicai://entry）也是彈這個。
 struct RootView: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -27,11 +28,9 @@ struct RootView: View {
     @State private var showReconcile = false
     /// 對帳視窗按了「我想起來了，自己補記」：等對帳視窗收掉，再打開記一筆。
     @State private var entryAfterReconcile = false
-    /// 什麼時候退到背景。離開夠久再回來，當作「重新打開」，自動彈記一筆。
-    @State private var leftAt: Date?
-
-    /// 離開多久回來算重新打開。短短切去別的 app 看一下再回來，不打斷正在看的頁面。
-    private static let reopenAfter: TimeInterval = 5 * 60
+    /// 有沒有退到背景過。退過再回來就是「重新打開」，自動彈記一筆。
+    /// 只拉下通知中心、控制中心不算（那是 inactive，不是 background）。
+    @State private var wentToBackground = false
 
     var body: some View {
         NavigationStack(path: $route) {
@@ -76,23 +75,22 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
-                leftAt = Date()
+                wentToBackground = true
             case .active:
                 model.refreshToday()
                 // 問一次支援對話有沒有新回覆（還沒送過訊息就不連網）
                 Task { await SupportChatSetup.refreshUnread() }
-                if let leftAt, Date().timeIntervalSince(leftAt) >= Self.reopenAfter,
-                   AppConfig.current.autoEntry, !model.loadFailed {
+                if wentToBackground, AppConfig.current.autoEntry, !model.loadFailed {
                     EntryRequest.shared.ask()
                 }
-                leftAt = nil
+                wentToBackground = false
             default:
                 break
             }
         }
     }
 
-    /// 選單推進去的頁。這些頁原本在設定頁、分析頁裡的入口都還在，這裡是多一條近路。
+    /// 選單推進去的頁。常用分類、固定支出、存錢、成就只從選單進（設定頁不再重複放，2026-12-22）。
     @ViewBuilder
     private func page(_ target: MenuRoute) -> some View {
         switch target {
