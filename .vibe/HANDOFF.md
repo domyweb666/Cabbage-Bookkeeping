@@ -1,3 +1,16 @@
+# Handoff: 水族館第二段（地圖頁 A）寫完在本機，等第一段 CI 出來再推
+
+> 產出時間：2026-12-22 07:10｜分支 work/aquarium-pixel-1222（從 work/menu-entry-1222 開）
+
+- work/menu-entry-1222：CI run 50896130170 全綠，截圖看過（設定頁「記帳」只剩帳本、選單四項都在、存錢寫「還沒開始」）。沒併 main、沒出 TestFlight。
+- 第一段（像素魚，a5dc831 已 push）：CI run 50900175709 最後看是 in_progress（編譯過了、畫面測試在跑），結果還沒看、截圖還沒看。
+- 第二段（4e58de4，**只在本機、還沒 push、沒編譯過**）：`AquariumMapView.swift`、`AquariumMapParts.swift`、`TankPeekCard.swift`（點缸小卡，sheet 高 220）、`TankInsideView.swift`（缸內頁，新做的）、`Words+AquariumMap.swift`；`AquariumView.page` 換成地圖；`AquariumParts` 拿掉 TankCard／FixedTankCard／DeepTankCard 等；Theme 加 7 個 map 顏色；地圖素材 10 張 Map-*（`design/aquarium/make_map_assets.py`、總覽 `map_assets_contact.png`，海水 #6CCBDC、沙 #F1DCA6）。
+- 第二段下一步：第一段 CI 出來後 push、`gh workflow run ci.yml --ref work/aquarium-pixel-1222`，看截圖 220–234、265、273–278。子代理自己列的風險：`.navigationDestination(item:)` 掛在被推進來的頁、缸內頁 scaleEffect 放大像素、海面海浪對齊、小卡高度 220 含不含安全區、測試 `openPeek` 可能要多捲。
+- 第二段沒做：點魚跳出那一筆、金額大的魚大一號、從小卡調缸不會預選那一缸、Map-Bubble 沒用、地圖的清單式 VoiceOver。
+- 第三段還沒動。出 TestFlight、併 main 都要先問多米。
+
+---
+
 # Handoff: 水族館改像素＋地圖，多米選 A；第一段（像素魚）做到一半
 
 > 產出時間：2026-12-22 05:30｜分支 work/aquarium-pixel-1222（從 work/menu-entry-1222 開，還沒 push）
