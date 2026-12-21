@@ -1,3 +1,18 @@
+# Handoff: 水族館地圖頁 CI 綠；67 種小魚、小魚圖鑑、點魚反應已推，等 CI
+
+> 產出時間：2026-12-22 07:30｜分支 work/aquarium-pixel-1222（2db4a57，已 push，沒併 main、沒出 TestFlight）
+
+- CI run 50914559259（到 683c2a6：像素魚＋地圖頁 A）**全綠**，截圖 221、222、276 看過並傳給多米：海面小船燈塔、兩欄錯開的缸、固定缸礁石、深海都正常。缸內頁水位低時上半一大片空白，偏空。
+- 之後多米追加（都已提交 push，**還沒編譯過**，CI run 50928974776 在跑）：
+  - 每個支出分類一種記帳小魚，共 67 種（75155bc）：圖 `Fish-Small-<分類編號>`／`FishSheet-Small-<編號>`，腳本 `design/aquarium/make_small_fish.py`，魚名 `small_fish_species.json`，總覽 `small_fish_contact_1~3.png`。`AquariumArtMode.species(of:)` 挑圖；「這個月」那缸用 `model.monthSchool` 混養。
+  - 67 種進圖鑑＋第一次記某類跳小卡（`SmallFishDex.swift`、`SmallFishViews.swift`、`Words+AquariumSmallFish.swift`，截圖 283–286）。
+  - 缸內頁點魚轉一圈、缸下出資訊卡（`TankFishTap.swift`、`TankFishCard.swift`、`Words+AquariumTank.swift`、`LedgerModel.tankEntries(of:)`，截圖 279、280）。
+- 下一步：看 50928974776，紅的修；看截圖 276–286。子代理列的風險在各自回報裡（VoiceOver 環境值、`tankInside` id 改成容器後測試找不找得到、小卡高度 360、示範資料第 0 條魚的假設）。
+- 我提給多米「怎麼更有趣」的點子（還沒做、等他挑）：魚會長大、稀有色、月結放生加留一條紀念（最推這三個）；另有缸的狀態寫在魚身上、日夜、連續記帳漂流瓶、魚之間互動、超支魚翻肚。
+- 多米還沒回的：67 種裡弱的幾種要不要重畫、自編魚名要不要換真魚名、年底飼料用不完。
+
+---
+
 # Handoff: 水族館第二段（地圖頁 A）寫完在本機，等第一段 CI 出來再推
 
 > 產出時間：2026-12-22 07:10｜分支 work/aquarium-pixel-1222（從 work/menu-entry-1222 開）
