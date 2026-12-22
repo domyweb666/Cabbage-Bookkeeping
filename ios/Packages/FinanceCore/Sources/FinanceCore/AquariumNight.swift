@@ -142,7 +142,7 @@ public struct NightReveal: Hashable, Sendable {
 public enum AquariumNight {
     /// 有飼料、已經過了一晚、還沒算的那一晚。沒有就是 nil。
     public static func due(_ state: AquariumState, today: String) -> String? {
-        guard state.hasStarted, let fed = state.lastFedDay, fed < today, fed > (state.lastNight ?? "") else {
+        guard state.hasStarted, let fed = state.lastFedDay, today > fed, fed > (state.lastNight ?? "") else {
             return nil
         }
         return fed
