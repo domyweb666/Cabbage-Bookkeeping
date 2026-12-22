@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>白菜喊價試玩</title>
+<meta name="claude:search" content="白菜記帳的每週喊價網頁試玩版，像素風的省錢遊戲。每週選一類花費，喊一個守得住的金額，喊越低來的魚越大。過程中一筆一筆決定買或忍住，週四可以改喊一次，週末看魚有沒有留下來。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#0b3b4f;--mid:#125a70;--foam:#e9f7f4;--soft:#a9d3d6;--coral:#ff7d5e;--ink:#082b3a;--sand:#f0d9a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--foam);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sand);outline-offset:2px}h2:focus{outline:0}
+[hidden]{display:none!important}
+p,h1,h2{margin:0}
+main{max-width:1080px;margin:auto;padding:12px 16px 24px;display:grid;gap:12px 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+h1{font-size:20px;line-height:1.1;flex:1 1 auto}h2{font-size:20px;line-height:1.3}
+nav{display:flex;gap:8px}nav button,.quiet{background:var(--mid);border-radius:10px;padding:0 12px}
+#sea{border-radius:14px;overflow:hidden;background:var(--mid);align-self:start}
+#sea canvas{display:block;width:100%;image-rendering:pixelated}
+#meter{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;padding:10px 14px}
+#meter b{font-size:28px;line-height:1.2;font-weight:700}#meter span{color:var(--soft)}
+section{display:grid;gap:12px;align-content:start}
+.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pick button{background:var(--mid);border-radius:10px;padding:8px 4px;line-height:1.35}
+.pick small{display:block;font-size:13px;color:var(--soft)}
+.calls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.calls button{background:var(--mid);border-radius:12px;padding:8px 4px 10px;display:grid;justify-items:center;align-content:end;line-height:1.35}
+.calls canvas{width:72px;height:72px;image-rendering:pixelated}
+.calls b{font-size:20px}.calls small{font-size:13px;color:var(--soft)}
+[aria-pressed=true]{background:var(--foam)!important;color:var(--ink)}[aria-pressed=true] small{color:#35606e}
+button:disabled{opacity:.42;cursor:default}
+.known{background:var(--mid);border-radius:10px;padding:10px 14px}
+.main{background:var(--coral);color:#2a0d05;font-weight:700;font-size:18px;border-radius:12px;width:100%;min-height:54px;padding:0 16px}
+#want{background:var(--foam);color:var(--ink);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
+#want div:first-child{display:flex;justify-content:space-between;gap:12px;font-size:22px;font-weight:700;line-height:1.3}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#skip{background:var(--ink);color:var(--foam);font-weight:700;font-size:18px;border-radius:12px;min-height:54px}
+#patience{display:flex;align-items:center;gap:8px;color:var(--soft)}
+#patience i{width:16px;height:16px;border-radius:50%;border:2px solid var(--sand)}#patience i.on{background:var(--sand)}
+#rows{margin:0;padding:0;list-style:none;font-size:15px;color:var(--soft)}
+#rows li{display:flex;justify-content:space-between;gap:12px;padding:3px 0}#rows .burst{color:#ffb39f}
+dialog{width:min(560px,calc(100% - 24px));max-height:88dvh;overflow:auto;border:0;border-radius:16px;background:var(--foam);color:var(--ink);padding:20px}
+dialog::backdrop{background:rgba(4,24,33,.72)}
+dialog p{margin-top:8px}dialog .main,dialog .quiet{margin-top:16px;width:100%}dialog .quiet{background:#c9e6e4}
+#reveal{width:min(380px,calc(100% - 24px));text-align:center}#reveal canvas{width:192px;height:192px;image-rendering:pixelated}
+#reveal h2{font-size:28px;line-height:1.2}
+.hint{background:#d5ece9;border-radius:10px;padding:10px 12px;text-align:start}
+#book{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:12px}
+#book article{background:#d5ece9;border-radius:12px;padding:10px;line-height:1.4}
+#book canvas{display:block;width:64px;height:64px;image-rendering:pixelated}#book small{display:block;font-size:13px;color:#35606e}
+#weeks{margin:12px 0 0;padding:0;list-style:none}#weeks li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #b7d8d5}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}header{grid-column:1/-1}}
+</style></head><body>
+<main>
+<header><h1 id="date"></h1><nav><button id="openBook"></button><button id="openHelp">說明</button></nav></header>
+<div id="sea"><canvas id="tank" width="320" height="180" role="img" aria-label="魚缸，水是這週還能花的錢"></canvas><div id="meter" aria-live="polite"><b id="left"></b><span id="days"></span></div></div>
+<section id="panel">
+<div id="bidBox" hidden><section><h2>這週要守哪一類？</h2><div class="pick" id="pick"></div><p class="known" id="known"></p><h2>喊多少？</h2><div class="calls" id="calls"></div><button class="main" id="doBid"></button></section></div>
+<div id="weekBox" hidden><section><div id="want"><div><span id="wName"></span><span id="wAmount"></span></div><div class="two"><button class="main" id="buy">買</button><button id="skip">忍住</button></div></div><div id="patience"></div></section></div>
+<div id="recallBox" hidden><section><h2>週四了，要改喊嗎？</h2><p id="recallText"></p><div class="calls" id="recalls"></div><button class="main" id="doRecall"></button></section></div>
+<div id="countBox" hidden><section><h2>一週過完了</h2><p>跟錢包對帳，看魚有沒有留下來。</p><button class="main" id="doCount">對帳</button></section></div>
+<div id="endBtn" hidden><button class="main" id="showEnd">看這個月的結果</button></div>
+<ul id="rows" aria-label="這週的花費"></ul>
+</section>
+</main>
+<dialog id="reveal" aria-labelledby="rName"><canvas id="rFish" width="32" height="32"></canvas><h2 id="rName"></h2><p id="rText"></p><p class="hint" id="rHint"></p><button class="main" id="rOk">好</button></dialog>
+<dialog id="bookBox" aria-labelledby="bookTitle"><h2 id="bookTitle" tabindex="-1" autofocus></h2><div id="book"></div><button class="quiet" data-close>關閉</button></dialog>
+<dialog id="endBox" aria-labelledby="endTitle"><h2 id="endTitle"></h2><p id="endText"></p><ul id="weeks"></ul><p class="hint" id="endFish"></p><button class="main" id="nextMonth">開始下個月</button></dialog>
+<dialog id="helpBox" aria-labelledby="helpTitle"><h2 id="helpTitle">怎麼玩</h2><p>每週挑一類，喊一個你守得住的金額。喊得越低，來的魚越大。</p><p>想買的東西會一筆一筆跳出來，選買或忍住。缸裡的水就是還能花的錢。</p><p>忍一次少一格耐心，買一次補一格。耐心用完，下一樣會直接買下去。</p><p>週四可以改喊一次。週末對帳，沒超過魚就留下來，超過牠就游走，不扣東西。</p><p class="hint">花費都是編的。耐心只有試玩版有，用來代替真的想買的心情。進度只存在這個瀏覽器。</p><button class="quiet" id="reset">從頭開始</button><button class="main" data-close>開始玩</button></dialog>
+<script src="rules.js"></script>
+<script>{
+const R=Rules,$=i=>document.getElementById(i),KEY="baicai-bid-play-1",still=matchMedia("(prefers-reduced-motion:reduce)");
+const ORDER=[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>"D"+String(n).padStart(2,"0")).concat("F02","F03","V01","V02","V03");
+const SMALL_Y=ORDER.length*64,DECOR_Y=SMALL_Y+128,W=320,H=180,SAND=14,WEEKDAY="一二三四五六日",SHADE="#0b3b4f",SIZES=[40,60,84];
+const money=n=>n.toLocaleString("en-US")+" 元";
+const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const sheet=new Image(),swim=new Map();
+let g=R.newGame(Date.now()),pick=null,call=0,result=null,level=1,floats=[],tick=0,leaving=0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(g))}catch{}};
+
+// 影子：把圖畫到暫存畫布再整片塗色
+const tmp=make("canvas");tmp.width=tmp.height=32;const tc=tmp.getContext("2d");
+function big(c,id,dir,flap,x,y,size,shade,alpha=1){
+  const sy=ORDER.indexOf(id)*64+flap*32;c.imageSmoothingEnabled=false;
+  tc.globalCompositeOperation="source-over";tc.clearRect(0,0,32,32);tc.drawImage(sheet,dir*32,sy,32,32,0,0,32,32);
+  if(shade){tc.globalCompositeOperation="source-in";tc.fillStyle=shade;tc.fillRect(0,0,32,32)}
+  c.globalAlpha=alpha;c.drawImage(tmp,x,y,size,size);c.globalAlpha=1;
+}
+function mover(key,size){
+  let m=swim.get(key);
+  if(!m){m={x:Math.random()*(W-size),y:Math.random(),dir:Math.random()<.5?0:12,v:.15+Math.random()*.2,p:Math.random()*9};m.goal=m.dir;swim.set(key,m)}
+  if(still.matches)return m;
+  if(m.dir!==m.goal){m.wait=(m.wait||0)+1;if(m.wait%5===0)m.dir=(m.dir+1)%24}
+  else{m.x+=m.dir===0?m.v:-m.v;if(m.x>W-size)m.goal=12;else if(m.x<0)m.goal=0}
+  return m;
+}
+const target=()=>g.stage==="bid"||g.stage==="end"||!g.cap?1:Math.max(0,(g.cap-g.spent)/g.cap);
+function drawTank(){
+  const c=$("tank").getContext("2d");c.imageSmoothingEnabled=false;
+  level=still.matches?target():level+(target()-level)*.06;
+  const depth=Math.max(20,Math.round(level*(H-SAND-16))),top=H-SAND-depth;
+  c.fillStyle="#cfe9e6";c.fillRect(0,0,W,H);
+  c.fillStyle="#3fa3b4";c.fillRect(0,top,W,depth);c.fillStyle="#358fa3";c.fillRect(0,top+Math.round(depth*.55),W,depth);
+  c.fillStyle="#d9f6f2";for(let x=0;x<W;x+=6)c.fillRect(x,top+((x/6+Math.floor(tick/24))%2),6,2);
+  c.fillStyle="#f0d9a0";c.fillRect(0,H-SAND,W,SAND);c.fillStyle="#d9bb78";for(let x=3;x<W;x+=13)c.fillRect(x,H-SAND+4+(x%4),3,1);
+  [[0,10],[3,92],[1,214],[0,276]].forEach(([d,x])=>c.drawImage(sheet,d*32,DECOR_Y,32,32,x,H-SAND-28,32,32));
+  const flap=m=>Math.floor((tick+m.p*8)/16)%2,yOf=(m,s)=>{const lo=top+2,hi=H-SAND-s+4;return Math.round(hi<=lo?hi:lo+m.y*(hi-lo))};
+  g.rows.filter(r=>r.how!=="skip").slice(-10).forEach((r,i)=>{const s=r.amount>=300?32:r.amount>=120?24:16,m=mover("s"+r.day+r.name,s);
+    c.drawImage(sheet,m.dir*16,SMALL_Y+R.TANKS.findIndex(t=>t.id===g.tank)*32+flap(m)*16,16,16,Math.round(m.x),yOf(m,s),s,s)});
+  Object.keys(g.seen).forEach(id=>{const m=mover(id,32);if(id==="F02")m.y=1;big(c,id,m.dir,flap(m),Math.round(m.x),yOf(m,32),32)});
+  // 喊來的那條：越接近週末影子越清楚
+  const id=g.stage==="bid"?pick&&R.tankOf(pick).fish[call]:["week","recall","count"].includes(g.stage)?R.tankOf(g.tank).fish[g.call]:null;
+  if(id){const n=g.stage==="bid"?call:g.call,s=Math.max(24,Math.min(SIZES[n],depth+4)),m=mover("shadow",s),over=g.stage!=="bid"&&g.spent>g.cap;
+    leaving=over?Math.min(1,leaving+.01):0;const day=g.stage==="bid"?1:(R.now(g)||{day:7}).day;
+    big(c,id,m.dir,flap(m),Math.round(m.x),H-SAND-s+4,s,SHADE,(over?.3*(1-leaving):.35+day*.07))}
+  c.font='700 14px "Noto Sans TC",sans-serif';c.textAlign="center";c.fillStyle="#082b3a";
+  floats=floats.filter(f=>++f.t<80);floats.forEach(f=>{c.globalAlpha=Math.min(1,(80-f.t)/30);c.fillText(f.text,W/2+f.dx,Math.max(18,top+34-f.t*.35));c.globalAlpha=1});
+}
+function frame(){tick++;drawTank();
+  if($("reveal").open&&result){const c=$("rFish").getContext("2d"),id=result.id||R.tankOf(result.tank).fish[result.call];c.clearRect(0,0,32,32);big(c,id,still.matches?0:Math.floor(tick/8)%24,Math.floor(tick/16)%2,0,0,32,result.id?null:"#7fb0b4")}
+  requestAnimationFrame(frame)}
+const splash=list=>list.forEach((e,i)=>floats.push({text:"-"+e.amount,t:-i*14,dx:(i%3-1)*48}));
+
+function callCards(box,tank,now,choose){
+  $(box).replaceChildren(...R.CALLS.map((k,i)=>{const id=R.tankOf(tank).fish[i],b=make("button"),c=make("canvas"),cap=box==="calls"?R.limit(g,tank,i):g.caps[i];
+    c.width=c.height=32;const s=[16,23,32][i];big(c.getContext("2d"),id,0,0,(32-s)/2,(32-s)/2,s,g.seen[id]?null:i===now?"#35606e":"#7fb0b4");
+    b.setAttribute("aria-pressed",String(i===now));b.disabled=box==="recalls"&&g.spent>cap;
+    b.append(c,make("b","",cap.toLocaleString("en-US")),make("small","",g.seen[id]?R.FISH[id]:k.name));b.onclick=()=>{choose(i);$(box).children[i].focus()};return b}));
+}
+let again=0;
+// 原本喊的已經超過了，就先幫忙選還守得住的那一級
+const firstPick=()=>g.spent<=g.caps[g.call]?g.call:g.spent<=g.caps[1]&&g.call>1?1:g.spent<=g.caps[0]?0:g.call;
+function draw(){
+  save();const s=g.stage,e=R.now(g);
+  $("date").textContent=g.month>1?`第 ${g.month} 月，第 ${g.week} 週`:`第 ${g.week} 週，共 4 週`;$("openBook").textContent=`圖鑑 ${Object.keys(g.seen).length}/${Object.keys(R.FISH).length}`;
+  $("bidBox").hidden=s!=="bid";$("weekBox").hidden=s!=="week";$("recallBox").hidden=s!=="recall";$("countBox").hidden=s!=="count";$("endBtn").hidden=s!=="end";
+  if(s==="bid"){
+    if(!pick||!R.canPick(g,pick))pick=R.TANKS.find(t=>R.canPick(g,t.id)).id;
+    const u=R.usual(g,pick),p=R.plan(g,pick);save();
+    $("left").textContent="喊越低，魚越大";$("days").textContent=`平常一週花 ${money(u)}`;
+    $("pick").replaceChildren(...R.TANKS.map(t=>{const b=make("button","",t.name),ok=R.canPick(g,t.id);b.disabled=!ok;b.setAttribute("aria-pressed",String(t.id===pick));b.append(make("small","",ok?"平常 "+R.usual(g,t.id).toLocaleString("en-US"):"上週守過"));b.onclick=()=>{pick=t.id;swim.delete("shadow");draw();$("pick").children[R.TANKS.indexOf(t)].focus()};return b}));
+    $("known").textContent=`這週已經知道的事：週${WEEKDAY[p.day-1]}有「${p.name}」，大約 ${money(p.amount)}。`;
+    callCards("calls",pick,call,i=>{call=i;swim.delete("shadow");draw()});
+    $("doBid").textContent=`喊 ${money(R.limit(g,pick,call))}`;
+  }else if(s==="end"){$("left").textContent="這個月過完了";$("days").textContent=""}
+  else{
+    const l=g.cap-g.spent,day=e?e.day:7;
+    $("left").textContent=l<0?`超過 ${money(-l)}`:`還能花 ${money(l)}`;
+    $("days").textContent=s==="count"||s==="counted"?`喊了 ${money(g.cap)}`:`週${WEEKDAY[day-1]}，含今天剩 ${8-day} 天`;
+  }
+  if(s==="week"&&e){$("wName").textContent=e.name;$("wAmount").textContent=money(e.amount);
+    $("patience").replaceChildren(make("span","","耐心"),...[0,1,2].map(i=>make("i",i<g.patience?"on":"")),make("span","",g.patience===1?"再忍一次，下一樣會直接買":""));
+    $("patience").setAttribute("aria-label",`耐心剩 ${g.patience} 格`)}
+  if(s==="recall"){
+    $("recallText").textContent=g.spent>g.caps[0]?`三天花了 ${money(g.spent)}，三種都超過了。這週就當記帳，下週再來。`:`前三天花了 ${money(g.spent)}，後面還有四天，週末通常花比較多。`;
+    callCards("recalls",g.tank,again,i=>{again=i;draw()});
+    $("doRecall").textContent=again===g.call?"照原本的":`改喊 ${money(g.caps[again])}`;
+  }
+  $("rows").replaceChildren(...(s==="bid"||s==="end"?[]:g.rows.slice().reverse().map(r=>{const li=make("li",r.how);li.append(make("span","",`週${WEEKDAY[r.day-1]} ${r.name}${r.how==="burst"?"，忍太久直接買了":""}`),make("span","",r.how==="skip"?"忍住了":money(r.amount)));return li})));
+}
+const step=auto=>{if(g.stage==="recall")again=firstPick();splash(auto);draw()};
+$("doBid").onclick=()=>{R.bid(g,pick,call);swim.clear();step(R.run(g));scrollTo({top:0})};
+$("buy").onclick=()=>{const e=R.now(g);step([e,...R.choose(g,true)])};
+$("skip").onclick=()=>step(R.choose(g,false));
+$("doRecall").onclick=()=>{if(again!==g.call)swim.delete("shadow");step(R.recall(g,again))};
+$("doCount").onclick=()=>{
+  result=R.count(g);if(!result)return;const r=result,gap=Math.abs(r.cap-r.spent),want=R.FISH[R.tankOf(r.tank).fish[r.call]];
+  $("rName").textContent=r.win?`${want}留下來了`:"牠游走了";
+  $("rText").textContent=r.win?`喊 ${money(r.cap)}，花了 ${money(r.spent)}，還剩 ${money(gap)}。`:`喊 ${money(r.cap)}，花了 ${money(r.spent)}，差 ${money(gap)}。`;
+  const bought=g.rows.filter(x=>x.how==="burst"||x.how==="buy").sort((a,b)=>b.amount-a.amount)[0],kept=g.rows.filter(x=>x.how==="skip").reduce((a,b)=>a+b.amount,0);
+  $("rHint").textContent=r.id==="F02"?"缸裡空出一個位子，寄居蟹搬進來了。":r.win?`這週忍住了 ${money(kept)}。`:bought?`這週最大的一筆是「${bought.name}」，${money(bought.amount)}。`:"";$("rHint").hidden=!$("rHint").textContent;
+  draw();$("reveal").showModal()};
+$("rOk").onclick=()=>$("reveal").close();
+$("reveal").addEventListener("close",()=>{result=null;R.next(g);pick=null;call=0;swim.clear();draw();if(g.stage==="end")showEnd()});
+function showEnd(){
+  const rows=R.monthRows(g),wins=R.monthWins(g),diff=rows.reduce((a,r)=>a+r.usual-r.spent,0);
+  $("endTitle").textContent=`第 ${g.month} 個月，四週守住 ${wins} 週`;$("endText").textContent=diff>=0?`喊價的那幾類，比平常少花 ${money(diff)}。`:`喊價的那幾類，比平常多花 ${money(-diff)}。`;
+  $("weeks").replaceChildren(...rows.map(r=>{const li=make("li");li.append(make("span","",`第 ${r.week} 週 ${R.tankOf(r.tank).name}，喊 ${r.cap.toLocaleString("en-US")}，花 ${r.spent.toLocaleString("en-US")}`),make("b","",r.win?"守住":"沒守住"));return li}));
+  $("endFish").textContent=wins>=3?"守住三週以上，翻車魚來了。":"一個月守住三週，翻車魚就會來。";$("endBox").showModal()}
+$("showEnd").onclick=showEnd;
+$("nextMonth").onclick=()=>{R.nextMonth(g);$("endBox").close();draw()};
+$("openBook").onclick=()=>{$("bookTitle").textContent=`圖鑑，見過 ${Object.keys(g.seen).length} 種`;
+  const how={F02:"第一次沒守住時搬進來",V03:"一個月守住三週"};
+  R.TANKS.forEach(t=>t.fish.forEach((id,i)=>how[id]=`${t.name}，喊${["小","中","大"][i]}的`));
+  $("book").replaceChildren(...R.TANKS.flatMap(t=>t.fish).concat("V03","F02").map(id=>{const a=make("article"),c=make("canvas"),n=g.seen[id];c.width=c.height=32;big(c.getContext("2d"),id,0,0,0,0,32,n?null:"#7fb0b4");
+    a.append(c,make("b","",n?R.FISH[id]:"還沒來"),make("small","",how[id]),make("small","",n>1?`來過 ${n} 次`:""));return a}));$("bookBox").showModal()};
+$("openHelp").onclick=()=>$("helpBox").showModal();
+$("reset").onclick=e=>{if(e.target.dataset.sure){g=R.newGame(Date.now());pick=null;call=0;swim.clear();delete e.target.dataset.sure;e.target.textContent="從頭開始";$("helpBox").close();draw()}else{e.target.dataset.sure=1;e.target.textContent="進度會清掉，再按一次確定"}};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({g}));
+function start(d){let old=d&&d.g;if(!old)try{old=JSON.parse(localStorage.getItem(KEY))}catch{}
+  const fresh=!(old&&old.v===1);if(!fresh)g=old;
+  if(g.stage==="counted")R.next(g);again=g.stage==="recall"?firstPick():0;
+  sheet.onload=()=>{draw();requestAnimationFrame(frame);if(fresh)$("helpBox").showModal()};sheet.src="sprites.png"}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}</script></body></html>
