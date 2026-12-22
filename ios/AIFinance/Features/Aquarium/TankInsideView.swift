@@ -201,6 +201,10 @@ private struct TankInsideGlass: View {
                     hasWaterLine: status.hasBudget
                 )
                     .frame(maxHeight: .infinity, alignment: .top)
+                // 水位以上空的那一截寫上還能花多少（多米 2026-12-22）。花超過了、沒訂預算就不寫。
+                TankInsideRoom(status: status, airHeight: water * (1 - waterLevel) - frameWidth)
+                    .padding(.top, frameWidth)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 floor
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -232,6 +236,40 @@ private struct TankInsideGlass: View {
             Theme.mapSand
                 .frame(height: sandHeight)
                 .accessibilityHidden(true)
+        }
+    }
+}
+
+extension Theme.Part {
+    /// 缸內頁水位以上至少空這麼高，才放得下「還能花」那兩行。
+    static let insideRoomMin: CGFloat = 72
+}
+
+/// 缸內頁水位以上空的那一截：中間寫「還能花」和數字。空的那截越大，就是還能花越多。
+/// 上面那一條已經念過這個數字，這裡讀螢幕不念；點不到，不擋點魚。
+private struct TankInsideRoom: View {
+    let status: TankStatus
+    /// 空的那一截多高（外框以下、水面以上）。
+    let airHeight: CGFloat
+
+    var body: some View {
+        if status.hasBudget, status.left > 0, airHeight >= Theme.Part.insideRoomMin {
+            VStack(spacing: Gap.tight) {
+                Text(Words.Aquarium.insideLeft)
+                    .font(Typo.subheadline.font)
+                    .foregroundStyle(Theme.secondaryText)
+                Text(Money.grouped(status.left))
+                    .font(Typo.title1.font.monospacedDigit())
+                    .foregroundStyle(Theme.accentStrong)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity)
+            .frame(height: airHeight)
+            // 字級固定：這一截的高是照水位算的，字跟著放大會擠出去。上面那一條的數字會跟著放大。
+            .dynamicTypeSize(DynamicTypeSize.large)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 }
