@@ -1,6 +1,6 @@
-# Handoff: 水族館像素版全部功能 CI 綠（run 50965074234），等多米真機前先決定要不要併 main
+# Handoff: 水族館像素版併進 main，TestFlight 0.2.0（17）已上傳，等多米真機
 
-> 2026-12-22 深夜。分支 work/aquarium-pixel-1222，沒併 main、沒出 TestFlight（都要先問多米）。
+> 2026-12-22 深夜。main 在 4763e94（work/aquarium-pixel-1222 快轉併入，含 work/menu-entry-1222）。TestFlight run 50991285957 成功；15、16 兩次是 GitHub 的 macOS 機器排不到被取消，沒跑到。真機清單在 docs/TESTFLIGHT_CHECKLIST.md 的「水族館像素版」。
 
 - CI 綠的範圍（b18fd90）：67 種記帳小魚一對一、小魚圖鑑、點魚資訊卡、魚會長大（同類 10 筆中、30 筆大）、稀有色（二十分之一，畫面測試要帶 -rareFish 才有）、首頁小魚缸換像素魚、缸內頁佈景與泡泡、水位以上寫「還能花」。
 - 之後多一筆沒驗過：缸內頁礁石從 3 倍縮成 2 倍、往左移（TankInsideScenery.swift），原本佔半個缸寬、會擋魚。
