@@ -3,6 +3,8 @@ import SwiftUI
 
 // 主畫面總額卡下面那一條小魚缸（白菜水族館，多米 2026-12-20）。點整條去水族館頁。
 // 每一缸只有水位、幾條小魚、分類名；好擠、滿出來了右上角多一個淡橘小記號。
+// 小魚跟水族館用同一套像素圖（多米 2026-12-22）：一類一缸的畫那一類的魚，「這個月」那一缸照各類筆數混著放。
+// 這裡不畫長大和稀有色，那些進水族館才看得到。
 // 平常完全不動（省電），只有記下、刪掉、剛超出那一下才有一段過場（零件在 AquariumFeel.swift）。
 
 extension Theme.Part {
@@ -14,6 +16,10 @@ extension Theme.Part {
     static let stripSurface: CGFloat = 1
     static let stripFishWidth: CGFloat = 14
     static let stripFishHeight: CGFloat = 8
+    /// 像素小魚：16×16 的圖照原大小畫（一格一點）。
+    static let stripPixelFish: CGFloat = 16
+    /// 像素小魚排位置時算多高（圖的上下有留白，魚身沒有 16 那麼高）。
+    static let stripPixelFishBody: CGFloat = 12
     /// 一個小缸最多畫幾條。再多就看不清楚了，幾筆看水族館頁。
     static let stripFishMax = 5
     /// 好擠、滿出來了的小記號底下那個圓。
@@ -113,6 +119,7 @@ private struct StripStress: Equatable {
 /// 一個小缸。
 private struct StripTank: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(LedgerModel.self) private var model
 
     let status: TankStatus
     /// 剛記下、要游進來的那一筆。
@@ -131,6 +138,26 @@ private struct StripTank: View {
     private var color: Color { status.category.map { Theme.tint($0.tint) } ?? Theme.accent }
 
     private var fishCount: Int { min(status.fishCount, Theme.Part.stripFishMax) }
+
+    /// 每條魚是哪一張像素圖。空的就是沒有圖，照舊畫色塊。
+    private var arts: [String] {
+        if let category = status.category {
+            guard let art: String = AquariumArtMode.still(of: category) else { return [] }
+            return [art]
+        }
+        var list: [String] = []
+        for category in model.monthSchool(limit: Theme.Part.stripFishMax) {
+            guard let art: String = AquariumArtMode.still(of: category) else { return [] }
+            list.append(art)
+        }
+        return list
+    }
+
+    /// 第幾條魚的圖。
+    private func art(_ index: Int, in arts: [String]) -> String? {
+        guard !arts.isEmpty else { return nil }
+        return arts[max(0, index) % arts.count]
+    }
 
     /// 停在缸裡的。剛記下的那一條另外畫（它要游進來），所以先少畫一條。
     private var restingCount: Int { arriving == nil ? fishCount : max(0, fishCount - 1) }
@@ -180,35 +207,37 @@ private struct StripTank: View {
 
     /// 魚不跟著缸的圓角切：剛記下的那條要從缸底下面游上來，看得到它進來。
     private var fishes: some View {
-        GeometryReader { geo in
+        let arts: [String] = self.arts
+        let isPixel: Bool = !arts.isEmpty
+        return GeometryReader { geo in
             ForEach(0 ..< restingCount, id: \.self) { index in
-                StripFish(color: color)
-                    .position(spot(index, width: geo.size.width))
+                StripFish(color: color, art: art(index, in: arts))
+                    .position(spot(index, width: geo.size.width, isPixel: isPixel))
                     .transition(.identity)
             }
             if let arriving, fishCount > 0 {
-                StripFish(color: color)
+                StripFish(color: color, art: art(fishCount - 1, in: arts))
                     .modifier(SwimIn())
-                    .position(spot(fishCount - 1, width: geo.size.width))
+                    .position(spot(fishCount - 1, width: geo.size.width, isPixel: isPixel))
                     // 連著記兩筆時，第二條也要重新游一次。
                     .id(arriving)
                     .transition(.identity)
             }
             ForEach(leaving, id: \.self) { _ in
-                StripFish(color: color)
+                StripFish(color: color, art: art(fishCount, in: arts))
                     .modifier(SwimAway())
-                    .position(spot(fishCount, width: geo.size.width))
+                    .position(spot(fishCount, width: geo.size.width, isPixel: isPixel))
                     .transition(.identity)
             }
         }
     }
 
     /// 第幾條魚的中心點。超過位置數的都算最後一個位置。
-    private func spot(_ index: Int, width: CGFloat) -> CGPoint {
+    private func spot(_ index: Int, width: CGFloat, isPixel: Bool) -> CGPoint {
         let spots = Theme.Part.stripSpots
         let place = spots[min(max(0, index), spots.count - 1)]
         let depth = max(waterHeight, Theme.Part.stripWaterMin)
-        let height = Theme.Part.stripFishHeight
+        let height: CGFloat = isPixel ? Theme.Part.stripPixelFishBody : Theme.Part.stripFishHeight
         let room = max(0, depth - height * 1.5)
         return CGPoint(x: width * place.x, y: Theme.Part.stripTank - height * 0.75 - room * place.y)
     }
@@ -230,14 +259,22 @@ private struct StripTank: View {
     }
 }
 
-/// 一條小魚，頭朝右。只是記號，不是圖鑑裡的哪一種魚。
+/// 一條小魚，頭朝右。有像素圖就畫那個分類的記帳小魚，沒有就畫色塊。
 private struct StripFish: View {
     let color: Color
+    let art: String?
 
     var body: some View {
-        StripFishShape()
-            .fill(color)
-            .frame(width: Theme.Part.stripFishWidth, height: Theme.Part.stripFishHeight)
+        if let art {
+            Image(art)
+                .interpolation(.none)
+                .resizable()
+                .frame(width: Theme.Part.stripPixelFish, height: Theme.Part.stripPixelFish)
+        } else {
+            StripFishShape()
+                .fill(color)
+                .frame(width: Theme.Part.stripFishWidth, height: Theme.Part.stripFishHeight)
+        }
     }
 }
 

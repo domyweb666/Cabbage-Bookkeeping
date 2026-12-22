@@ -400,6 +400,12 @@ enum AquariumArtMode {
         return nil
     }
 
+    /// 這個分類的記帳小魚的側面圖（16×16，頭朝右，名字是 Fish-Small-分類編號）。對不到就回 nil。
+    static func still(of category: TxCategory?) -> String? {
+        guard let sheet: String = species(of: category) else { return nil }
+        return sheet.replacingOccurrences(of: "FishSheet-Small-", with: "Fish-Small-")
+    }
+
     /// 每一組帶頭的大分類編號。
     private static let groupHead: [String: Int] = [
         "吃喝": 1, "交通": 2, "購物": 3, "住家": 5, "玩樂": 6,
