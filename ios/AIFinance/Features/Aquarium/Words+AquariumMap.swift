@@ -21,8 +21,8 @@ extension Words.Aquarium {
     static let insideLeft = "還能花"
     static let insideOver = "超出"
 
-    /// 缸內頁「還能花」那一格的數字：超出時寫超出多少，不寫負的。
-    static func insideLeftFigure(_ tank: TankStatus) -> String {
+    /// 缸內頁「超出」那一格的數字，不寫負的。
+    static func insideOverFigure(_ tank: TankStatus) -> String {
         Money.grouped(abs(tank.left))
     }
 

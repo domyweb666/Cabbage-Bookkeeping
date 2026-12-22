@@ -2,55 +2,50 @@ import CoreGraphics
 import FinanceCore
 import Foundation
 
-// 記帳小魚會長大、偶爾是稀有色（多米 2026-12-22）。規則都在這一個檔，數字要改就改這裡。
-// - 長大：看那個分類全部時間累積記了幾筆支出（SmallFishDex 數好的），1 到 9 筆小、10 到 29 筆中、30 筆以上大。
+// 記帳小魚照金額畫大小、偶爾是稀有色（多米 2026-12-22）。規則都在這一個檔，數字要改就改這裡。
+// - 大小：看那一筆花了多少。不照金額直接放大，不然一萬的房租會是五十塊飲料的兩百倍大，所以分四階。
+//   門檻是固定的金額，不跟別筆比，同一條魚不會因為又記了別筆就變大變小。
 // - 稀有色：每一筆帳從自己的 id 算，二十條裡大約一條。算法是固定的（FNV-1a），同一筆每次開 app 都一樣。
 //   不能用 Swift 內建的 hashValue／Hasher：那個每次啟動的種子不同。
-// 這裡只有算法，不碰畫面、不碰 SmallFishDex，哪裡都能叫。
+// 這裡只有算法，不碰畫面，哪裡都能叫。
 
 enum SmallFishRules {
-    /// 同一類累積記到幾筆長成中的。
-    static let mediumAt: Int = 10
-    /// 同一類累積記到幾筆長成大的。
-    static let largeAt: Int = 30
+    /// 花到多少畫成中的、大的、特大的。不到 200 是小的。
+    static let mediumFrom: Int = 200
+    static let largeFrom: Int = 1_000
+    static let hugeFrom: Int = 5_000
     /// 幾條裡有一條是稀有色。
     static let rareOneIn: UInt64 = 20
     /// 地圖上的小缸（還有調缸視窗那一缸）最大只畫到幾倍：缸才 96 點高，12 條都畫 2 倍會擠成一團。
-    /// 缸內頁照實畫到 2 倍。
+    /// 缸內頁照實畫到 2.5 倍。
     static let mapScaleCap: CGFloat = 1.5
     /// 稀有色那張圖的名字：一般版的名字後面接這個（Fish-Small-3-Rare、FishSheet-Small-3-Rare）。
     static let rareSuffix: String = "-Rare"
 
-    /// 長到哪一階。
+    /// 畫成哪一階。
     enum Size: Int {
         case small
         case medium
         case large
+        case huge
 
-        /// 缸裡畫成幾倍。像素圖一格 16 顆，這三個倍數在 2x、3x 螢幕上一顆像素都是整數個點。
+        /// 缸裡畫成幾倍。
         var scale: CGFloat {
             switch self {
             case .small: return 1
             case .medium: return 1.5
             case .large: return 2
+            case .huge: return 2.5
             }
         }
     }
 
-    /// 累積記了幾筆是哪一階。
-    static func size(count: Int) -> Size {
-        if count >= largeAt { return .large }
-        if count >= mediumAt { return .medium }
+    /// 這個金額是哪一階。
+    static func size(amount: Int) -> Size {
+        if amount >= hugeFrom { return .huge }
+        if amount >= largeFrom { return .large }
+        if amount >= mediumFrom { return .medium }
         return .small
-    }
-
-    /// 離下一階還差幾筆。已經最大了回 nil。
-    static func toNext(count: Int) -> Int? {
-        switch size(count: count) {
-        case .small: return max(1, mediumAt - count)
-        case .medium: return max(1, largeAt - count)
-        case .large: return nil
-        }
     }
 
     // MARK: - 稀有色
@@ -98,6 +93,6 @@ enum SmallFishRules {
 struct TankSmallFish {
     /// 轉身圖的名字。nil 就用共用的灰階小魚，乘上分類的顏色。
     let sheet: String?
-    /// 畫成幾倍（1、1.5、2）。
+    /// 畫成幾倍（1、1.5、2、2.5）。
     let scale: CGFloat
 }

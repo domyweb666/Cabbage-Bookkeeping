@@ -6,7 +6,7 @@ import UIKit
 // 1. 圖鑑頁最下面那一區（SmallFishSection）：照分類的分組一段一段排，67 格。
 // 2. 第一次記某個分類時跳的小卡（SmallFishMetCard），由掛在最外層的 smallFishHost() 決定什麼時候出。
 // 遇到哪幾種、哪幾種遇過稀有色、每一種記了幾筆由 SmallFishDex 算好，這裡只讀，不掃紀錄。
-// 圖鑑的格子多寫現在多大、再幾筆長大；遇過稀有色的那一格換成稀有色的圖，右上角多一個小記號。
+// 圖鑑的格子多寫那一類記過幾筆；遇過稀有色的那一格換成稀有色的圖，右上角多一個小記號。
 
 extension Theme.Part {
     /// 圖鑑格子裡的記帳小魚：16×16 的圖放大 3 倍。
@@ -21,7 +21,7 @@ extension Theme.Part {
     /// 圖鑑那一區一排幾格；字放很大時幾格。
     static let smallFishColumns: Int = 4
     static let smallFishColumnsLarge: Int = 2
-    /// 格子裡「中．再 12 筆長大」那一行放不下時，字最多縮到原本的幾成。
+    /// 格子裡「記過 18 筆」那一行放不下時，字最多縮到原本的幾成。
     static let smallFishNoteShrink: CGFloat = 0.7
 }
 
@@ -143,7 +143,7 @@ struct SmallFishSection: View {
     }
 
     /// 一格：魚、魚名（還沒遇到是「？」）、一行小字（分類名，還沒遇到是「記一筆〇〇」）。
-    /// 遇到的再多一行：現在多大、再幾筆長大（「中．再 12 筆長大」）。遇過稀有色的換成稀有色的圖，右上角一個小記號。
+    /// 遇到的再多一行：那一類記過幾筆。遇過稀有色的換成稀有色的圖，右上角一個小記號。
     @ViewBuilder
     private func cell(_ category: TxCategory) -> some View {
         if let number = category.number {
@@ -173,7 +173,7 @@ struct SmallFishSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if met {
                     // 一排四格，一格只有七十幾點寬：放不下時字縮一點，不折成兩行。
-                    Text(Words.SmallFish.sizeLine(count))
+                    Text(Words.SmallFish.countLine(count))
                         .font(Typo.caption.font.monospacedDigit())
                         .foregroundStyle(Theme.accentStrong)
                         .lineLimit(1)

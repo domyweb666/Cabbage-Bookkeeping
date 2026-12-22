@@ -8,7 +8,7 @@ import SwiftUI
 /// animated：魚要不要慢慢左右游。減少動態時一律不游。
 /// entries、touch、onFish 只有缸內頁會給（點魚）：entries 是每條記帳小魚對到的那一筆帳，第 i 條就是第 i 筆；
 /// onFish 有給，魚才點得到，點了會轉一圈；touch 是一條魚點得到的範圍多大（缸被放大時外面要先除掉倍數）。
-/// 記帳小魚會長大、偶爾是稀有色（SmallFishGrowth.swift）：同一類累積記得多的畫大一點，游的範圍跟著縮，不會游出缸外。
+/// 記帳小魚照金額畫大小、偶爾是稀有色（SmallFishGrowth.swift）：花得多的那一筆畫大一點，游的範圍跟著縮，不會游出缸外。
 struct TankView: View {
     let status: TankStatus
     let residents: [Fish]
@@ -44,44 +44,24 @@ struct TankView: View {
 
     /// 記帳小魚最大畫到幾倍：缸內頁（魚點得到）照實畫，其他地方的缸小，壓在 1.5 倍。
     private var scaleCap: CGFloat {
-        onFish == nil ? SmallFishRules.mapScaleCap : SmallFishRules.Size.large.scale
+        onFish == nil ? SmallFishRules.mapScaleCap : SmallFishRules.Size.huge.scale
     }
 
     /// 缸裡每一條記帳小魚是哪一種、多大。空的就用共用的小魚。
     /// 缸內頁有給每條魚對到的帳，就照那一筆挑，點到的魚和帳才對得上。
-    /// 一類一缸的在地圖上也照那幾筆帳排（跟缸內頁同一個順序），哪一條是稀有色兩邊才一樣。
-    /// 「這個月」那一缸在地圖上照這個月各類記了幾筆混著放，不分哪一筆，所以地圖上那一缸不畫稀有色，進缸內頁才看得到。
+    /// 地圖上也照那幾筆帳排（跟缸內頁同一個順序），哪一條大、哪一條是稀有色兩邊才一樣。
     private var school: [TankSmallFish] {
-        if !entries.isEmpty {
-            return entries.map { (row: Txn) -> TankSmallFish in entryFish(row) }
-        }
-        if let category = status.category {
-            let rows: [Txn] = model.tankEntries(of: status)
-            if rows.isEmpty { return [smallFish(category, isRare: false)] }
-            return rows.map { (row: Txn) -> TankSmallFish in smallFish(category, isRare: SmallFishRules.isRare(row)) }
-        }
-        return model.monthSchool(limit: status.fishCount).map { (category: TxCategory) -> TankSmallFish in
-            smallFish(category, isRare: false)
-        }
+        let rows: [Txn] = entries.isEmpty ? model.tankEntries(of: status) : entries
+        return rows.map { (row: Txn) -> TankSmallFish in smallFish(row) }
     }
 
-    /// 一筆帳的那一條魚。
-    private func entryFish(_ row: Txn) -> TankSmallFish {
-        smallFish(model.category(of: row), isRare: SmallFishRules.isRare(row))
-    }
-
-    /// 這個分類的記帳小魚怎麼畫：哪一張轉身圖（稀有色有圖才換，沒有就用一般的）、照累積記了幾筆畫多大。
-    /// 自己加的分類沒有編號，不會長大。
-    private func smallFish(_ category: TxCategory, isRare: Bool) -> TankSmallFish {
-        var sheet: String? = AquariumArtMode.species(of: category)
-        if isRare, let plain = sheet, let rare = AquariumArtMode.rareSheet(of: plain) {
+    /// 一筆帳的那一條魚：哪一張轉身圖（稀有色有圖才換，沒有就用一般的）、照那一筆的金額畫多大。
+    private func smallFish(_ row: Txn) -> TankSmallFish {
+        var sheet: String? = AquariumArtMode.species(of: model.category(of: row))
+        if SmallFishRules.isRare(row), let plain = sheet, let rare = AquariumArtMode.rareSheet(of: plain) {
             sheet = rare
         }
-        var count: Int = 0
-        if let number = category.number {
-            count = SmallFishDex.shared.count(number)
-        }
-        let scale: CGFloat = min(SmallFishRules.size(count: count).scale, scaleCap)
+        let scale: CGFloat = min(SmallFishRules.size(amount: row.amount).scale, scaleCap)
         return TankSmallFish(sheet: sheet, scale: scale)
     }
 
@@ -91,7 +71,6 @@ struct TankView: View {
     }
 
     var body: some View {
-        // 先在這裡算好再交進去：每一類記了幾筆（SmallFishDex）晚一點才數好的時候，這一缸才會跟著重畫。
         let fish: [TankSmallFish] = school
         return GeometryReader { geo in
             ZStack {
@@ -255,11 +234,18 @@ private struct TankSwimmers: View {
         return ZStack {
             ForEach(0..<max(0, count), id: \.self) { index in
                 smallFish(index, at: points[index % points.count], now: now, clock: clock)
+                    // 大的排後面，小的才不會被蓋住點不到。
+                    .zIndex(-Double(scale(of: index)))
             }
             ForEach(residents.indices, id: \.self) { index in
                 resident(index, now: now, clock: clock)
             }
         }
+    }
+
+    /// 第幾條記帳小魚畫幾倍。
+    private func scale(of index: Int) -> CGFloat {
+        school.isEmpty ? 1 : school[index % school.count].scale
     }
 
     /// 小魚排在哪。孵出來的魚比較大，先排離牠們遠的位子，不會疊在一起；不夠排了才排近的（在牠們後面）。
@@ -283,12 +269,12 @@ private struct TankSwimmers: View {
     }
 
     /// 記一筆一條的小魚。像素圖是灰階的，乘上分類的顏色。
-    /// 長大的畫大一點（1.5、2 倍）：位置往缸裡收、游的範圍跟著縮，魚不會游出缸外。
+    /// 花得多的畫大一點（1.5、2、2.5 倍）：位置往缸裡收、游的範圍跟著縮，魚不會游出缸外。
     @ViewBuilder
     private func smallFish(_ index: Int, at spot: CGPoint, now: TimeInterval?, clock: Date?) -> some View {
         let look: TankSmallFish? = school.isEmpty ? nil : school[index % school.count]
         let own: String? = look?.sheet
-        let scale: CGFloat = look?.scale ?? 1
+        let scale: CGFloat = self.scale(of: index)
         let sheet: String = own ?? AquariumArtMode.smallSheet
         let width: CGFloat = Theme.Part.tankFishWidth * scale
         let point: CGPoint = kept(spot, width: width, height: Theme.Part.tankFishHeight * scale)

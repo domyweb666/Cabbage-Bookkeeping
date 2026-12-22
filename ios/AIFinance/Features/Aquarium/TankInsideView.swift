@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 缸內頁（多米 2026-12-22）：從地圖點一座缸、按「進去看」推進來。
 /// 示意圖：design/aquarium/tank_inside.png。
-/// 上面一條預算、已經花、還能花；下面整面是那一缸的側面：水位、魚、造景、沙底。
+/// 上面一條預算、已經花（花超過了多一格超出）；還能花寫在缸裡；下面整面是那一缸的側面：水位、魚、造景、沙底。
 /// 缸裡的東西就是地圖上那一缸（同一個 TankView）放大兩倍，所以魚和造景跟地圖上看到的是同一批。
 /// 魚游不游由 TankView 管：減少動態、畫面測試時不游。
 /// 缸裡的魚點得到：每條記帳小魚對到這個月的一筆帳，點了牠轉一圈，缸下面出現那一筆的資訊卡（TankFishCard）；
@@ -109,7 +109,8 @@ struct TankInsideView: View {
     }
 }
 
-/// 最上面那一條：預算、已經花、還能花（超出時寫超出）。字放大到一排放不下時改成一列一項。
+/// 最上面那一條：預算、已經花。花超過了才多一格超出；還能花寫在缸裡，這裡不重複（多米 2026-12-22）。
+/// 讀螢幕照樣念還能花多少。字放大到一排放不下時改成一列一項。
 private struct TankInsideFigures: View {
     let status: TankStatus
 
@@ -120,12 +121,12 @@ private struct TankInsideFigures: View {
             HStack(alignment: .top, spacing: Gap.group) {
                 figure(Words.Aquarium.insideBudget, Money.grouped(status.budget), Theme.primaryText)
                 figure(Words.Aquarium.insideSpent, Money.grouped(status.spent), Theme.primaryText)
-                figure(leftLabel, Words.Aquarium.insideLeftFigure(status), leftColor)
+                overFigure
             }
             VStack(alignment: .leading, spacing: Gap.item) {
                 figure(Words.Aquarium.insideBudget, Money.grouped(status.budget), Theme.primaryText)
                 figure(Words.Aquarium.insideSpent, Money.grouped(status.spent), Theme.primaryText)
-                figure(leftLabel, Words.Aquarium.insideLeftFigure(status), leftColor)
+                overFigure
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,9 +136,11 @@ private struct TankInsideFigures: View {
         .accessibilityIdentifier("tankInsideFigures")
     }
 
-    private var leftLabel: String { isOver ? Words.Aquarium.insideOver : Words.Aquarium.insideLeft }
-
-    private var leftColor: Color { isOver ? Theme.overBudgetText : Theme.accentStrong }
+    @ViewBuilder private var overFigure: some View {
+        if isOver {
+            figure(Words.Aquarium.insideOver, Words.Aquarium.insideOverFigure(status), Theme.overBudgetText)
+        }
+    }
 
     private func figure(_ label: String, _ value: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: Gap.tight) {
@@ -241,35 +244,56 @@ private struct TankInsideGlass: View {
 }
 
 extension Theme.Part {
-    /// 缸內頁水位以上至少空這麼高，才放得下「還能花」那兩行。
+    /// 缸內頁水位以上至少空這麼高，才放得下「還能花」那兩行；不夠高就改成一小條。
     static let insideRoomMin: CGFloat = 72
 }
 
 /// 缸內頁水位以上空的那一截：中間寫「還能花」和數字。空的那截越大，就是還能花越多。
-/// 上面那一條已經念過這個數字，這裡讀螢幕不念；點不到，不擋點魚。
+/// 快花完、空的那截太矮時，改成貼著缸頂的一小條，數字才不會不見。花超過了、沒訂預算就不寫。
+/// 上面那一條會念這個數字，這裡讀螢幕不念；點不到，不擋點魚。
 private struct TankInsideRoom: View {
     let status: TankStatus
     /// 空的那一截多高（外框以下、水面以上）。
     let airHeight: CGFloat
 
     var body: some View {
-        if status.hasBudget, status.left > 0, airHeight >= Theme.Part.insideRoomMin {
-            VStack(spacing: Gap.tight) {
-                Text(Words.Aquarium.insideLeft)
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(Theme.secondaryText)
-                Text(Money.grouped(status.left))
-                    .font(Typo.title1.font.monospacedDigit())
-                    .foregroundStyle(Theme.accentStrong)
+        if status.hasBudget, status.left >= 0 {
+            Group {
+                if airHeight >= Theme.Part.insideRoomMin {
+                    roomy
+                } else {
+                    strip
+                }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity)
-            .frame(height: airHeight)
-            // 字級固定：這一截的高是照水位算的，字跟著放大會擠出去。上面那一條的數字會跟著放大。
-            .dynamicTypeSize(DynamicTypeSize.large)
+            // 這一截的高是照水位算的，字最多跟著放大到這裡，再大會擠出去。
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+    }
+
+    private var roomy: some View {
+        VStack(spacing: Gap.tight) {
+            Text(Words.Aquarium.insideLeft)
+                .font(Typo.subheadline.font)
+                .foregroundStyle(Theme.secondaryText)
+            Text(Money.grouped(status.left))
+                .font(Typo.title1.font.monospacedDigit())
+                .foregroundStyle(Theme.accentStrong)
+        }
+        .frame(height: airHeight)
+    }
+
+    private var strip: some View {
+        Text(Words.Aquarium.tankLeft(status))
+            .font(Typo.headline.font.monospacedDigit())
+            .foregroundStyle(Theme.accentStrong)
+            .padding(.horizontal, Gap.group)
+            .padding(.vertical, Gap.tight)
+            .background(Theme.accentSoft, in: Capsule())
+            .padding(.top, Gap.item)
     }
 }

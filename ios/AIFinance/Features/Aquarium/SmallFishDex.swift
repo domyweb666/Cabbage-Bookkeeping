@@ -65,7 +65,7 @@ struct SmallFishNews: Equatable {
 /// 遇到過哪幾種記帳小魚、哪幾種遇過稀有色、每一種累積記了幾筆（多米 2026-12-22）。
 /// 「遇到」＝這本 app 全部帳本裡，記過至少一筆那個分類的支出（固定支出自動記的也算）。遇到了就留著，之後刪掉那筆也不收回。
 /// 稀有色也一樣：記過的那一類裡有一筆是稀有色（SmallFishRules.isRare）就算遇過，留著不收回。
-/// 幾筆是現在還在的支出（刪掉的不算），魚多大照這個數字（SmallFishRules.size）。
+/// 幾筆是現在還在的支出（刪掉的不算），圖鑑的格子寫這個數字。
 ///
 /// 什麼時候算：做法照 AquariumCenter，主畫面出來算一次，之後紀錄變了才再算，不在畫面重畫時掃全部紀錄。
 /// 存在 UserDefaults 的只有分類編號：看過提示的那幾個、看過稀有色提示的那幾個，和兩個「第一次算過了沒」。
@@ -101,7 +101,7 @@ final class SmallFishDex {
     private(set) var met: Set<Int> = []
     /// 遇過稀有色的（分類編號）。圖鑑讀這個。
     private(set) var rareMet: Set<Int> = []
-    /// 每一種累積記了幾筆（分類編號 → 筆數）。魚多大看這個。
+    /// 每一種累積記了幾筆（分類編號 → 筆數）。
     private(set) var counts: [Int: Int] = [:]
     /// 等著跳小卡的那一種。一次只留一種，新的會蓋掉舊的。
     private(set) var pending: SmallFishNews?

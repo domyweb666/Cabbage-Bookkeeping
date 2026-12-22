@@ -366,31 +366,30 @@ final class AquariumDexTests: XCTestCase {
         XCTAssertFalse(any("smallFishMetTitle").waitForExistence(timeout: 5), "同一類第二次記不再跳")
     }
 
-    // MARK: - 魚會長大、稀有色（多米 2026-12-22）。截圖編號 287 到 289（缸內頁那張 290 在 AquariumTests）。
+    // MARK: - 記過幾筆、稀有色（多米 2026-12-22）。截圖編號 287 到 289（缸內頁那張 290 在 AquariumTests）。
     //
-    // 長大看那一類累積記了幾筆：示範資料到 11/25，飲食 174 筆、交通 39 筆（長到最大）、日用 15 筆（中，再 15 筆長大）、
-    // 購物 4 筆（小，再 6 筆長大）。
+    // 示範資料到 11/25：飲食 174 筆、交通 39 筆、日用 15 筆、購物 4 筆。
     // 稀有色帶 -rareFish 才有，照日期、分類、金額算（SmallFishRules.testKey），每次跑都一樣：
     // 示範資料裡飲食、交通、購物各遇過，日用沒有；今天記一筆日用 100 剛好是稀有色。
 
-    /// 圖鑑的格子寫現在多大、再幾筆長大；遇過稀有色的那一格多一句；標題右邊多一行稀有色遇過幾種。
-    func testSmallFishSizeAndRare() {
+    /// 圖鑑的格子寫那一類記過幾筆；遇過稀有色的那一格多一句；標題右邊多一行稀有色遇過幾種。
+    func testSmallFishCountAndRare() {
         launch(extra: ["-rareFish"])
         openSmallFish()
         XCTAssertTrue(wait("smallFishRareScore", contains: "稀有色 3／67"), "飲食、交通、購物遇過稀有色")
-        XCTAssertTrue(wait("smallFish_1", contains: "大，長到最大了"), "飲食記了一百多筆")
+        XCTAssertTrue(wait("smallFish_1", contains: "記過 174 筆"), "飲食記了一百多筆")
         XCTAssertTrue(wait("smallFish_1", contains: "遇過稀有色"))
-        XCTAssertFalse(any("smallFish_104").label.contains("長大"), "還沒遇到的不寫多大")
-        settledShot("287-圖鑑-記帳小魚-長到最大與稀有色")
+        XCTAssertFalse(any("smallFish_104").label.contains("記過"), "還沒遇到的不寫幾筆")
+        settledShot("287-圖鑑-記帳小魚-幾筆與稀有色")
 
         scrollDown(to: any("smallFish_4"))
         XCTAssertTrue(wait("smallFish_4", contains: "斑馬鰍"))
-        XCTAssertTrue(wait("smallFish_4", contains: "中，再 15 筆長大"), "日用記了 15 筆")
+        XCTAssertTrue(wait("smallFish_4", contains: "記過 15 筆"), "日用記了 15 筆")
         XCTAssertFalse(any("smallFish_4").label.contains("稀有色"), "日用還沒遇過稀有色")
         scrollDown(to: any("smallFish_3"))
-        XCTAssertTrue(wait("smallFish_3", contains: "小，再 6 筆長大"), "購物記了 4 筆")
+        XCTAssertTrue(wait("smallFish_3", contains: "記過 4 筆"), "購物記了 4 筆")
         XCTAssertTrue(wait("smallFish_3", contains: "遇過稀有色"))
-        settledShot("288-圖鑑-記帳小魚-中的和小的")
+        settledShot("288-圖鑑-記帳小魚-日用和購物")
     }
 
     /// 沒帶 -rareFish 的畫面測試沒有稀有色：別的測試不會多跳一張小卡。
