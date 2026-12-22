@@ -95,6 +95,16 @@ public struct FixedExpense: Codable, Identifiable, Hashable, Sendable {
         FixedFields(amount: amount, categoryId: categoryId, note: note, schedule: schedule)
     }
 
+    /// 只拿畫面上真的動過的欄位（跟 Txn.editing 一樣的道理）。
+    public func editing(_ new: FixedFields, openedAs old: FixedFields) -> FixedFields {
+        var merged = fields
+        if new.amount != old.amount { merged.amount = new.amount }
+        if new.categoryId != old.categoryId { merged.categoryId = new.categoryId }
+        if new.note != old.note { merged.note = new.note }
+        if new.schedule != old.schedule { merged.schedule = new.schedule }
+        return merged
+    }
+
     /// 每月和每年之間不能換，要換就刪掉重設。
     public func applying(_ new: FixedFields, on day: String) -> FixedExpense {
         var copy = self

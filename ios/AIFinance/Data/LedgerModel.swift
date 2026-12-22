@@ -207,9 +207,11 @@ final class LedgerModel {
 
     // MARK: - 動作
 
-    /// 新增一筆。成功回傳 true。
-    func add(_ fields: TxnFields) -> Bool {
-        let row = Txn(fields: fields, createdAt: Date(), timeZone: days.timeZone.identifier, ledgerId: currentLedgerId)
+    /// 新增一筆。成功回傳 true。ledger 是記一筆打開時的那本：打字時加入或離開共用帳本會換本，不能跟著記錯本。
+    func add(_ fields: TxnFields, to ledger: UUID? = nil) -> Bool {
+        let target = ledger ?? currentLedgerId
+        guard ledgerList.contains(where: { $0.id == target }) else { return false }
+        let row = Txn(fields: fields, createdAt: Date(), timeZone: days.timeZone.identifier, ledgerId: target)
         // 記下去之前有沒有超出預算：這一筆剛好讓它超出的話，震動換成超出的那一下（一個動作只震一次）。
         let wasOver = home.isOver
         guard write(row) else { return false }
@@ -219,7 +221,7 @@ final class LedgerModel {
         )
         let inThisMonth = row.occurredOn.hasPrefix(String(today.prefix(7)))
         // 補記以前月份的，不說「這個月共多少」。
-        let message = inThisMonth || category.kind == .income
+        let message = target == currentLedgerId && (inThisMonth || category.kind == .income)
             ? AnalysisText.saved(category: category, amount: row.amount, monthTotal: total)
             : Words.Ledger.savedEarlier(category, row.amount)
         show(Toast(message: message, undo: .added(row)))
@@ -229,13 +231,17 @@ final class LedgerModel {
 
     func update(_ row: Txn, with fields: TxnFields) -> Bool {
         let wasOver = home.isOver
-        guard write(row.applying(fields, at: Date())) else { return false }
+        // 畫面開著時，共用帳本的另一個人可能改了或刪了這一筆：照現在的樣子改。
+        let now = latest(row)
+        guard now.deletedAt == nil || row.deletedAt != nil, hasLedger(row.ledgerKey) else { return false }
+        guard write(now.applying(now.editing(fields, openedAs: row.fields), at: Date())) else { return false }
         Haptics.saved(wentOver: !wasOver && home.isOver)
         return true
     }
 
     func delete(_ row: Txn) {
-        var gone = row
+        guard hasLedger(row.ledgerKey) else { return }
+        var gone = latest(row)
         gone.deletedAt = Date()
         if write(gone) {
             Haptics.deleted()
@@ -247,13 +253,18 @@ final class LedgerModel {
         self.toast = nil
         switch toast.undo {
         case .added(let row):
-            var gone = row
+            guard hasLedger(row.ledgerKey) else { return }
+            var gone = latest(row)
             gone.deletedAt = Date()
             _ = write(gone)
         case .deleted(let row):
-            _ = write(row)
+            guard hasLedger(row.ledgerKey) else { return }
+            var back = latest(row)
+            back.deletedAt = nil
+            _ = write(back)
         case .fixedEnded(let item):
-            if writeFixed(item.resumed()) { postFixed() } else { fail(Words.Failure.saveToast) }
+            guard hasLedger(item.ledgerKey) else { return }
+            if writeFixed(latest(item).resumed()) { postFixed() } else { fail(Words.Failure.saveToast) }
         case nil:
             break
         }
@@ -434,7 +445,9 @@ final class LedgerModel {
     }
 
     func updateFixed(_ item: FixedExpense, with fields: FixedFields) -> Bool {
-        guard writeFixed(item.applying(fields, on: today)) else { return false }
+        let now = latest(item)
+        guard now.endedOn == nil, hasLedger(item.ledgerKey) else { return false }
+        guard writeFixed(now.applying(now.editing(fields, openedAs: item.fields), on: today)) else { return false }
         Haptics.saved()
         postFixed()
         return true
@@ -442,7 +455,7 @@ final class LedgerModel {
 
     /// 刪掉之後不再記，記過的不動。
     func endFixed(_ item: FixedExpense) {
-        guard writeFixed(item.ended(on: today)) else {
+        guard hasLedger(item.ledgerKey), writeFixed(latest(item).ended(on: today)) else {
             fail(loadFailed ? Words.Failure.loadToast : Words.Failure.saveToast)
             return
         }
@@ -552,7 +565,8 @@ extension LedgerModel {
 
     func updateLedger(_ ledger: Ledger, name: String, color: LedgerColor) -> Bool {
         guard !loadFailed, ledgerProblem(name, excluding: ledger.id) == nil else { return false }
-        let next = ledger.renamed(name, color: color)
+        guard let now = ledgerList.first(where: { $0.id == ledger.id }) else { return false }
+        let next = now.renamed(name == ledger.name ? now.name : name, color: color == ledger.color ? now.color : color)
         do {
             try store.save(next)
         } catch {
@@ -618,70 +632,6 @@ extension LedgerModel {
             savedLedgers[i] = ledger
         } else {
             savedLedgers.append(ledger)
-        }
-    }
-}
-
-// MARK: - 存錢
-
-extension LedgerModel {
-    /// 在目前這本開始存錢，從今天起算。這本原本有一個進行中的，就換成新的。
-    func startSavings(name: String, target: Int, endsOn: String) -> Bool {
-        guard !loadFailed, target > 0 else { return false }
-        var changes: [SavingsGoal] = []
-        if var old = savingsGoal {
-            old.deletedAt = Date()
-            changes.append(old)
-        }
-        changes.append(SavingsGoal(
-            ledgerId: currentLedgerId, name: name, target: target, startsOn: today, endsOn: endsOn, createdAt: Date()
-        ))
-        return writeGoals(changes)
-    }
-
-    /// 改名字、金額、日子。開始那天不變。
-    func updateSavings(_ goal: SavingsGoal, name: String, target: Int, endsOn: String) -> Bool {
-        guard !loadFailed, target > 0 else { return false }
-        return writeGoals([goal.changed(name: name, target: target, endsOn: endsOn)])
-    }
-
-    /// 不存了。紀錄不動。
-    func stopSavings(_ goal: SavingsGoal) -> Bool {
-        guard !loadFailed else { return false }
-        var gone = goal
-        gone.deletedAt = Date()
-        do {
-            try store.save([gone])
-        } catch {
-            Haptics.failed()
-            return false
-        }
-        upsertGoal(gone)
-        changed()
-        publish()
-        Haptics.deleted()
-        return true
-    }
-
-    private func writeGoals(_ goals: [SavingsGoal]) -> Bool {
-        do {
-            try store.save(goals)
-        } catch {
-            Haptics.failed()
-            return false
-        }
-        for goal in goals { upsertGoal(goal) }
-        changed()
-        publish()
-        Haptics.saved()
-        return true
-    }
-
-    private func upsertGoal(_ goal: SavingsGoal) {
-        if let i = allGoals.firstIndex(where: { $0.id == goal.id }) {
-            allGoals[i] = goal
-        } else {
-            allGoals.append(goal)
         }
     }
 }

@@ -62,9 +62,9 @@ final class SharedCloud: CKSyncEngineDelegate {
     }
 
     /// 主人刪掉整個資料區；成員把它從自己這邊拿掉，等於離開。
-    func remove(_ state: SharedLedgerState) {
-        let zone = Self.zone(state.ledgerId, owner: state.zoneOwner)
-        engine(isOwner: state.isOwner)?.state.add(pendingDatabaseChanges: [.deleteZone(zone)])
+    func remove(_ ledger: UUID, _ place: SharedInfo.Place) {
+        let zone = Self.zone(ledger, owner: place.zoneOwner)
+        engine(isOwner: place.isOwner)?.state.add(pendingDatabaseChanges: [.deleteZone(zone)])
     }
 
     func nextRecordZoneChangeBatch(
@@ -113,9 +113,14 @@ final class SharedCloud: CKSyncEngineDelegate {
         case .fetchedRecordZoneChanges(let changes):
             fetched(changes.modifications.map(\.record), isOwn: isOwn)
         case .didFetchRecordZoneChanges(let done):
-            if done.error == nil, let ledger = Self.ledger(done.zoneID) { host.finish(ledger) }
+            // 正在加入的那本由 accept 自己抓整本，抓完才算數。
+            if done.error == nil, let ledger = Self.ledger(done.zoneID), ledger != host.joining { host.finish(ledger) }
         case .sentDatabaseChanges(let sent):
             for zone in sent.deletedZoneIDs {
+                if let ledger = Self.ledger(zone) { host.left(ledger) }
+            }
+            // 本來就沒有了也算離開成了。其他的下次打開再送。
+            for (zone, error) in sent.failedZoneDeletes where [.zoneNotFound, .userDeletedZone].contains(error.code) {
                 if let ledger = Self.ledger(zone) { host.left(ledger) }
             }
         case .sentRecordZoneChanges(let sent):
@@ -160,9 +165,9 @@ final class SharedCloud: CKSyncEngineDelegate {
             if let server = error.serverRecord, let entry = Self.entry(server) {
                 host.received([entry], ledger: ledger, isOwner: isOwn, zoneOwner: zone.ownerName)
             }
-        case .zoneNotFound where isOwn:
-            own?.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zone))])
-            host.resend(record.recordID.recordName, ledger: ledger)
+        // 自己那邊的資料區不見了（另一支手機停掉了）：當成不再一起記，手機上的帳留著。
+        case .zoneNotFound where isOwn, .userDeletedZone where isOwn:
+            host.zoneGone(ledger, isOwner: true)
         case .unknownItem:
             host.resend(record.recordID.recordName, ledger: ledger)
         case .quotaExceeded:
@@ -220,13 +225,28 @@ final class SharedCloud: CKSyncEngineDelegate {
         let zone = metadata.share.recordID.zoneID
         guard metadata.containerIdentifier == Self.containerID, let ledger = Self.ledger(zone),
               ledger != Ledger.mainID, metadata.participantRole != .owner else { return }
+        // 剛離開又加入：還沒送出去的「離開」要拿掉，不然會把自己踢出去。
+        joined?.state.remove(pendingDatabaseChanges: [.deleteZone(zone)])
         do {
             let share = try await container.accept(metadata)
-            host.beginJoining(ledger, zoneOwner: zone.ownerName)
+            guard host.beginJoining(ledger, zoneOwner: zone.ownerName) else { return }
+            try await fetchWhole(zone)
+            host.finish(ledger)
             host.setMembers(Self.members(of: share), ledger: ledger)
-            try await joined?.fetchChanges()
         } catch {
             host.failedJoining()
+        }
+    }
+
+    /// 整本自己抓一次。CKSyncEngine 只抓它沒看過的，離開過再加入時會漏。
+    private func fetchWhole(_ zone: CKRecordZone.ID) async throws {
+        var token: CKServerChangeToken?
+        var hasMore = true
+        while hasMore {
+            let page = try await container.sharedCloudDatabase.recordZoneChanges(inZoneWith: zone, since: token)
+            fetched(try page.modificationResultsByID.values.map { try $0.get().record }, isOwn: false)
+            token = page.changeToken
+            hasMore = page.moreComing
         }
     }
 
@@ -241,7 +261,8 @@ final class SharedCloud: CKSyncEngineDelegate {
         let editedAt = min(payload.editedAt, record.modificationDate ?? payload.editedAt)
         return SharedEntry(
             item: payload.item, editedAt: editedAt,
-            author: creator == CKCurrentUserDefaultName ? nil : creator, tag: keep(record)
+            author: creator == CKCurrentUserDefaultName ? nil : creator, tag: keep(record),
+            savedAt: record.modificationDate
         )
     }
 

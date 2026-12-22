@@ -89,9 +89,12 @@ public enum SharedItem: Codable, Hashable, Sendable {
     }
 
     /// 兩邊都改過、聽這一份的：紀錄被蓋掉的那個樣子留進修改紀錄，其他種類直接用這一份。
-    func absorbing(_ loser: SharedItem, at date: Date) -> SharedItem {
+    /// 紀錄還會一欄一欄合：base 是兩邊改之前的樣子，只有一邊改過的欄位不會被蓋掉。
+    func absorbing(_ loser: SharedItem, base: SharedItem?, at date: Date) -> SharedItem {
         if case .txn(let mine) = self, case .txn(let other) = loser {
-            return .txn(mine.absorbing(other, at: date))
+            var before: Txn?
+            if case .txn(let row)? = base { before = row }
+            return .txn(mine.absorbing(other, base: before, at: date))
         }
         return self
     }

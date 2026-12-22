@@ -12,6 +12,12 @@ extension LedgerModel {
         return allTransactions.filter { others[$0.id] == nil }
     }
 
+    /// 這一筆現在的樣子。畫面手上那份可能是舊的。
+    func latest(_ row: Txn) -> Txn { allTransactions.first { $0.id == row.id } ?? row }
+    func latest(_ item: FixedExpense) -> FixedExpense { allFixed.first { $0.id == item.id } ?? item }
+    /// 那本還在不在。共用帳本可能在畫面開著時消失。
+    func hasLedger(_ id: UUID) -> Bool { ledgerList.contains { $0.id == id } }
+
     /// 一本帳裡要一起用的東西。對帳紀錄和收據照片不送。
     func sharedItems(of id: UUID) -> [SharedItem] {
         guard !loadFailed, let ledger = savedLedgers.first(where: { $0.id == id }) else { return [] }
@@ -37,10 +43,10 @@ extension LedgerModel {
     }
 
     /// 把收到的寫進手機。編號跟別本帳的東西撞到的不收，別人不能改到這本以外的資料。
+    /// 同步進度跟帳一次存：分開存的話，中間 app 被關掉，下次會把舊的當成新改的。
     /// 沒存成回傳 false，手機上的不變。
-    func takeShared(_ items: [SharedItem], ledger id: UUID) -> Bool {
+    func takeShared(_ items: [SharedItem], ledger id: UUID, progress: SharedProgress) -> Bool {
         guard !loadFailed else { return false }
-        guard !items.isEmpty else { return true }
         var nextBook = book
         var accepted: [SharedItem] = []
         let elsewhere = Set(allTransactions.filter { !$0.belongs(to: id) }.map(\.id))
@@ -60,10 +66,11 @@ extension LedgerModel {
             }
         }
         do {
-            try store.saveShared(accepted, book: nextBook == book ? nil : nextBook)
+            try store.saveShared(accepted, book: nextBook == book ? nil : nextBook, progress: progress)
         } catch {
             return false
         }
+        guard !accepted.isEmpty else { return true }
         book = nextBook
         var rows: [Txn] = []
         for item in accepted {

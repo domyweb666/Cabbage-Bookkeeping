@@ -30,6 +30,8 @@ struct EntrySheet: View {
     @State private var opened: EntryForm
     /// 出現後跟 model 對過一次了沒（settle）。畫面不讀它，改它不會重畫。
     @State private var settled = false
+    /// 打開時是哪一本。打字時加入或離開共用帳本會換本，記下去還是這本。
+    @State private var ledgerId: UUID?
     @State private var showCategories = false
     @State private var confirmDelete = false
     @State private var saveFailed = false
@@ -411,6 +413,7 @@ extension EntrySheet {
     private func settle() {
         guard !settled else { return }
         settled = true
+        ledgerId = model.currentLedgerId
         let start = original.map { EntryForm(editing: $0, book: model.book) }
             ?? EntryForm(day: opened.occurredOn, today: model.today)
         if start != opened {
@@ -435,7 +438,7 @@ extension EntrySheet {
 
     private func save() {
         guard let fields = form.fields else { return }
-        let done = original.map { model.update($0, with: fields) } ?? model.add(fields)
+        let done = original.map { model.update($0, with: fields) } ?? model.add(fields, to: ledgerId)
         guard done else {
             saveFailed = true
             return

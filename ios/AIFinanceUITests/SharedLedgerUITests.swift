@@ -37,6 +37,10 @@ final class SharedLedgerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["ledgerAdd"].waitForExistence(timeout: 30))
     }
 
+    private func any(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id].firstMatch
+    }
+
     private func text(_ fragment: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
     }
@@ -45,7 +49,7 @@ final class SharedLedgerUITests: XCTestCase {
         app.launchArguments.append("-sharedDemo")
         app.launch()
         openLedgers()
-        let home = app.buttons["ledgerRow_家用"]
+        let home = any("ledgerRow_家用")
         XCTAssertTrue(home.waitForExistence(timeout: 30))
         XCTAssertTrue(home.label.contains("和小美一起記"), "帳本那一列要寫和誰")
         XCTAssertFalse(app.buttons["ledgerShare_我的帳本"].exists, "我的帳本不能共用")
@@ -84,7 +88,7 @@ final class SharedLedgerUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 30))
         shot("303-不再一起記")
         confirm.tap()
-        let home = app.buttons["ledgerRow_家用"]
+        let home = any("ledgerRow_家用")
         XCTAssertTrue(home.waitForExistence(timeout: 30))
         XCTAssertFalse(home.label.contains("一起記"))
     }
@@ -99,7 +103,7 @@ final class SharedLedgerUITests: XCTestCase {
         name.tap()
         name.typeText("Trip")
         app.buttons["建立帳本"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["ledgerRow_Trip"].waitForExistence(timeout: 30))
+        XCTAssertTrue(any("ledgerRow_Trip").waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["ledgerShare_Trip"].exists)
     }
 }

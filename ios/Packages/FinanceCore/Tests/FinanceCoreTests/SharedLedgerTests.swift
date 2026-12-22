@@ -55,7 +55,7 @@ final class SharedLedgerTests: XCTestCase {
             for stored in cloud.entries.values {
                 if let item = state.receive(seen(stored)) { items[item.key] = item }
             }
-            for item in state.finishFirstFetch(local: Array(items.values), now: Date()) { items[item.key] = item }
+            for item in state.finishFirstFetch(local: Array(items.values)) { items[item.key] = item }
         }
 
         func send(_ cloud: Cloud) {
@@ -139,6 +139,73 @@ final class SharedLedgerTests: XCTestCase {
         b.write(.txn(edited(start, 180, at: 20)), now: at(20))
         settle(cloud, b, a)
         XCTAssertEqual(a.txn(start.id)?.amount, 180)
+    }
+
+    /// 一個改備註、一個改金額：兩個都留。
+    func testDifferentFieldsBothSurvive() {
+        let (cloud, a, b) = pair()
+        let start = row(100)
+        a.write(.txn(start), now: at(1))
+        settle(cloud, a, b)
+        var fields = start.fields
+        fields.note = "全聯"
+        a.write(.txn(start.applying(fields, at: at(10))), now: at(10))
+        b.write(.txn(edited(start, 180, at: 20)), now: at(20))
+        settle(cloud, a, b)
+        XCTAssertEqual(a.txn(start.id)?.amount, 180)
+        XCTAssertEqual(a.txn(start.id)?.note, "全聯")
+        XCTAssertEqual(a.txn(start.id)?.revisions.count, 1, "沒有東西被蓋掉，只有改金額那一次")
+    }
+
+    /// 兩個都改備註：晚的算數，早的那一句找得回來。
+    func testLostNoteIsKept() {
+        let (cloud, a, b) = pair()
+        let start = row(100)
+        a.write(.txn(start), now: at(1))
+        settle(cloud, a, b)
+        var fields = start.fields
+        fields.note = "全聯"
+        a.write(.txn(start.applying(fields, at: at(10))), now: at(10))
+        fields.note = "家樂福"
+        b.write(.txn(start.applying(fields, at: at(20))), now: at(20))
+        settle(cloud, a, b)
+        XCTAssertEqual(a.txn(start.id)?.note, "家樂福")
+        XCTAssertEqual(a.txn(start.id)?.revisions.compactMap(\.note), ["全聯"])
+    }
+
+    /// 一個刪掉、一個只改金額：刪掉的不會復活。
+    func testDeletedRowStaysDeletedAfterAnEdit() {
+        let (cloud, a, b) = pair()
+        let start = row(100)
+        a.write(.txn(start), now: at(1))
+        settle(cloud, a, b)
+        var gone = start
+        gone.deletedAt = at(10)
+        a.write(.txn(gone), now: at(10))
+        b.write(.txn(edited(start, 180, at: 20)), now: at(20))
+        settle(cloud, a, b)
+        XCTAssertNotNil(b.txn(start.id)?.deletedAt)
+    }
+
+    /// 改一筆的畫面開著時對方改了金額：我只改備註，金額要照對方的。
+    func testOldFormDoesNotUndoTheOther() {
+        let opened = row(100)
+        let now = edited(opened, 150, at: 5)
+        var typed = opened.fields
+        typed.note = "晚餐"
+        let saved = now.applying(now.editing(typed, openedAs: opened.fields), at: at(9))
+        XCTAssertEqual(saved.amount, 150)
+        XCTAssertEqual(saved.note, "晚餐")
+    }
+
+    /// 晚到的舊回應不會把新的蓋回去。
+    func testLateOldAnswerIsIgnored() {
+        var state = SharedLedgerState(ledgerId: ledger.id, isOwner: true, zoneOwner: "甲", isReady: true)
+        let old = row(100)
+        let new = edited(old, 200, at: 5)
+        XCTAssertNotNil(state.receive(SharedEntry(item: .txn(new), editedAt: at(5), author: nil, tag: nil, savedAt: at(6))))
+        XCTAssertNil(state.receive(SharedEntry(item: .txn(old), editedAt: at(1), author: nil, tag: nil, savedAt: at(2))))
+        XCTAssertEqual(state.base["txn-" + old.id.uuidString]?.item, .txn(new))
     }
 
     func testDeleteReachesTheOther() {
@@ -248,7 +315,7 @@ final class SharedLedgerTests: XCTestCase {
         a.send(cloud)
         var state = SharedLedgerState(ledgerId: ledger.id, isOwner: false, zoneOwner: "甲", isReady: false)
         for stored in cloud.entries.values { XCTAssertNil(state.receive(stored.entry), "還沒下載完不寫進手機") }
-        XCTAssertEqual(state.finishFirstFetch(local: [], now: at(5)).count, 2)
+        XCTAssertEqual(state.finishFirstFetch(local: []).count, 2)
         XCTAssertTrue(state.pending.isEmpty)
     }
 
@@ -293,6 +360,32 @@ final class SharedLedgerTests: XCTestCase {
         XCTAssertEqual(back.pending, a.state.pending)
         var again = back
         XCTAssertTrue(again.notice(Array(a.items.values), now: at(99)).isEmpty, "讀回來再比一次不會多出改動")
+    }
+
+    /// 一列一列存、再拼回來，要跟原本一樣。
+    func testRowsRebuildTheState() {
+        let (_, a, _) = pair()
+        a.write(.txn(row(100)), now: at(1))
+        let rows = Dictionary(uniqueKeysWithValues: a.state.touched.map { ($0, a.state.row($0)) })
+        let back = SharedLedgerState(header: a.state.header, rows: rows)
+        XCTAssertEqual(back.base, a.state.base)
+        XCTAssertEqual(back.pending, a.state.pending)
+        XCTAssertTrue(back.isReady)
+    }
+
+    /// app 中途被關掉：手機上是對方的第一次改動，進度卻是更舊的。重開後不能把對方第二次改的蓋掉。
+    func testReopeningWithOldProgressDoesNotWin() {
+        let (cloud, a, b) = pair()
+        let start = row(100)
+        a.write(.txn(start), now: at(1))
+        settle(cloud, a, b)
+        let first = edited(start, 150, at: 10)
+        a.items["txn-" + start.id.uuidString] = .txn(first)
+        b.write(.txn(edited(first, 180, at: 20)), now: at(20))
+        b.send(cloud)
+        _ = a.state.notice(Array(a.items.values), now: nil)
+        settle(cloud, a, b)
+        XCTAssertEqual(a.txn(start.id)?.amount, 180)
     }
 
     func testAdoptedCategoryHasNameButIsNotShown() {

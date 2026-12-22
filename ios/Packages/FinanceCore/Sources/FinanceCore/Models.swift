@@ -17,6 +17,8 @@ public struct TxnRevision: Codable, Hashable, Sendable {
     public let occurredOn: String
     public let categoryId: UUID
     public let isOneOff: Bool
+    /// 共用帳本兩邊都改了備註時，被蓋掉的那一句。其他時候是 nil。
+    public var note: String?
 }
 
 /// 使用者在記帳畫面填的內容。
@@ -132,21 +134,67 @@ public struct Txn: Codable, Identifiable, Hashable, Sendable {
         return copy
     }
 
-    /// 共用帳本兩邊都改過這一筆、聽這一份的：把另一份的樣子和它的修改紀錄收進來。
-    func absorbing(_ other: Txn, at date: Date) -> Txn {
+    /// 改一筆的畫面開著時，共用帳本的另一個人可能已經改了同一筆。
+    /// 只拿使用者在畫面上真的動過的欄位，其他照現在的樣子，才不會把對方剛改的蓋回去。
+    public func editing(_ new: TxnFields, openedAs old: TxnFields) -> TxnFields {
+        var merged = fields
+        if new.type != old.type || new.categoryId != old.categoryId {
+            merged.type = new.type
+            merged.categoryId = new.categoryId
+        }
+        if new.amount != old.amount { merged.amount = new.amount }
+        if new.occurredOn != old.occurredOn { merged.occurredOn = new.occurredOn }
+        if new.note != old.note { merged.note = new.note }
+        if new.isOneOff != old.isOneOff { merged.isOneOff = new.isOneOff }
+        return merged
+    }
+
+    /// 共用帳本兩邊都改過這一筆，聽這一份的，另一份是 other。base 是兩邊都還沒改之前的樣子（不知道就是 nil）。
+    /// 只有對方改過的欄位用對方的；兩邊都改過同一欄才算蓋掉，對方那個樣子留進修改紀錄。
+    func absorbing(_ other: Txn, base: Txn?, at date: Date) -> Txn {
+        var copy = self
+        if let base {
+            if type == base.type, categoryId == base.categoryId {
+                copy.type = other.type
+                copy.categoryId = other.categoryId
+            }
+            if amount == base.amount { copy.amount = other.amount }
+            if occurredOn == base.occurredOn { copy.occurredOn = other.occurredOn }
+            if note == base.note { copy.note = other.note }
+            if isOneOff == base.isOneOff { copy.isOneOff = other.isOneOff }
+            if order == base.order { copy.order = other.order }
+            if estimate == base.estimate { copy.estimate = other.estimate }
+            if deletedAt == base.deletedAt { copy.deletedAt = other.deletedAt }
+            // 一邊改成收入、一邊標一次性：收入沒有一次性。
+            if copy.type != .expense {
+                copy.isOneOff = false
+                copy.estimate = nil
+            }
+        }
         var all = Set(revisions).union(other.revisions)
-        let differs = other.type != type || other.amount != amount || other.occurredOn != occurredOn
-            || other.categoryId != categoryId || other.isOneOff != isOneOff
-        if differs {
+        let lost = other.type != copy.type || other.amount != copy.amount || other.occurredOn != copy.occurredOn
+            || other.categoryId != copy.categoryId || other.isOneOff != copy.isOneOff || other.note != copy.note
+        // 不一樣的地方如果都是聽的那一份單獨改的，對方沒有東西被蓋掉，不用留。
+        if lost, base.map({ other.isChanged(from: $0, whereDiffersFrom: copy) }) ?? true {
             all.insert(TxnRevision(
                 replacedAt: date, type: other.type, amount: other.amount, occurredOn: other.occurredOn,
-                categoryId: other.categoryId, isOneOff: other.isOneOff
+                categoryId: other.categoryId, isOneOff: other.isOneOff, note: other.note == copy.note ? nil : other.note
             ))
         }
-        guard all != Set(revisions) else { return self }
-        var copy = self
-        copy.revisions = all.sorted { ($0.replacedAt, $0.amount) < ($1.replacedAt, $1.amount) }
+        if all != Set(revisions) {
+            copy.revisions = all.sorted { ($0.replacedAt, $0.amount) < ($1.replacedAt, $1.amount) }
+        }
         return copy
+    }
+
+    /// 跟合好的結果不一樣的欄位裡，有沒有一個是這一份自己改過的（那就是被蓋掉了）。
+    private func isChanged(from base: Txn, whereDiffersFrom result: Txn) -> Bool {
+        (type != result.type && type != base.type)
+            || (categoryId != result.categoryId && categoryId != base.categoryId)
+            || (amount != result.amount && amount != base.amount)
+            || (occurredOn != result.occurredOn && occurredOn != base.occurredOn)
+            || (isOneOff != result.isOneOff && isOneOff != base.isOneOff)
+            || (note != result.note && note != base.note)
     }
 
     /// 這個月算到第幾天為止的金額。大概的數字照天數分。nil 代表算整個月。

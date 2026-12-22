@@ -98,6 +98,37 @@ final class StoredAquarium {
     }
 }
 
+/// 共用帳本的同步進度，一樣東西一列。
+@Model
+final class StoredSharedRow {
+    /// 帳本編號加那一樣東西的編號。
+    @Attribute(.unique) var id: String
+    var ledger: UUID
+    var key: String
+    var payload: Data
+
+    init(ledger: UUID, key: String, payload: Data) {
+        id = Self.rowID(ledger, key)
+        self.ledger = ledger
+        self.key = key
+        self.payload = payload
+    }
+
+    static func rowID(_ ledger: UUID, _ key: String) -> String { ledger.uuidString + "|" + key }
+}
+
+/// 共用帳本其他的進度整份存一列：哪幾本、和誰、iCloud 抓到哪裡。
+@Model
+final class StoredSharedInfo {
+    @Attribute(.unique) var id: UUID
+    var payload: Data
+
+    init(id: UUID, payload: Data) {
+        self.id = id
+        self.payload = payload
+    }
+}
+
 final class LocalStore {
     private static let bookID = UUID(uuid: (0xBA, 0x1C, 0xA1, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0))
     private static let aquariumID = UUID(uuid: (0xBA, 0x1C, 0xA1, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x02))
@@ -113,6 +144,7 @@ final class LocalStore {
         container = try ModelContainer(
             for: StoredTxn.self, StoredBudget.self, StoredCategoryBook.self, StoredFixed.self,
             StoredLedger.self, StoredSavings.self, StoredReconciliation.self, StoredAquarium.self,
+            StoredSharedRow.self, StoredSharedInfo.self,
             configurations: config
         )
         context = ModelContext(container)
@@ -158,7 +190,7 @@ final class LocalStore {
     }
 
     /// 共用帳本收到的：一次存，存不成就全部不動。
-    func saveShared(_ items: [SharedItem], book: CategoryBook?) throws {
+    func saveShared(_ items: [SharedItem], book: CategoryBook?, progress: SharedProgress) throws {
         do {
             for item in items {
                 switch item {
@@ -168,9 +200,13 @@ final class LocalStore {
                 case .savings(let goal): try upsert(goal)
                 case .budget(let budget):
                     let id = budget.id
+                    let payload = try encoder.encode(budget)
                     let query = FetchDescriptor<StoredBudget>(predicate: #Predicate<StoredBudget> { $0.id == id })
-                    if let old = try context.fetch(query).first { context.delete(old) }
-                    context.insert(StoredBudget(id: id, payload: try encoder.encode(budget)))
+                    if let old = try context.fetch(query).first {
+                        old.payload = payload
+                    } else {
+                        context.insert(StoredBudget(id: id, payload: payload))
+                    }
                 // 分類設定整份存一列，在下面。
                 case .category: break
                 }
@@ -183,11 +219,59 @@ final class LocalStore {
                     context.insert(StoredCategoryBook(id: Self.bookID, payload: payload))
                 }
             }
+            try upsert(progress)
         } catch {
             context.rollback()
             throw error
         }
         try commit()
+    }
+
+    /// 只存同步進度。
+    func save(_ progress: SharedProgress) throws {
+        do {
+            try upsert(progress)
+        } catch {
+            context.rollback()
+            throw error
+        }
+        try commit()
+    }
+
+    private func upsert(_ progress: SharedProgress) throws {
+        for ledger in progress.forgotten {
+            let query = FetchDescriptor<StoredSharedRow>(predicate: #Predicate<StoredSharedRow> { $0.ledger == ledger })
+            for row in try context.fetch(query) { context.delete(row) }
+        }
+        for (ledger, rows) in progress.rows {
+            for (key, value) in rows {
+                let payload = try encoder.encode(value)
+                let id = StoredSharedRow.rowID(ledger, key)
+                let query = FetchDescriptor<StoredSharedRow>(predicate: #Predicate<StoredSharedRow> { $0.id == id })
+                if let row = try context.fetch(query).first {
+                    row.payload = payload
+                } else {
+                    context.insert(StoredSharedRow(ledger: ledger, key: key, payload: payload))
+                }
+            }
+        }
+        let payload = try encoder.encode(progress.info)
+        if let row = try context.fetch(FetchDescriptor<StoredSharedInfo>()).first {
+            row.payload = payload
+        } else {
+            context.insert(StoredSharedInfo(id: Self.bookID, payload: payload))
+        }
+    }
+
+    /// 開 app 時讀回同步進度。沒存過就是空的。
+    func sharedProgress() throws -> (info: SharedInfo, states: [SharedLedgerState]) {
+        guard let saved = try context.fetch(FetchDescriptor<StoredSharedInfo>()).first else { return (SharedInfo(), []) }
+        let info = try decoder.decode(SharedInfo.self, from: saved.payload)
+        var rows: [UUID: [String: SharedLedgerState.Row]] = [:]
+        for row in try context.fetch(FetchDescriptor<StoredSharedRow>()) {
+            rows[row.ledger, default: [:]][row.key] = try decoder.decode(SharedLedgerState.Row.self, from: row.payload)
+        }
+        return (info, info.ledgers.map { SharedLedgerState(header: $0, rows: rows[$0.ledgerId] ?? [:]) })
     }
 
     /// 離開別人的共用帳本：那本真的從手機上拿掉，不是標成刪掉。
@@ -287,6 +371,8 @@ final class LocalStore {
             try context.fetch(FetchDescriptor<StoredSavings>()).forEach { context.delete($0) }
             try context.fetch(FetchDescriptor<StoredReconciliation>()).forEach { context.delete($0) }
             try context.fetch(FetchDescriptor<StoredAquarium>()).forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredSharedRow>()).forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredSharedInfo>()).forEach { context.delete($0) }
         } catch {
             context.rollback()
             throw error
