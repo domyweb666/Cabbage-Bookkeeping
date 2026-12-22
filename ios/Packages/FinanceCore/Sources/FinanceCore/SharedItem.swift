@@ -4,20 +4,25 @@ import Foundation
 // 一本帳裡要送給別人的東西，不管是紀錄還是預算，都包成一種 SharedItem。雲端只看得到編號和一段資料。
 // 兩邊的改動怎麼合在 SharedLedgerState.swift。這兩個檔只有算法，不碰 iCloud。
 
-/// 自己加的分類。只送名字和圖示，那個人的順序、放不放進常用不送。
+/// 自己加的分類。送名字、圖示、每週喊價算在哪一組；那個人的順序、放不放進常用不送。
 public struct SharedCategory: Codable, Hashable, Sendable {
     public let id: UUID
     public let type: TxType
     public let name: String
     public let icon: String
     public let createdAt: Date
+    /// 每週喊價算在哪一組，寫法照 CustomCategory.bidGroupCode。舊版沒有這一欄：舊版收到會略過，舊版送來的讀成 nil。
+    public let bidGroupCode: String?
 
-    public init(id: UUID, type: TxType, name: String, icon: String, createdAt: Date) {
+    public init(
+        id: UUID, type: TxType, name: String, icon: String, createdAt: Date, bidGroupCode: String? = nil
+    ) {
         self.id = id
         self.type = type
         self.name = name
         self.icon = icon
         self.createdAt = createdAt
+        self.bidGroupCode = bidGroupCode
     }
 }
 

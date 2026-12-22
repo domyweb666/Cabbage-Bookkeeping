@@ -95,8 +95,8 @@ struct SwimPose {
     /// 轉身圖的第幾列（擺尾）。
     let row: Int
 
-    /// now 是 nil 就停在原位、頭朝右（減少動態、畫面測試）。
-    init(now: TimeInterval?, index: Int, reach: CGFloat) {
+    /// now 是 nil 就停在原位、頭朝右（減少動態、畫面測試）。pace 是一個來回要花幾倍的時間，游得遠的要大一點。
+    init(now: TimeInterval?, index: Int, reach: CGFloat, pace: Double = 1) {
         guard let now else {
             x = 0
             turn = 0
@@ -104,7 +104,7 @@ struct SwimPose {
             return
         }
         let half: Int = Theme.Part.pixelTurns / 2
-        let lap: Double = Motion.swimLap + Double(index % 4) * Motion.swimLapSpread
+        let lap: Double = (Motion.swimLap + Double(index % 4) * Motion.swimLapSpread) * pace
         var phase: Double = (now + Double(index) * Motion.swimOffset) / lap + (index % 2 == 0 ? 0 : 0.5)
         phase -= phase.rounded(.down)
         row = Int(now * Motion.swimWag + Double(index)) % Theme.Part.pixelRows

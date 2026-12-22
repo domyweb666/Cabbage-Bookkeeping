@@ -40,6 +40,9 @@ struct AppConfig {
     let rareFish: Bool
     /// 共用帳本的假資料（-sharedDemo）：多一本跟「小美」一起記的，不連 iCloud。
     let sharedDemo: Bool
+    /// 每週喊價的假資料（-bidDemo canBid，七種見 WeeklyBidDemo）：強制用記憶體，水族館也跟著准。
+    /// 沒帶 -today 時，今天用那一種自己的日子。跟 -demo 一起帶時，紀錄用這一份，預算和固定支出用 -demo 的。
+    let bidDemo: WeeklyBidDemo?
 
     static let current: AppConfig = {
         #if DEBUG
@@ -52,13 +55,14 @@ struct AppConfig {
             return arguments[i + 1]
         }
         let demo = value(after: "-demo").flatMap(DemoData.init(rawValue:))
-        let inMemory = demo != nil || arguments.contains("-memoryStore")
+        let bidDemo = value(after: "-bidDemo").flatMap(WeeklyBidDemo.init(rawValue:))
+        let inMemory = demo != nil || bidDemo != nil || arguments.contains("-memoryStore")
         return AppConfig(
             inMemory: inMemory,
             demo: demo,
             wipe: arguments.contains("-wipeStore"),
             forceDark: arguments.contains("-forceDark"),
-            today: value(after: "-today"),
+            today: value(after: "-today") ?? bidDemo?.today,
             toastSeconds: arguments.contains("-slowToast") ? 60 : 5,
             showsAds: !inMemory || arguments.contains("-showAds"),
             autoEntry: !arguments.contains("-noAutoEntry"),
@@ -69,10 +73,11 @@ struct AppConfig {
             updateCheck: !inMemory && !arguments.contains("-wipeStore"),
             lastOpenedVersion: value(after: "-lastOpenedVersion"),
             aquarium: (!inMemory && !arguments.contains("-wipeStore"))
-                || arguments.contains("-aquarium"),
-            aquariumPlayed: demo != nil && arguments.contains("-aquariumPlayed"),
+                || arguments.contains("-aquarium") || bidDemo != nil,
+            aquariumPlayed: demo != nil && bidDemo == nil && arguments.contains("-aquariumPlayed"),
             rareFish: arguments.contains("-rareFish"),
-            sharedDemo: inMemory && arguments.contains("-sharedDemo")
+            sharedDemo: inMemory && arguments.contains("-sharedDemo"),
+            bidDemo: bidDemo
         )
     }()
 }

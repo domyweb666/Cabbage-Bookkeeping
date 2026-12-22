@@ -26,7 +26,7 @@ struct AIFinanceApp: App {
         if let demo = config.demo {
             let days = Days.local
             let today = config.today ?? days.day(of: Date())
-            try? store.save(demo.transactions(today: today, days: days))
+            if config.bidDemo == nil { try? store.save(demo.transactions(today: today, days: days)) }
             demo.budgets(today: today, days: days).forEach { try? store.save($0) }
             demo.fixed(today: today, days: days).forEach { try? store.save($0) }
             if config.aquariumPlayed {
@@ -37,6 +37,12 @@ struct AIFinanceApp: App {
                 played.reconciliations.forEach { try? store.save($0, with: nil) }
                 try? store.save(played.state)
             }
+        }
+        if let bids = config.bidDemo {
+            let days = Days.local
+            let today = config.today ?? bids.today
+            try? store.save(bids.transactions(today: today, days: days))
+            try? store.save(bids.state(today: today, days: days))
         }
         // 畫面測試互不影響：設定從頭開始，要的話連手機上的資料庫也清掉。
         if config.inMemory || config.wipe { Preferences.forget() }

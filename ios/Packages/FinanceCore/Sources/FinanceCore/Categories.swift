@@ -10,6 +10,8 @@ public struct TxCategory: Identifiable, Hashable, Sendable {
     /// 「常用分類」畫面上的分組，其他地方用不到。
     public let group: String
     public let icon: String
+    /// 自己新增的分類，每週喊價時算在哪一組。內建分類、沒選的都是 nil（內建的看 group）。
+    public internal(set) var bidGroup: WeeklyBidGroup? = nil
 
     /// 沒動過設定時就顯示的那 16 類。
     var isStandard: Bool { number.map { Categories.standardNumbers.contains($0) } ?? false }

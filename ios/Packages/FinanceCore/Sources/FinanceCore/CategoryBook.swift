@@ -10,7 +10,12 @@ public struct CustomCategory: Codable, Identifiable, Hashable, Sendable {
     public fileprivate(set) var icon: String
     public let createdAt: Date
     public fileprivate(set) var deletedAt: Date?
+    /// 每週喊價時算在哪一組：WeeklyBidGroup 的 rawValue，或 notInBid（選過「不算」）。nil 是沒選過，也是不算。
+    /// 存文字不存 WeeklyBidGroup：比這一版新的組讀不懂時當成不算，整份分類設定照樣讀得出來。
+    public fileprivate(set) var bidGroupCode: String?
     public let schemaVersion: Int
+
+    static let notInBid = "none"
 
     init(id: UUID, type: TxType, name: String, icon: String, createdAt: Date) {
         self.id = id
@@ -19,11 +24,15 @@ public struct CustomCategory: Codable, Identifiable, Hashable, Sendable {
         self.icon = icon
         self.createdAt = createdAt
         self.deletedAt = nil
+        self.bidGroupCode = nil
         self.schemaVersion = Self.currentSchema
     }
 
     fileprivate var category: TxCategory {
-        TxCategory(number: nil, id: id, name: name, kind: type, group: Categories.customGroup, icon: icon)
+        TxCategory(
+            number: nil, id: id, name: name, kind: type, group: Categories.customGroup, icon: icon,
+            bidGroup: type == .expense ? bidGroupCode.flatMap { WeeklyBidGroup(rawValue: $0) } : nil
+        )
     }
 }
 
@@ -228,7 +237,8 @@ public struct CategoryBook: Codable, Hashable, Sendable {
     public func shared(_ id: UUID) -> SharedCategory? {
         guard let custom = customs.first(where: { $0.id == id }) else { return nil }
         return SharedCategory(
-            id: custom.id, type: custom.type, name: custom.name, icon: custom.icon, createdAt: custom.createdAt
+            id: custom.id, type: custom.type, name: custom.name, icon: custom.icon, createdAt: custom.createdAt,
+            bidGroupCode: custom.bidGroupCode
         )
     }
 
@@ -241,10 +251,14 @@ public struct CategoryBook: Codable, Hashable, Sendable {
         if let index = customs.firstIndex(where: { $0.id == item.id }) {
             customs[index].name = name
             customs[index].icon = item.icon
+            // 對方沒選過、或 app 還是舊版，送來的是 nil：留著自己手機上選的。
+            if let code = item.bidGroupCode { customs[index].bidGroupCode = code }
         } else {
-            customs.append(CustomCategory(
+            var custom = CustomCategory(
                 id: item.id, type: item.type, name: name, icon: item.icon, createdAt: item.createdAt
-            ))
+            )
+            custom.bidGroupCode = item.bidGroupCode
+            customs.append(custom)
         }
     }
 
@@ -264,6 +278,17 @@ public struct CategoryBook: Codable, Hashable, Sendable {
             overrides.append(CategoryOverride(id: id, name: trimmed, icon: icon))
         }
         return true
+    }
+
+    /// 自己新增的支出分類，每週喊價時算在哪一組。nil 是不算。內建的、收入的不能選，什麼都不動。
+    public mutating func setBidGroup(_ group: WeeklyBidGroup?, for id: UUID) {
+        guard let index = customs.firstIndex(where: { $0.id == id }), customs[index].type == .expense else { return }
+        if let group {
+            customs[index].bidGroupCode = group.rawValue
+        } else if customs[index].bidGroupCode != nil {
+            // 選過又改成不算要記下來，共用帳本的另一支手機才會跟著改。
+            customs[index].bidGroupCode = CustomCategory.notInBid
+        }
     }
 
     /// 內建分類恢復原本的名字與圖示。

@@ -78,6 +78,8 @@ final class LedgerModel {
     @ObservationIgnored private var cachedHome: HomeFigures?
     /// 「如果少花一點」的起點。外層 nil 是還沒算過。
     @ObservationIgnored private var cachedWhatIf: WhatIfBase??
+    /// 每週喊價現在是哪個階段（LedgerModel+WeeklyBid.swift）。
+    @ObservationIgnored var cachedBid: WeeklyBidCache?
 
     /// saved 是開 app 時在背景讀好的（AIFinanceApp.load）。讀失敗就是 failure，整個不給記。
     init(store: LocalStore, saved: Result<SavedData, any Error>) {
@@ -188,6 +190,7 @@ final class LedgerModel {
         cachedRange = nil
         cachedHome = nil
         cachedWhatIf = nil
+        cachedBid = nil
         onChange?()
     }
 

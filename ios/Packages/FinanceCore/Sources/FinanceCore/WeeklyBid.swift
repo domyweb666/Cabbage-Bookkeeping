@@ -54,9 +54,10 @@ public enum WeeklyBidGroup: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// 這個分類屬於哪一組。收入、其他組、自己新增的分類都是 nil。
+    /// 這個分類屬於哪一組。自己新增的看使用者選的 bidGroup，沒選是 nil；收入、其他組也是 nil。
     public static func of(_ category: TxCategory) -> WeeklyBidGroup? {
         guard category.kind == .expense else { return nil }
+        if let picked = category.bidGroup { return picked }
         for group in WeeklyBidGroup.allCases where group.categoryGroup == category.group {
             return group
         }
@@ -201,7 +202,7 @@ public struct WeeklyBidResult: Codable, Hashable, Sendable {
     }
 }
 
-/// 每週喊價的進度。之後放進 AquariumState 當一欄。
+/// 每週喊價的進度，放在 AquariumState.bids。
 public struct WeeklyBidState: Codable, Hashable, Sendable {
     /// 喊了、還沒揭曉的那一週。
     public var current: WeeklyBid?
