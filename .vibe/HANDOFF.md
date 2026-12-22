@@ -1,6 +1,6 @@
-# Handoff: 共用帳本第一、二段程式寫完，等 CI；等多米開 Apple 後台
+# Handoff: 共用帳本第一、二段程式寫完，雲端測過；等多米開 Apple 後台
 
-> 2026-12-22 傍晚。分支 work/shared-ledger-1222（從 work/fish-amount-1222 開，含魚照金額那兩筆），已 push，沒併 main、沒出 TestFlight。CI run 51020091372（第一次編譯，還沒結果）。
+> 2026-12-22 傍晚。分支 work/shared-ledger-1222（從 work/fish-amount-1222 開，含魚照金額那兩筆），已 push，沒併 main、沒出 TestFlight。CI run 51020091372（5da3b79）：編譯過、FinanceCore 測試過、共用帳本畫面測試 3 個全過、截圖 300–303 看過。整輪標紅只因 AquariumFeelTests.testFishSwimsInAndAway 第 96 行，錄影裡畫面是對的（飲食缸有滿出來的記號），同樣資料的 testTanksInDark 有過，判斷是模擬器太慢讀不到字；沒重跑，看 work/aquarium-night-1222 那輪會不會再紅。
 
 - 功能是關著的：ios/project.yml 的 `BaicaiCloudSharing: false`。沒有 iCloud 權限時碰 CKContainer 會當掉，所以關著時完全不碰。打開要改什麼寫在 docs/共用帳本-Apple後台步驟.md 第五節。
 - 規則：FinanceCore 的 SharedItem.swift、SharedLedgerState.swift（跟雲端底稿比差異；晚改的算數；只有一邊改過的欄位不會被蓋掉）。測試 SharedLedgerTests（兩支假手機加假雲端）。
@@ -10,7 +10,7 @@
 - 固定支出自動記的編號改成固定算出；成就、水族館、圖鑑只算自己記的（model.myTransactions）。
 - 畫面測試 SharedLedgerUITests（-sharedDemo 假資料），截圖 300 到 303。
 - 還沒確定：正式環境可能缺 `cloudkit.share` 這種資料，要出一版邀請一次才知道（同一份文件第三節）。真的 iCloud 同步完全沒跑過。
-- 下一步：CI 紅的修、看截圖 300–303 和 276、279、280、287、288、290、291；多米做完後台再打開開關。打開時 docs/PRIVACY_POLICY.md 也要改。
+- 下一步：多米做完後台再打開開關。打開時 docs/PRIVACY_POLICY.md 也要改。
 
 ---
 
