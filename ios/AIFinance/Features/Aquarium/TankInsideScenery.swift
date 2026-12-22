@@ -41,7 +41,7 @@ struct TankInsideScenery: View {
     }
 
     private static let props: [Prop] = [
-        Prop(piece: .reef, scale: 3, x: 0.24, isPlant: false),
+        Prop(piece: .reef, scale: 2, x: 0.18, isPlant: false),
         Prop(piece: .coral, scale: 3, x: 0.66, isPlant: true),
         Prop(piece: .seaweed, scale: 3, x: 0.84, isPlant: true),
         Prop(piece: .seaweed, scale: 2, x: 0.93, isPlant: true),
