@@ -38,7 +38,6 @@ public enum MonthClose {
 
     /// 月結：記進 closedMonths、給珍珠，回傳拿到幾顆。
     /// 還沒開始、那個月還沒過完、已經月結過，都是 0，什麼都不動。
-    /// 那個月的訪客另外用 Visitors.settle 結算。
     @discardableResult
     public static func close(
         month: String, state: inout AquariumState, on day: String, params: AquariumParams = .standard

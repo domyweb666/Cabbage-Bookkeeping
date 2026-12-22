@@ -1,16 +1,16 @@
 import Foundation
 
-// 魚缸：日常缸一缸就是一類預算，水位是花掉的佔預算多少，這個月這一類每記一筆是一條小魚。
-// 缸擠只是畫面擠，什麼都不會掉。調缸就是真的把預算從一類移到另一類。
+// 魚缸：日常缸一缸就是一類預算，水位是還剩預算的多少（花多少，水就少多少），這個月這一類每記一筆是一條小魚。
+// 水淺、退潮只是畫面，什麼都不會掉。調缸就是真的把預算從一類移到另一類。
 
 /// 一個日常缸現在的樣子。
 public struct TankStatus: Identifiable, Hashable, Sendable {
     public enum Level: String, Sendable {
-        /// 還有位子。
+        /// 水還夠。
         case roomy
-        /// 好擠：花到預算的 crowdedPercent 以上。
+        /// 水淺了：花到預算的 crowdedPercent 以上。
         case crowded
-        /// 滿出來了：花的比預算多。
+        /// 退潮了：花的比預算多。
         case over
     }
 
@@ -41,8 +41,14 @@ public struct TankStatus: Identifiable, Hashable, Sendable {
 
     public var id: String { category?.id.uuidString ?? "month" }
 
-    /// 水位：花掉的佔預算百分之幾。超出時會大於 100；沒訂預算是 0。
+    /// 花掉的佔預算百分之幾。超出時會大於 100；沒訂預算是 0。
     public var fillPercent: Int { Self.percent(budget: budget, spent: spent) }
+
+    /// 水位：還剩預算的百分之幾，0 到 100。花超過了、沒訂預算都是 0。
+    public var waterPercent: Int {
+        guard budget > 0 else { return 0 }
+        return min(100, max(0, left) * 100 / budget)
+    }
 
     public var hasBudget: Bool { budget > 0 }
 

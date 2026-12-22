@@ -1,19 +1,7 @@
 import Foundation
 
-// 水族館的規則：飼料、珍珠、遇到、孵化、開缸、造景、調缸、深度。都是純函式，改的只有傳進來的那份 state。
-// 月結在 AquariumMonth.swift，訪客在 AquariumVisitors.swift。
-
-/// 為什麼現在不能孵。
-public enum HatchProblem: Hashable, Sendable {
-    /// 已經孵了。
-    case alreadyHatched
-    /// 還沒遇到。
-    case notMet
-    /// 牠住的缸還沒打開。
-    case tankClosed(SpecialTank)
-    /// 飼料不夠，還差多少。
-    case notEnoughFeed(short: Int)
-}
+// 水族館的規則：飼料、珍珠、開缸、造景、調缸、深度。都是純函式，改的只有傳進來的那份 state。
+// 晚上誰來在 AquariumNight.swift，月結在 AquariumMonth.swift。
 
 /// 為什麼現在不能開這個缸。
 public enum TankOpenProblem: Hashable, Sendable {
@@ -57,84 +45,36 @@ public enum AquariumRules {
         return params.pearlsPerReconcile
     }
 
-    /// 飼料：已經開始、今天還沒拿過、今天有自己記的還在的紀錄，就給 params.feedPerDay。回傳拿到幾份。
+    /// 飼料：已經開始、今天還沒有、今天有自己記的還在的紀錄，今晚就有飼料。剛拿到回傳 true。
     /// 「自己記的」不含固定支出自動記的；看的是「今天打開來記」，不是紀錄填的日期。
-    /// 按天算不按筆：記一筆和記十筆、花十元和花一萬，拿到的一樣多。
+    /// 按天算不按筆：記一筆和記十筆、花十元和花一萬，都是一晚。
+    /// 換日時要先算完昨晚（AquariumNight.settle）再叫這個，不然昨晚會被今天蓋掉。
     @discardableResult
-    public static func feed(
-        _ state: inout AquariumState, today: String, transactions: [Txn], days: Days,
-        params: AquariumParams = .standard
-    ) -> Int {
-        guard state.hasStarted else { return 0 }
-        if let last = state.lastFedDay, last >= today { return 0 }
-        guard let noon = days.date(of: today) else { return 0 }
+    public static func feed(_ state: inout AquariumState, today: String, transactions: [Txn], days: Days) -> Bool {
+        guard canFeed(state, today: today), let noon = days.date(of: today) else { return false }
         // 先用時間差篩掉不可能是今天的（離今天中午超過 36 小時），剩下的才問是哪一天。
         let wroteToday = transactions.contains { row in
             guard row.deletedAt == nil, row.fixed == nil else { return false }
             guard abs(row.createdAt.timeIntervalSince(noon)) < 129_600 else { return false }
             return days.day(of: row.createdAt) == today
         }
-        guard wroteToday else { return 0 }
+        guard wroteToday else { return false }
         state.lastFedDay = today
-        state.feedEarned += params.feedPerDay
-        return params.feedPerDay
-    }
-
-    // MARK: - 遇到
-
-    /// 條件做到了沒（只看數字，不管以前遇到過沒）。
-    public static func isMet(_ fish: Fish, in snapshot: AquariumSnapshot) -> Bool {
-        snapshot.value(fish.metric) >= fish.goal
-    }
-
-    /// 進度，夾在 0 到門檻之間。畫面上寫「4／7」用這個。
-    public static func progress(of fish: Fish, in snapshot: AquariumSnapshot) -> Int {
-        min(fish.goal, max(0, snapshot.value(fish.metric)))
-    }
-
-    /// 這次新遇到的：還沒遇到過、數字到了門檻。
-    public static func newlyMet(_ snapshot: AquariumSnapshot, state: AquariumState) -> [Fish] {
-        Fish.all.filter { state.met[$0.id] == nil && isMet($0, in: snapshot) }
-    }
-
-    /// 把新遇到的記上日期，回傳這次新遇到的。遇到的不收回：之後刪了紀錄、數字掉回門檻以下也留著。
-    /// 水族館還沒開始就不記（第一次打開那天再一起記）。
-    @discardableResult
-    public static func markMet(_ snapshot: AquariumSnapshot, state: inout AquariumState, on day: String) -> [Fish] {
-        guard state.hasStarted else { return [] }
-        let newly = newlyMet(snapshot, state: state)
-        for fish in newly {
-            state.met[fish.id] = day
-        }
-        return newly
-    }
-
-    /// 資料有變的時候叫一次：更新最深的深度，再把新遇到的記上日期。回傳這次新遇到的。
-    @discardableResult
-    public static func refresh(_ state: inout AquariumState, snapshot: AquariumSnapshot, on day: String) -> [Fish] {
-        guard state.hasStarted else { return [] }
-        updateDeepest(&state, percent: snapshot.deepest)
-        return markMet(snapshot, state: &state, on: day)
-    }
-
-    // MARK: - 孵化
-
-    /// 現在能不能孵。能孵是 nil。
-    public static func hatchProblem(_ fish: Fish, state: AquariumState) -> HatchProblem? {
-        if state.hatched[fish.id] != nil { return .alreadyHatched }
-        if state.met[fish.id] == nil { return .notMet }
-        if let tank = fish.special, state.opened[tank.rawValue] == nil { return .tankClosed(tank) }
-        if state.feed < fish.cost { return .notEnoughFeed(short: fish.cost - state.feed) }
-        return nil
-    }
-
-    /// 用飼料孵出來。不能孵就什麼都不動，回傳 false。
-    @discardableResult
-    public static func hatch(_ fish: Fish, state: inout AquariumState, on day: String) -> Bool {
-        guard hatchProblem(fish, state: state) == nil else { return false }
-        state.feedSpent += fish.cost
-        state.hatched[fish.id] = day
         return true
+    }
+
+    /// 按了「今天沒花錢」：今晚照樣有飼料。今天已經有了、還沒開始都回 false。
+    @discardableResult
+    public static func feedWithoutSpending(_ state: inout AquariumState, today: String) -> Bool {
+        guard canFeed(state, today: today) else { return false }
+        state.lastFedDay = today
+        return true
+    }
+
+    /// 只往後算：換時區讓日期倒退也不會多一晚。
+    private static func canFeed(_ state: AquariumState, today: String) -> Bool {
+        guard state.hasStarted else { return false }
+        return (state.lastFedDay ?? "") < today
     }
 
     // MARK: - 開缸
@@ -171,13 +111,34 @@ public enum AquariumRules {
         return nil
     }
 
-    /// 用珍珠買。不能買就什麼都不動，回傳 false。
+    /// 用珍珠買，擺在 tank 那一缸（TankStatus.id，nil 是還沒選）。不能買就什麼都不動，回傳 false。
     @discardableResult
-    public static func buy(_ decor: Decor, state: inout AquariumState, on day: String) -> Bool {
+    public static func buy(
+        _ decor: Decor, state: inout AquariumState, on day: String, tank: String? = nil
+    ) -> Bool {
         guard buyProblem(decor, state: state) == nil else { return false }
         state.pearlsSpent += decor.cost
         state.decor[decor.id] = day
+        state.decorTank[decor.id] = tank
         return true
+    }
+
+    /// 把買過的造景換到另一缸，不用珍珠。
+    public static func place(_ decor: Decor, in tank: String, state: inout AquariumState) {
+        guard state.owns(decor) else { return }
+        state.decorTank[decor.id] = tank
+    }
+
+    /// 每個買過的造景現在擺在哪一缸（造景代號 → TankStatus.id）。tanks 照畫面上的順序給。
+    /// 沒選過、或選的那一缸不在了，照順序平均分：第 i 個放第 i 除以缸數的餘數那一缸。
+    public static func placements(_ state: AquariumState, tanks: [String]) -> [String: String] {
+        guard !tanks.isEmpty else { return [:] }
+        var result: [String: String] = [:]
+        for (index, item) in Decor.all.filter({ state.owns($0) }).enumerated() {
+            let picked = state.decorTank[item.id].flatMap { tanks.contains($0) ? $0 : nil }
+            result[item.id] = picked ?? tanks[index % tanks.count]
+        }
+        return result
     }
 
     // MARK: - 調缸、深度
