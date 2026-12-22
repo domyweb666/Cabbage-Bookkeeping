@@ -2,14 +2,14 @@ import FinanceCore
 import SwiftUI
 
 // 缸內頁點一條魚，缸下面出現的資訊卡（多米 2026-12-22）。
-// 記帳小魚：魚的圖、魚名（稀有色的旁邊多一個小標）、分類、日期、金額、備註。孵出來的魚：圖、名字、圖鑑那句介紹。
+// 記帳小魚：魚的圖、魚名（稀有色的旁邊多一個小標）、分類、日期、金額、備註。住下來的魚：圖、名字、圖鑑那句介紹。
 // 放在缸的下面，不蓋住缸；不用系統的視窗，缸一直看得到。
 
 /// 資訊卡要寫哪一條魚。
 enum TankFishInfo {
     /// 一條記帳小魚：那一筆帳和它的分類。
     case entry(Txn, TxCategory)
-    /// 孵出來的魚。
+    /// 住下來的魚。
     case resident(Fish)
 }
 
@@ -74,7 +74,7 @@ struct TankFishCard: View {
         return rare
     }
 
-    /// 孵出來的魚：有轉身圖用轉身圖，沒有就用圖鑑那張。
+    /// 住下來的魚：有轉身圖用轉身圖，沒有就用圖鑑那張。
     @ViewBuilder
     private func residentArt(_ fish: Fish) -> some View {
         if let frames = PixelSheet.frames(AquariumArtMode.sheet(of: fish), cell: Theme.Part.pixelCell) {

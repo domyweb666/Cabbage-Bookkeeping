@@ -1,19 +1,18 @@
 import XCTest
 
-/// 圖鑑、孵化、造景（白菜水族館第二段，多米 2026-12-20）：水族館頁上的「圖鑑」「造景」兩個入口推進去的頁。
+/// 圖鑑、造景（白菜水族館第二段，多米 2026-12-20）：水族館頁上的「圖鑑」「造景」兩個入口推進去的頁。
 /// 截圖編號 235 到 244。helper 照 AchievementsTests、ReconcileTests 抄（那邊是 private），改那邊不影響這裡。
 ///
 /// 資料：示範資料 byCategory（用了四個月，每天都有記），今天固定 11/25，水族館帶 -aquarium 才出現。
-/// - 進水族館那天（今天）才開始算，所以條件早就做到的魚（孔雀魚、小丑魚）遇到的日期是 2026/11/25。
-/// - 飼料也是從今天起算，手上大概是 0 或 3 份，孔雀魚要 5 份：測試不假設孵得起，按鈕能按就孵、不能按就看「還差幾份」。
+/// - 進水族館那天（今天）才開始算，還沒過完一晚，所以一種魚都還沒來過。
 /// - 沒對過帳，珍珠是 0：造景點了會寫還差幾顆；哪天示範資料有珍珠了，就走確認那一條。
-/// - 沒有存錢，儲蓄深海的魚都還沒遇到，進度 0%。
+/// - 沒有存錢，儲蓄深海還沒打開。
 final class AquariumDexTests: XCTestCase {
     private var app: XCUIApplication!
 
     private let fishIDs = [
         "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12",
-        "F01", "F02", "F03", "S01", "S02", "S03",
+        "F02", "F03", "V01", "V02", "V03", "F01", "S01", "S02", "S03",
     ]
 
     private let decorIDs = ["G01", "G02", "G03", "G04", "G05", "G06", "G07", "G08"]
@@ -129,7 +128,7 @@ final class AquariumDexTests: XCTestCase {
     /// 選單「水族館」→ 頁上的「圖鑑」。
     private func openDex() {
         openMenu("水族館")
-        enter("aquariumDex", lands: "dexFeed")
+        enter("aquariumDex", lands: "dexTotal")
     }
 
     /// 選單「水族館」→ 頁上的「造景」。
@@ -162,61 +161,41 @@ final class AquariumDexTests: XCTestCase {
         XCTAssertTrue(disappears(any("fishName")), "按關閉要收起詳情")
     }
 
-    // MARK: - 圖鑑、詳情、孵化
+    // MARK: - 圖鑑、詳情
 
-    /// 圖鑑 18 格都在；條件早就做到的已經遇到，點開有條件和遇到的日期；還沒遇到的寫條件和數到哪。
+    /// 圖鑑 21 格都在。今天才開始，一種都還沒來過：點開看得到牠喜歡什麼，還不知道的留空格。
     func testDexPageAndDetails() {
         launch()
         openDex()
-        XCTAssertTrue(wait("dexFeed", contains: "飼料"))
-        XCTAssertTrue(wait("fish_D01", contains: "孔雀魚"))
-        XCTAssertTrue(wait("fish_D01", contains: "遇到了"), "記過帳，孔雀魚已經遇到")
-        XCTAssertTrue(wait("fish_D02", contains: "小丑魚"))
-        XCTAssertTrue(wait("fish_D02", contains: "遇到了"), "記了四個月，小丑魚已經遇到")
+        XCTAssertTrue(wait("dexTotal", contains: "見過 0／21 種"))
+        XCTAssertTrue(wait("fish_D04", contains: "海龜"))
+        XCTAssertTrue(wait("fish_D04", contains: "還沒來過"))
         settledShot("235-圖鑑")
 
-        // 遇到了的：條件、哪天遇到，下面有孵化鈕。飼料夠不夠看當天，兩種都驗。
-        openDetail("D01")
-        XCTAssertTrue(wait("fishName", contains: "孔雀魚"))
-        XCTAssertTrue(wait("fishCondition", contains: "記下第一筆"))
-        XCTAssertTrue(wait("fishMetDay", contains: "2026/11/25 遇到"))
-        let hatch = app.buttons["fishHatch"]
-        XCTAssertTrue(hatch.waitForExistence(timeout: 10), "遇到了、日常缸的魚要有孵化鈕")
-        XCTAssertTrue(hatch.label.contains("5 份飼料"), "按鈕寫要幾份，現在是「\(hatch.label)」")
-        settledShot("236-圖鑑-詳情-遇到了")
-        if hatch.isEnabled {
-            hatch.tap()
-            XCTAssertTrue(any("fishHatchedDay").waitForExistence(timeout: 30), "孵出來當場寫哪天孵的")
-            XCTAssertTrue(wait("fishStatus", contains: "在日常缸裡游"))
-            XCTAssertTrue(disappears(hatch), "孵出來之後沒有孵化鈕")
-        } else {
-            XCTAssertTrue(wait("fishStatus", contains: "還差"), "飼料不夠要寫還差幾份")
-            XCTAssertTrue(wait("fishStatus", contains: "份飼料"))
-        }
+        // 日常缸的魚：三條都還不知道，留空格。
+        openDetail("D04")
+        XCTAssertTrue(wait("fishName", contains: "海龜"))
+        XCTAssertTrue(wait("fishWish_tank", contains: "只去"))
+        XCTAssertTrue(wait("fishWish_water", contains: "水剩什麼才來"), "空格念成什麼")
+        XCTAssertTrue(wait("fishWish_decor", contains: "旁邊要有什麼"))
+        XCTAssertTrue(wait("fishCluesHint", contains: "過一晚會補一條"))
+        XCTAssertFalse(any("fishTimes").exists, "沒來過就沒有來過幾次")
+        settledShot("236-圖鑑-詳情-線索留空")
         closeDetail()
 
-        // 18 格都在。格子是捲到才畫的，一路往下捲著看。
+        // 21 格都在。格子是捲到才畫的，一路往下捲著看。
         for id in fishIDs {
             scrollTo(app.buttons["fish_\(id)"])
         }
 
-        // 還沒遇到的：名字和條件照樣明寫，寫數到哪，沒有孵化鈕。
-        XCTAssertTrue(wait("fish_S03", contains: "皇帶魚"))
-        XCTAssertTrue(wait("fish_S03", contains: "還沒遇到"))
+        // 儲蓄深海的條件一開始就寫出來。
         openDetail("S03")
         XCTAssertTrue(wait("fishName", contains: "皇帶魚"))
-        XCTAssertTrue(wait("fishCondition", contains: "儲蓄深海到過 100%"))
-        XCTAssertTrue(wait("fishProgress", contains: "0%／100%"))
-        XCTAssertTrue(wait("fishStatus", contains: "還沒遇到"))
-        XCTAssertFalse(app.buttons["fishHatch"].exists, "還沒遇到不放孵化鈕")
-        settledShot("237-圖鑑-詳情-還沒遇到")
+        XCTAssertTrue(wait("fishWish_depth", contains: "儲蓄深海到過 100%"))
+        XCTAssertTrue(app.staticTexts["儲蓄深海打開之後牠才會來"].exists)
+        settledShot("237-圖鑑-詳情-深海")
         closeDetail()
-
-        // 最下面是訪客簿。
-        let visitors = any("dexVisitorTitle")
-        scrollTo(visitors)
-        XCTAssertTrue(visitors.label.contains("訪客簿"))
-        settledShot("238-圖鑑-下半-訪客簿")
+        settledShot("238-圖鑑-下半")
     }
 
     // MARK: - 造景
@@ -237,12 +216,11 @@ final class AquariumDexTests: XCTestCase {
         let cell = app.buttons["decor_G01"]
         scrollTo(cell)
         cell.tap()
-        // 確認框上的按鈕用字找：系統的確認框不一定帶得到 identifier。
-        let byID = app.buttons["decorBuy"]
-        let confirm = byID.waitForExistence(timeout: 3) ? byID : app.buttons["放進缸裡"]
+        // 確認框上一缸一顆按鈕，用字找。
+        let confirm = app.buttons["放進飲食缸"].firstMatch
         if confirm.waitForExistence(timeout: 3) {
             confirm.tap()
-            XCTAssertTrue(wait("decor_G01", contains: "放進缸裡了"), "買了之後那一格寫放進缸裡了")
+            XCTAssertTrue(wait("decor_G01", contains: "在飲食缸"), "買了之後那一格寫在哪一缸")
         } else {
             XCTAssertTrue(wait("decor_G01", contains: "還差"), "珍珠不夠，那一格要寫還差幾顆")
         }
@@ -268,7 +246,7 @@ final class AquariumDexTests: XCTestCase {
         XCTAssertTrue(wait("fish_D01", contains: "孔雀魚"))
         settledShot("243-大字-圖鑑")
         openDetail("D01")
-        XCTAssertTrue(wait("fishCondition", contains: "記下第一筆"))
+        XCTAssertTrue(wait("fishWish_water", contains: "水剩"))
         settledShot("244-大字-圖鑑-詳情")
         XCTAssertTrue(app.buttons["fishClose"].isHittable, "大字時關閉按得到")
         closeDetail()
@@ -277,9 +255,9 @@ final class AquariumDexTests: XCTestCase {
     // MARK: - 記帳小魚（多米 2026-12-22：每個支出分類一種，67 種）。截圖編號 283 到 286。
     //
     // 示範資料 byCategory 記過飲食、交通、購物、日用、居住、訂閱（固定支出到期自動記的另外算），
-    // 所以圖鑑那一區是一部分遇到、一部分剪影。沒記過宵夜、娛樂。
+    // 所以那一頁是一部分遇到、一部分剪影。沒記過宵夜、娛樂。
 
-    /// 往下捲到看得到這個東西。記帳小魚在圖鑑最下面，格子多，捲的次數比 scrollTo 多。
+    /// 往下捲到看得到這個東西。記帳小魚格子多，捲的次數比 scrollTo 多。
     private func scrollDown(to element: XCUIElement) {
         for _ in 0..<14 where !(element.exists && element.isHittable) {
             app.swipeUp(velocity: .slow)
@@ -287,16 +265,20 @@ final class AquariumDexTests: XCTestCase {
         XCTAssertTrue(element.exists && element.isHittable, "捲到底還是看不到")
     }
 
-    /// 進圖鑑，捲到記帳小魚那一區，停在看得到遇到的和剪影的地方。
+    /// 進圖鑑，點進記帳小魚那一頁，停在看得到遇到的和剪影的地方。
     private func openSmallFish() {
         openDex()
-        scrollDown(to: any("smallFishSection"))
+        let link = any("dexSmallFish")
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "圖鑑要有記帳小魚那一列")
+        link.tap()
+        if !any("smallFishSection").waitForExistence(timeout: 10), link.exists, link.isHittable { link.tap() }
+        XCTAssertTrue(any("smallFishSection").waitForExistence(timeout: 30), "點了要進到記帳小魚那一頁")
         XCTAssertTrue(wait("smallFishSection", contains: "記帳小魚"))
         XCTAssertTrue(wait("smallFishScore", contains: "／67"), "標題右邊寫遇到幾種，一共 67 種")
         scrollDown(to: any("smallFish_104"))
     }
 
-    /// 圖鑑最下面多一區記帳小魚：記過的分類是魚名和分類名，沒記過的是剪影、寫記一筆哪一類。
+    /// 圖鑑點進去的記帳小魚：記過的分類是魚名和分類名，沒記過的是剪影、寫記一筆哪一類。
     func testSmallFishSection() {
         launch()
         openSmallFish()
@@ -323,7 +305,11 @@ final class AquariumDexTests: XCTestCase {
     func testSmallFishSectionInLargeText() {
         launch(extra: largeText)
         openDex()
-        scrollDown(to: any("smallFishSection"))
+        let link = any("dexSmallFish")
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "圖鑑要有記帳小魚那一列")
+        link.tap()
+        if !any("smallFishSection").waitForExistence(timeout: 10), link.exists, link.isHittable { link.tap() }
+        XCTAssertTrue(any("smallFishSection").waitForExistence(timeout: 30), "點了要進到記帳小魚那一頁")
         scrollDown(to: any("smallFish_101"))
         XCTAssertTrue(wait("smallFish_1", contains: "金魚"))
         XCTAssertTrue(wait("smallFish_101", contains: "記一筆早餐"))

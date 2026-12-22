@@ -3,7 +3,8 @@ import SwiftUI
 // 缸內頁的佈景（多米 2026-12-22：缸內頁太空，補造景和泡泡）。
 // 每一缸本來就有的：左邊一塊礁石，右邊珊瑚和兩株海草，水裡三串泡泡往上冒。
 // 跟花珍珠買的造景（Decor，畫在 TankView 裡）是兩回事，這些不用買、每一缸都有。
-// 疊在魚的前面、點不到，魚游過去會被擋住一下。中間留空，魚主要待在那裡。
+// 礁石、珊瑚、海草畫在魚的後面（TankView 裡），不然水淺的時候魚擠在缸底，會被礁石整條擋住點不到；
+// 泡泡疊在魚的前面。兩層都點不到。
 
 extension Theme.Part {
     /// 泡泡從缸底冒到水面要幾秒。
@@ -19,11 +20,20 @@ extension Theme.Part {
 /// size 是缸裡水和魚那一塊多大（不含最下面的沙）；waterHeight 是水從這一塊的底往上多高。
 /// hasWaterLine：有訂預算才有水位。沒有水位的缸不冒泡泡，佈景照放。
 struct TankInsideScenery: View {
+    enum Layer {
+        /// 礁石、珊瑚、海草。
+        case props
+        case bubbles
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    let layer: Layer
     let size: CGSize
     let waterHeight: CGFloat
     let hasWaterLine: Bool
+    /// 外面還會再把這一層放大幾倍，圖先除掉。
+    var zoom: CGFloat = 1
 
     /// 一樣佈景：哪張圖、放大幾倍、中心在缸寬的幾成。isPlant 的（珊瑚、海草）比水高就不放，免得長在水面上。
     private struct Prop {
@@ -67,10 +77,11 @@ struct TankInsideScenery: View {
 
     var body: some View {
         ZStack {
-            ForEach(Self.props.indices, id: \.self) { index in
-                prop(Self.props[index])
-            }
-            if hasBubbles {
+            if layer == .props {
+                ForEach(Self.props.indices, id: \.self) { index in
+                    prop(Self.props[index])
+                }
+            } else if hasBubbles {
                 if moves {
                     TimelineView(.periodic(from: .now, by: Motion.pixelTick)) { context in
                         bubbles(at: context.date.timeIntervalSinceReferenceDate)
@@ -87,9 +98,10 @@ struct TankInsideScenery: View {
 
     @ViewBuilder
     private func prop(_ item: Prop) -> some View {
-        let height: CGFloat = item.piece.pixels.height * item.scale
+        let scale: CGFloat = item.scale / zoom
+        let height: CGFloat = item.piece.pixels.height * scale
         if !item.isPlant || !hasWaterLine || height <= waterHeight {
-            MapSprite(piece: item.piece, scale: item.scale)
+            MapSprite(piece: item.piece, scale: scale)
                 .position(x: size.width * item.x, y: size.height - height / 2)
         }
     }

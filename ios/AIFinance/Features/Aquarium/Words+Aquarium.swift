@@ -1,18 +1,19 @@
 import FinanceCore
 
 // 白菜水族館的字（多米 2026-12-20）。第一段只有設定頁的開關、對帳結果上的珍珠那一列；
-// 第二段的水族館頁、調缸接在下面；圖鑑和造景、主畫面那一條、月結和訪客在各自的 Words+Aquarium 檔。
+// 第二段的水族館頁、調缸接在下面；圖鑑和造景、主畫面那一條、月結、晚上放飼料在各自的 Words+Aquarium 檔。
 //
 // 詞彙表（補）。文件定好的詞照用，不另外取名字。
 // | 東西 | 定下來的名字 | 不叫 |
 // |---|---|---|
 // | 整個遊戲層 | 水族館 | 魚缸世界、養成 |
 // | 對帳、月結拿到的 | 珍珠，幾顆 | 金幣、鑽石、點數 |
-// | 記帳拿到的 | 飼料，幾份 | 食物、能量 |
-// | 第一次看到一種魚 | 遇到 | 獲得、收集到 |
+// | 有記帳的那天晚上放的 | 飼料，一晚一次 | 食物、能量 |
+// | 隔天早上看是誰 | 來過 | 獲得、收集到 |
+// | 來滿 5 次 | 住下來 | 孵化、收服 |
 // | 一類預算一個的缸 | 日常缸，「飲食缸」 | 預算桶、信封 |
 // | 把預算從一類移到另一類 | 調缸 | 轉帳、撥款 |
-// | 花到預算 85% 以上、超出 | 好擠、滿出來了 | 警告、爆掉 |
+// | 花到預算 85% 以上、超出 | 水淺了、退潮了 | 警告、爆掉、乾掉 |
 
 extension Words {
     enum Aquarium {
@@ -42,15 +43,15 @@ extension Words.Aquarium {
 
     static let statusHint = "打開對帳"
 
-    /// 選單那一列有新遇到的魚時，讀螢幕多念這一句。
-    static let hasNewFish = "有新遇到的魚"
+    /// 有魚來過、還沒看時，選單那一列讀螢幕多念這一句。
+    static let hasNewFish = Words.NightFeed.someoneCame
 
     // 日常缸。
 
     static let dailyTitle = "日常缸"
     static let wholeMonth = "這個月"
-    static let crowded = "好擠"
-    static let over = "滿出來了"
+    static let crowded = "水淺了"
+    static let over = "退潮了"
     /// 一個預算都沒訂的那一缸。
     static let noBudget = "訂了預算，缸裡才有水位"
 
@@ -65,7 +66,7 @@ extension Words.Aquarium {
         "\(Money.grouped(tank.spent)) / \(Money.grouped(tank.budget))"
     }
 
-    /// 缸的小標。還有位子就沒有。
+    /// 缸的小標。水還夠就沒有。
     static func levelTag(_ level: TankStatus.Level) -> String? {
         switch level {
         case .roomy: return nil
@@ -74,7 +75,7 @@ extension Words.Aquarium {
         }
     }
 
-    /// 讀螢幕的人聽到的一缸：「飲食缸，花了 5,520，預算 6,000，好擠」。
+    /// 讀螢幕的人聽到的一缸：「飲食缸，花了 5,520，預算 6,000，水淺了」。
     static func tankSpoken(_ tank: TankStatus) -> String {
         guard tank.hasBudget else { return "\(tankName(tank))，\(noBudget)" }
         var parts = [
@@ -125,7 +126,7 @@ extension Words.Aquarium {
     // MARK: - 調缸
 
     static let move = "調缸"
-    static let moveIntro = "把預算從比較空的缸移過去，這就是真的改預算，下個月沿用。"
+    static let moveIntro = "把預算從水多的缸移過去，這就是真的改預算，下個月沿用。"
     static let moveFrom = "從哪一缸"
     static let moveTo = "移到哪一缸"
     static let moveAmount = "移多少"
@@ -145,12 +146,14 @@ extension Words.Aquarium {
         "\(tankName(tank))，預算從 \(Money.grouped(tank.budget)) 變成 \(Money.grouped(after))"
     }
 
-    /// 「移完飲食缸變成 81%。這個月還剩 12 天，娛樂缸目前只用了 900。」
-    static func moveResult(to: TankStatus, percent: Int, from: TankStatus, daysLeft: Int) -> String {
+    /// 「移完飲食缸的水剩 19%。這個月還剩 12 天，娛樂缸目前只用了 900。」
+    static func moveResult(to: TankStatus, from: TankStatus, daysLeft: Int) -> String {
         let left = daysLeft > 0 ? "這個月還剩 \(daysLeft) 天" : "今天是這個月最後一天"
-        // 來源那一缸自己也擠的時候，不說「只」。
+        // to 是移完之後的樣子。
+        let water = to.level == .over ? "還是退潮" : "的水剩 \(to.waterPercent)%"
+        // 來源那一缸自己也快花完的時候，不說「只」。
         let used = from.level == .roomy ? "目前只用了" : "目前用了"
-        return "移完\(tankName(to))變成 \(percent)%。\(left)，\(tankName(from))\(used) \(Money.grouped(from.spent))。"
+        return "移完\(tankName(to))\(water)。\(left)，\(tankName(from))\(used) \(Money.grouped(from.spent))。"
     }
 
     static func moveTip(count: Int) -> String {

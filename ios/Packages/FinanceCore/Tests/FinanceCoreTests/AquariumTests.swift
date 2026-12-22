@@ -1,7 +1,7 @@
 @testable import FinanceCore
 import XCTest
 
-// 水族館：目錄、狀態存檔、規則、快照每個數字、魚缸、深度、月結、訪客。一年模擬在 AquariumYearSimTests。
+// 水族館：目錄、狀態存檔、規則、晚上誰來、魚缸、深度、月結。一年模擬在 AquariumYearSimTests。
 
 private let days = Days.taipei
 private let mainLedger = Ledger.mainID
@@ -67,14 +67,10 @@ private func started(_ day: String = "2026-12-01") -> AquariumState {
 }
 
 private func shot(
-    _ transactions: [Txn] = [], budgets: [Budget] = [], fixed: [FixedExpense] = [],
-    reconciliations: [Reconciliation] = [], goals: [SavingsGoal] = [], state: AquariumState = AquariumState(),
-    today: String = "2026-12-15"
+    _ transactions: [Txn] = [], reconciliations: [Reconciliation] = [], goals: [SavingsGoal] = [],
+    state: AquariumState = AquariumState()
 ) -> AquariumSnapshot {
-    AquariumSnapshot(
-        transactions: transactions, budgets: budgets, fixed: fixed, reconciliations: reconciliations,
-        goals: goals, state: state, book: CategoryBook(), today: today, days: days
-    )
+    AquariumSnapshot(transactions: transactions, reconciliations: reconciliations, goals: goals, state: state)
 }
 
 private func fish(_ id: String) -> Fish {
@@ -97,21 +93,28 @@ private func decor(_ id: String) -> Decor {
 
 final class AquariumRulesTests: XCTestCase {
     func testCatalogIsWellFormed() {
-        XCTAssertEqual(Fish.all.count, 18)
-        XCTAssertEqual(Set(Fish.all.map(\.id)).count, 18, "代號不能重複")
-        XCTAssertEqual(Fish.of(.daily).count, 12)
-        XCTAssertEqual(Fish.of(.fixed).map(\.id), ["F01", "F02", "F03"])
+        XCTAssertEqual(Fish.all.count, 21)
+        XCTAssertEqual(Set(Fish.all.map(\.id)).count, 21, "代號不能重複")
+        XCTAssertEqual(Fish.of(.daily).count, 17)
+        XCTAssertEqual(Fish.of(.fixed).map(\.id), ["F01"])
         XCTAssertEqual(Fish.of(.deep).map(\.id), ["S01", "S02", "S03"])
-        XCTAssertEqual(Fish.totalCost, 380)
-        XCTAssertTrue(Fish.all.allSatisfy { $0.goal >= 1 && $0.cost > 0 })
         XCTAssertEqual(fish("D01").imageName, "Fish-D01")
-        XCTAssertNil(fish("D01").special, "日常缸的魚不用開缸")
-        XCTAssertEqual(fish("F02").special, SpecialTank.fixed)
-        XCTAssertEqual(fish("S03").special, SpecialTank.deep)
-        XCTAssertEqual(fish("S03").cost, 40)
-        XCTAssertFalse(fish("D01").isCumulative)
-        XCTAssertTrue(fish("D02").isCumulative)
+        XCTAssertEqual(fish("D01").sheetName, "FishSheet-D01")
+        XCTAssertEqual(fish("V02").imageName, "Visitor-seahorse", "以前的訪客沿用原本的圖")
+        XCTAssertEqual(fish("V02").sheetName, "VisitorSheet-seahorse")
         XCTAssertNil(Fish.named("Z99"))
+        for item in Fish.all {
+            XCTAssertFalse(item.wishes.isEmpty, item.id)
+            XCTAssertEqual(Set(item.wishes.map(\.key)).count, item.wishes.count, "\(item.id)：一種線索最多一條")
+        }
+        // 每一組分類都真的有，造景代號也都認得；每一種造景至少有一種魚喜歡。
+        let groups = Set(Categories.groups(.expense).map(\.name))
+        var liked = Set<String>()
+        for wish in Fish.all.flatMap(\.wishes) {
+            if case .group(let name) = wish { XCTAssertTrue(groups.contains(name), name) }
+            if case .decor(let ids) = wish { liked.formUnion(ids) }
+        }
+        XCTAssertEqual(liked, Set(Decor.all.map(\.id)))
 
         XCTAssertEqual(Decor.all.count, 8)
         XCTAssertEqual(Set(Decor.all.map(\.id)).count, 8)
@@ -123,13 +126,12 @@ final class AquariumRulesTests: XCTestCase {
 
     func testStandardParams() {
         let p = AquariumParams.standard
-        XCTAssertEqual(p.feedPerDay, 3)
         XCTAssertEqual(p.pearlsPerReconcile, 5)
         XCTAssertEqual(p.pearlsPerMonthClose, 10)
         XCTAssertEqual(p.tankCost, 30)
         XCTAssertEqual(p.maxDailyTanks, 4)
         XCTAssertEqual(p.crowdedPercent, 85)
-        XCTAssertEqual(p.reconciledMonthMin, 2)
+        XCTAssertEqual(p.homeAt, 5)
         XCTAssertEqual(p.maxFishDrawn, 12)
         // 兩個缸加全部造景要 320 顆珍珠。
         XCTAssertEqual(Decor.totalCost + p.tankCost * SpecialTank.allCases.count, 320)
@@ -138,78 +140,92 @@ final class AquariumRulesTests: XCTestCase {
     func testStateStartsEmpty() {
         let state = AquariumState()
         XCTAssertFalse(state.hasStarted)
-        XCTAssertEqual(state.feed, 0)
         XCTAssertEqual(state.pearls, 0)
         XCTAssertEqual(state.deepest, 0)
-        XCTAssertTrue(state.met.isEmpty)
-        XCTAssertTrue(state.guestbook.isEmpty)
+        XCTAssertTrue(state.visits.isEmpty)
+        XCTAssertTrue(state.guests.isEmpty)
         XCTAssertEqual(state.schemaVersion, AquariumState.currentSchema)
     }
 
     func testBalancesNeverGoBelowZero() {
         var state = AquariumState()
-        state.feedEarned = 3
-        state.feedSpent = 5
         state.pearlsEarned = 10
         state.pearlsSpent = 30
-        XCTAssertEqual(state.feed, 0)
         XCTAssertEqual(state.pearls, 0)
     }
 
     func testStateRoundTrip() throws {
         var state = started()
-        state.feedEarned = 30
-        state.feedSpent = 5
         state.pearlsEarned = 15
-        state.pearlsSpent = 0
         state.lastFedDay = "2026-12-10"
         state.lastPearlWeek = "2026-12-07"
+        state.lastNight = "2026-12-09"
+        state.bait = "food"
         state.closedMonths["2026-11"] = "2026-12-01"
-        state.met["D01"] = "2026-12-01"
-        state.hatched["D01"] = "2026-12-02"
+        state.visits["D01"] = FishVisit(times: 5, first: "2026-12-01", last: "2026-12-08")
+        state.settled["D01"] = "2026-12-08"
+        state.clues["D04"] = [.water, .decor]
+        state.guests = [NightGuest(night: "2026-12-09", spot: "food", fish: "D05", clueFish: "D04", clue: .tank)]
         state.opened[SpecialTank.fixed.rawValue] = "2026-12-05"
         state.decor["G01"] = "2026-12-06"
+        state.decorTank["G01"] = "food"
         state.moves = ["2026-12-03"]
-        state.visitors["2026-12"] = VisitorRecord(
-            kind: .puffer, ledgerId: trip, categoryId: Categories.named("飲食").id, baseline: 5000, stayed: true
-        )
-        state.visitors["2027-01"] = VisitorRecord(kind: .sunfish, ledgerId: nil, baseline: 12)
         state.deepest = 40
         let back = try JSONDecoder().decode(AquariumState.self, from: JSONEncoder().encode(state))
         XCTAssertEqual(back, state)
-        XCTAssertEqual(back.feed, 25)
-        XCTAssertEqual(back.guestbook.map { $0.month }, ["2026-12"])
         XCTAssertTrue(back.isOpen(.fixed))
         XCTAssertFalse(back.isOpen(.deep))
         XCTAssertTrue(back.owns(decor("G01")))
-        XCTAssertNil(back.visitors["2027-01"]?.stayed)
+        XCTAssertTrue(back.livesHere(fish("D01")))
+    }
+
+    /// 舊玩法的存檔：遇到的、孵出來的、留下來的訪客都算來過一次，孵出來的照樣住著，珍珠造景一樣不少。
+    func testOldPlayIsKept() throws {
+        let old = Data(#"""
+        {"startedOn":"2026-11-01","feedEarned":90,"feedSpent":15,"pearlsEarned":40,"pearlsSpent":15,
+         "lastFedDay":"2026-12-14","met":{"D01":"2026-11-01","D05":"2026-11-10"},"hatched":{"D01":"2026-11-05"},
+         "decor":{"G01":"2026-11-20"},"schemaVersion":1,
+         "visitors":{"2026-10":{"kind":"puffer","baseline":1,"stayed":true},
+                     "2026-11":{"kind":"seahorse","baseline":1,"stayed":false},
+                     "2026-12":{"kind":"puffer","baseline":1}}}
+        """#.utf8)
+        let state = try JSONDecoder().decode(AquariumState.self, from: old)
+        XCTAssertEqual(state.schemaVersion, 2)
+        XCTAssertEqual(state.pearls, 25)
+        XCTAssertTrue(state.owns(decor("G01")))
+        XCTAssertEqual(state.visits["D01"], FishVisit(times: 1, first: "2026-11-01", last: "2026-11-01"))
+        XCTAssertEqual(state.visits["D05"]?.times, 1)
+        XCTAssertEqual(state.swimming(in: .daily).map(\.id), ["D01"])
+        XCTAssertEqual(state.visits["V01"]?.times, 2, "留下來的、還沒結算的都算")
+        XCTAssertNil(state.visits["V02"], "沒留下來的不算")
+        // 更新前那天有記帳：更新後第一次打開就有一晚可以看。
+        XCTAssertEqual(AquariumNight.due(state, today: "2026-12-15"), "2026-12-14")
+
+        // 換過一次就不會再換第二次。
+        let again = try JSONDecoder().decode(AquariumState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(again, state)
     }
 
     /// 之後加欄位，舊資料少幾欄也要讀得出來。
     func testOldStateWithMissingFieldsStillLoads() throws {
-        let old = Data(#"{"startedOn":"2026-12-01","feedEarned":9,"met":{"D01":"2026-12-01"}}"#.utf8)
+        let old = Data(#"{"startedOn":"2026-12-01","met":{"D01":"2026-12-01"}}"#.utf8)
         let state = try JSONDecoder().decode(AquariumState.self, from: old)
         XCTAssertEqual(state.startedOn, "2026-12-01")
-        XCTAssertEqual(state.feedEarned, 9)
-        XCTAssertEqual(state.feed, 9)
-        XCTAssertEqual(state.met, ["D01": "2026-12-01"])
+        XCTAssertEqual(state.visits.keys.sorted(), ["D01"])
         XCTAssertEqual(state.pearls, 0)
-        XCTAssertTrue(state.closedMonths.isEmpty)
-        XCTAssertTrue(state.hatched.isEmpty)
-        XCTAssertTrue(state.moves.isEmpty)
-        XCTAssertTrue(state.visitors.isEmpty)
         XCTAssertNil(state.lastFedDay)
-        XCTAssertEqual(state.deepest, 0)
-        XCTAssertEqual(state.schemaVersion, 1)
 
         let empty = try JSONDecoder().decode(AquariumState.self, from: Data("{}".utf8))
         XCTAssertEqual(empty, AquariumState())
 
-        // 訪客是比這一版新的種類：只丟掉訪客，其他照留。
-        let newer = Data(#"{"feedEarned":3,"visitors":{"2026-12":{"kind":"whale","baseline":1}}}"#.utf8)
+        // 線索、客人是比這一版新的種類：只丟掉那一欄，其他照留。
+        let newer = Data(#"""
+        {"pearlsEarned":3,"schemaVersion":2,"clues":{"D01":["moon"]},"guests":[{"night":"2026-12-01","spot":"a","clue":"moon"}]}
+        """#.utf8)
         let kept = try JSONDecoder().decode(AquariumState.self, from: newer)
-        XCTAssertEqual(kept.feedEarned, 3)
-        XCTAssertTrue(kept.visitors.isEmpty)
+        XCTAssertEqual(kept.pearlsEarned, 3)
+        XCTAssertTrue(kept.clues.isEmpty)
+        XCTAssertTrue(kept.guests.isEmpty)
     }
 
     func testStartOnlyOnce() {
@@ -251,137 +267,47 @@ final class AquariumRulesTests: XCTestCase {
     func testFeedOncePerDayWithOwnRecord() {
         let today = "2026-12-15"
         var state = started()
-        XCTAssertEqual(AquariumRules.feed(&state, today: today, transactions: [], days: days), 0, "今天沒記")
+        XCTAssertFalse(AquariumRules.feed(&state, today: today, transactions: [], days: days), "今天沒記")
 
         // 固定支出自動記的、刪掉的、昨天記的、日期填今天但其實是昨天記的，都不算。
         var gone = row(on: today)
         gone.deletedAt = Date()
         let notMine = [posted(699, on: today), gone, row(on: "2026-12-14"), row(on: today, written: "2026-12-14")]
-        XCTAssertEqual(AquariumRules.feed(&state, today: today, transactions: notMine, days: days), 0)
+        XCTAssertFalse(AquariumRules.feed(&state, today: today, transactions: notMine, days: days))
         XCTAssertNil(state.lastFedDay)
 
         // 今天打開來補記昨天的：算今天有記。
         let backfill = [row(on: "2026-12-14", written: today)]
-        XCTAssertEqual(AquariumRules.feed(&state, today: today, transactions: backfill, days: days), 3)
-        XCTAssertEqual(state.feed, 3)
+        XCTAssertTrue(AquariumRules.feed(&state, today: today, transactions: backfill, days: days))
         XCTAssertEqual(state.lastFedDay, today)
-
-        // 同一天再記十筆大的也不會再給。
+        // 同一天再記十筆大的也是同一晚。
         let many = backfill + (0..<10).map { row(9999, on: today, minute: $0) }
-        XCTAssertEqual(AquariumRules.feed(&state, today: today, transactions: many, days: days), 0)
-        XCTAssertEqual(state.feedEarned, 3)
+        XCTAssertFalse(AquariumRules.feed(&state, today: today, transactions: many, days: days))
 
         // 隔天有記再給一次；日期倒退不會多拿。
         let next = many + [row(1, on: "2026-12-16")]
-        XCTAssertEqual(AquariumRules.feed(&state, today: "2026-12-16", transactions: next, days: days), 3)
-        XCTAssertEqual(state.feedEarned, 6)
-        XCTAssertEqual(AquariumRules.feed(&state, today: today, transactions: next, days: days), 0)
+        XCTAssertTrue(AquariumRules.feed(&state, today: "2026-12-16", transactions: next, days: days))
+        XCTAssertFalse(AquariumRules.feed(&state, today: today, transactions: next, days: days))
 
         var idle = AquariumState()
-        XCTAssertEqual(AquariumRules.feed(&idle, today: today, transactions: many, days: days), 0, "還沒打開水族館不給")
+        XCTAssertFalse(AquariumRules.feed(&idle, today: today, transactions: many, days: days), "還沒打開水族館不給")
     }
 
-    func testIncomeAlsoCountsAsARecordForFeed() {
+    func testIncomeAndNoSpendingDayAlsoFeed() {
         var state = started()
         let salary = [row(42000, on: "2026-12-15", "薪水")]
-        XCTAssertEqual(AquariumRules.feed(&state, today: "2026-12-15", transactions: salary, days: days), 3)
-    }
-
-    // MARK: 遇到
-
-    func testMeetingKeepsTheDate() {
-        var one = AquariumSnapshot()
-        one.records = 1
-        XCTAssertEqual(AquariumRules.newlyMet(one, state: AquariumState()).map(\.id), ["D01"])
-        XCTAssertTrue(AquariumRules.isMet(fish("D01"), in: one))
-        XCTAssertFalse(AquariumRules.isMet(fish("D02"), in: one))
-
+        XCTAssertTrue(AquariumRules.feed(&state, today: "2026-12-15", transactions: salary, days: days))
+        XCTAssertFalse(AquariumRules.feedWithoutSpending(&state, today: "2026-12-15"), "今天已經有了")
+        XCTAssertTrue(AquariumRules.feedWithoutSpending(&state, today: "2026-12-16"))
+        XCTAssertEqual(state.lastFedDay, "2026-12-16")
         var idle = AquariumState()
-        XCTAssertEqual(AquariumRules.markMet(one, state: &idle, on: "2026-12-01").map(\.id), [], "還沒打開水族館不記")
-
-        var state = started()
-        XCTAssertEqual(AquariumRules.markMet(one, state: &state, on: "2026-12-02").map(\.id), ["D01"])
-        XCTAssertEqual(state.met["D01"], "2026-12-02")
-        XCTAssertEqual(AquariumRules.markMet(one, state: &state, on: "2026-12-03").map(\.id), [], "不會再說一次")
-
-        // 之後紀錄刪光了：遇到的留著、日期不變。
-        XCTAssertEqual(AquariumRules.markMet(AquariumSnapshot(), state: &state, on: "2026-12-04").map(\.id), [])
-        XCTAssertEqual(state.met["D01"], "2026-12-02")
-
-        // 再多做幾件事，只說新的。
-        var more = one
-        more.recordDays = 7
-        more.reconciliations = 4
-        more.deepest = 50
-        XCTAssertEqual(AquariumRules.progress(of: fish("D03"), in: more), 7)
-        XCTAssertEqual(AquariumRules.progress(of: fish("D02"), in: more), 7)
-        XCTAssertEqual(
-            AquariumRules.markMet(more, state: &state, on: "2026-12-10").map(\.id), ["D02", "D05", "D06", "S01", "S02"]
-        )
-        XCTAssertEqual(state.met["S02"], "2026-12-10")
-        XCTAssertEqual(state.met.count, 6)
+        XCTAssertFalse(AquariumRules.feedWithoutSpending(&idle, today: "2026-12-16"))
     }
 
-    func testEveryMetricReachesItsFish() {
-        var all = AquariumSnapshot()
-        all.records = 1
-        all.recordDays = 100
-        all.reconciliations = 12
-        all.calmMonths = 1
-        all.movesInMonth = 3
-        all.monthsClosed = 3
-        all.catchUps = 3
-        all.fixedItems = 1
-        all.fixedEnded = 1
-        all.fixedShareDrops = 1
-        all.deepest = 100
-        XCTAssertEqual(AquariumRules.newlyMet(all, state: AquariumState()).count, 18)
-        // 每一條都差一點。
-        var almost = AquariumSnapshot()
-        almost.recordDays = 6
-        almost.movesInMonth = 2
-        almost.catchUps = 2
-        almost.deepest = 24
-        XCTAssertEqual(AquariumRules.newlyMet(almost, state: AquariumState()).map(\.id), [])
-    }
+    // MARK: 開缸
 
-    // MARK: 孵化
-
-    func testHatchSpendsFeed() {
+    func testOpeningSpecialTanks() {
         var state = started()
-        let guppy = fish("D01")
-        XCTAssertEqual(AquariumRules.hatchProblem(guppy, state: state), HatchProblem.notMet)
-        state.met["D01"] = "2026-12-01"
-        XCTAssertEqual(AquariumRules.hatchProblem(guppy, state: state), HatchProblem.notEnoughFeed(short: 5))
-        state.feedEarned = 3
-        XCTAssertEqual(AquariumRules.hatchProblem(guppy, state: state), HatchProblem.notEnoughFeed(short: 2))
-        XCTAssertFalse(AquariumRules.hatch(guppy, state: &state, on: "2026-12-01"))
-        XCTAssertEqual(state.feedSpent, 0)
-        XCTAssertTrue(state.hatched.isEmpty)
-
-        state.feedEarned = 6
-        XCTAssertNil(AquariumRules.hatchProblem(guppy, state: state))
-        XCTAssertTrue(AquariumRules.hatch(guppy, state: &state, on: "2026-12-02"))
-        XCTAssertEqual(state.feed, 1)
-        XCTAssertEqual(state.hatched["D01"], "2026-12-02")
-        XCTAssertTrue(state.hasMet(guppy))
-        XCTAssertTrue(state.hasHatched(guppy))
-        XCTAssertEqual(state.swimming(in: .daily).map(\.id), ["D01"])
-
-        XCTAssertEqual(AquariumRules.hatchProblem(guppy, state: state), HatchProblem.alreadyHatched)
-        XCTAssertFalse(AquariumRules.hatch(guppy, state: &state, on: "2026-12-03"))
-        XCTAssertEqual(state.feed, 1, "不會扣第二次")
-        XCTAssertEqual(state.hatched["D01"], "2026-12-02")
-    }
-
-    func testSpecialTankFishNeedTheTankOpen() {
-        var state = started()
-        state.met["F01"] = "2026-12-01"
-        state.met["S01"] = "2026-12-01"
-        state.feedEarned = 100
-        let anemone = fish("F01")
-        XCTAssertEqual(AquariumRules.hatchProblem(anemone, state: state), HatchProblem.tankClosed(.fixed))
-
         XCTAssertEqual(AquariumRules.openProblem(.fixed, state: state, available: false), TankOpenProblem.unavailable)
         XCTAssertEqual(
             AquariumRules.openProblem(.fixed, state: state, available: true), TankOpenProblem.notEnoughPearls(short: 30)
@@ -403,12 +329,6 @@ final class AquariumRulesTests: XCTestCase {
         XCTAssertEqual(AquariumRules.openProblem(.fixed, state: state, available: true), TankOpenProblem.alreadyOpen)
         XCTAssertFalse(AquariumRules.open(.fixed, state: &state, available: true, on: "2026-12-06"))
         XCTAssertEqual(state.pearls, 5)
-
-        // 固定缸開了，海葵可以孵；深海還沒開，燈籠魚不行。
-        XCTAssertNil(AquariumRules.hatchProblem(anemone, state: state))
-        XCTAssertTrue(AquariumRules.hatch(anemone, state: &state, on: "2026-12-05"))
-        XCTAssertEqual(state.feed, 90)
-        XCTAssertEqual(AquariumRules.hatchProblem(fish("S01"), state: state), HatchProblem.tankClosed(.deep))
     }
 
     func testBuyingDecor() {
@@ -419,13 +339,27 @@ final class AquariumRulesTests: XCTestCase {
         XCTAssertEqual(AquariumRules.buyProblem(weed, state: state), DecorBuyProblem.notEnoughPearls(short: 5))
         XCTAssertFalse(AquariumRules.buy(weed, state: &state, on: "2026-12-06"))
         state.pearlsEarned = 20
-        XCTAssertTrue(AquariumRules.buy(weed, state: &state, on: "2026-12-06"))
+        XCTAssertTrue(AquariumRules.buy(weed, state: &state, on: "2026-12-06", tank: "b"))
         XCTAssertEqual(state.pearls, 5)
+        XCTAssertEqual(state.decorTank["G01"], "b")
         XCTAssertEqual(state.decor["G01"], "2026-12-06")
         XCTAssertTrue(state.owns(weed))
         XCTAssertEqual(AquariumRules.buyProblem(weed, state: state), DecorBuyProblem.alreadyBought)
         XCTAssertFalse(AquariumRules.buy(weed, state: &state, on: "2026-12-07"))
         XCTAssertEqual(state.pearls, 5)
+    }
+
+    /// 選過的缸聽選的；沒選過、那一缸不在了照順序平均分。換缸不用珍珠。
+    func testDecorPlacements() {
+        var state = started()
+        state.decor = ["G01": "2026-12-01", "G02": "2026-12-01", "G04": "2026-12-01"]
+        XCTAssertEqual(AquariumRules.placements(state, tanks: ["a", "b"]), ["G01": "a", "G02": "b", "G04": "a"])
+        AquariumRules.place(decor("G04"), in: "b", state: &state)
+        AquariumRules.place(decor("G08"), in: "b", state: &state)
+        XCTAssertNil(state.decorTank["G08"], "沒買的不能擺")
+        XCTAssertEqual(AquariumRules.placements(state, tanks: ["a", "b"])["G04"], "b")
+        XCTAssertEqual(AquariumRules.placements(state, tanks: ["a"])["G04"], "a", "那一缸不在了")
+        XCTAssertEqual(AquariumRules.placements(state, tanks: []), [:])
     }
 
     func testMovesAndDeepestOnlyGrow() {
@@ -448,228 +382,179 @@ final class AquariumRulesTests: XCTestCase {
     }
 }
 
-// MARK: - 快照的每個數字
+// MARK: - 晚上誰來
 
-final class AquariumSnapshotTests: XCTestCase {
-    func testNothingAtStart() {
-        let empty = shot()
-        XCTAssertEqual(empty, AquariumSnapshot())
-        XCTAssertEqual(AquariumRules.newlyMet(empty, state: AquariumState()).map(\.id), [])
+final class AquariumNightTests: XCTestCase {
+    private let food = Categories.named("飲食")
+    private let bus = Categories.named("交通")
+
+    /// 一缸，水剩百分之幾。
+    private func tank(_ category: TxCategory?, water: Int) -> TankStatus {
+        TankStatus(category: category, budget: 100, spent: 100 - water, entries: 1)
     }
 
-    func testCountsFromRecordsAndState() {
-        let today = "2026-12-15"
-        var gone = row(on: "2026-12-13")
-        gone.deletedAt = Date()
-        let gap = DayRange(from: "2026-12-01", to: "2026-12-10")
-        let rows = [
-            row(on: "2026-12-14"), row(on: today), posted(699, on: today), gone,
-            row(1400, on: "2026-12-10", "其他", written: today, minute: 3, estimate: gap),
-        ]
-        var state = AquariumState()
-        state.closedMonths = ["2026-10": "2026-11-01", "2026-11": "2026-12-01"]
-        state.moves = ["2026-11-03", "2026-11-10", "2026-12-01", "2026-12-02", "2026-12-03"]
-        state.deepest = 40
-        let recs = [rec("2026-12-01"), rec("2026-12-08"), rec("2026-12-09", ledger: trip)]
-        let s = shot(rows, reconciliations: recs, state: state, today: today)
-        XCTAssertEqual(s.records, 3, "自動記的、刪掉的不算")
-        XCTAssertEqual(s.recordDays, 2)
-        XCTAssertEqual(s.reconciliations, 3, "全部帳本一起算")
-        XCTAssertEqual(s.monthsClosed, 2)
-        XCTAssertEqual(s.movesInMonth, 3, "調最多次的那個月")
-        XCTAssertEqual(s.catchUps, 1, "今天才補的那筆大概，日期是 12/10")
-        XCTAssertEqual(s.fixedItems, 1, "看得出設過固定支出")
-        XCTAssertEqual(s.fixedEnded, 0)
-        XCTAssertEqual(s.calmMonths, 0)
-        XCTAssertEqual(s.fixedShareDrops, 0)
-        XCTAssertEqual(s.depth, 0)
-        XCTAssertEqual(s.deepest, 40)
-
-        XCTAssertEqual(s.value(.records), 3)
-        XCTAssertEqual(s.value(.recordDays), 2)
-        XCTAssertEqual(s.value(.reconciliations), 3)
-        XCTAssertEqual(s.value(.calmMonths), 0)
-        XCTAssertEqual(s.value(.movesInMonth), 3)
-        XCTAssertEqual(s.value(.monthsClosed), 2)
-        XCTAssertEqual(s.value(.catchUps), 1)
-        XCTAssertEqual(s.value(.fixedItems), 1)
-        XCTAssertEqual(s.value(.fixedEnded), 0)
-        XCTAssertEqual(s.value(.fixedShareDrops), 0)
-        XCTAssertEqual(s.value(.deepest), 40)
+    private func night(_ day: String = "2026-12-05", _ tanks: [TankStatus], _ state: AquariumState) -> Night {
+        Night(day: day, tanks: tanks, state: state)
     }
 
-    /// 飛魚：回頭補記過 3 筆以前的帳。看的是「記下那天比紀錄的日期晚」。
-    func testCatchUpsCountRecordsWrittenLater() {
-        let late = [
-            row(on: "2026-12-01", written: "2026-12-10", minute: 1),
-            row(on: "2026-12-02", written: "2026-12-10", minute: 2),
-            row(on: "2026-12-09", written: "2026-12-10", minute: 3),
-        ]
-        let two = shot(Array(late.prefix(2)))
-        XCTAssertEqual(two.catchUps, 2)
-        XCTAssertFalse(AquariumRules.isMet(fish("D12"), in: two))
-        XCTAssertEqual(AquariumRules.progress(of: fish("D12"), in: two), 2)
-        let three = shot(late)
-        XCTAssertEqual(three.catchUps, 3)
-        XCTAssertTrue(AquariumRules.isMet(fish("D12"), in: three))
-
-        // 當天記的、先記未來日期的、固定支出自動記的、刪掉的，都不算補記。
-        var gone = row(on: "2026-12-03", written: "2026-12-10")
-        gone.deletedAt = Date()
-        let others = [
-            row(on: "2026-12-10"), row(on: "2026-12-20", written: "2026-12-10"), posted(699, on: "2026-12-05"), gone,
-        ]
-        XCTAssertEqual(shot(others).catchUps, 0)
-        XCTAssertEqual(shot(late + others).catchUps, 3)
+    /// 過一晚再揭曉。
+    @discardableResult
+    private func sleep(_ state: inout AquariumState, _ day: String, _ tanks: [TankStatus]) -> NightReveal? {
+        state.lastFedDay = day
+        AquariumNight.settle(&state, night: Night(day: day, tanks: tanks, state: state))
+        return AquariumNight.reveal(&state)
     }
 
-    func testFixedItemsAndEnded() {
-        func item(_ startsOn: String, ended: String? = nil) -> FixedExpense {
-            let made = FixedExpense(
-                fields: FixedFields(amount: 500, categoryId: Categories.named("訂閱").id, schedule: .monthly(day: 5)),
-                startsOn: startsOn, createdAt: epoch
-            )
-            guard let ended else { return made }
-            return made.ended(on: ended)
+    func testDueOnlyAfterAFedNight() {
+        var state = started()
+        XCTAssertNil(AquariumNight.due(state, today: "2026-12-02"), "沒有飼料")
+        state.lastFedDay = "2026-12-02"
+        XCTAssertNil(AquariumNight.due(state, today: "2026-12-02"), "還沒過一晚")
+        XCTAssertEqual(AquariumNight.due(state, today: "2026-12-05"), "2026-12-02")
+        AquariumNight.settle(&state, night: night("2026-12-02", [tank(food, water: 100)], state))
+        XCTAssertNil(AquariumNight.due(state, today: "2026-12-05"), "算過就不再算")
+        let once = state
+        AquariumNight.settle(&state, night: night("2026-12-02", [tank(food, water: 100)], state))
+        XCTAssertEqual(state, once)
+        state.startedOn = nil
+        state.lastFedDay = "2026-12-04"
+        XCTAssertNil(AquariumNight.due(state, today: "2026-12-05"))
+    }
+
+    func testBaitGoesToTheFullestTankUnlessPicked() {
+        var state = started()
+        let tanks = [tank(food, water: 40), tank(bus, water: 90), tank(Categories.named("購物"), water: 90)]
+        let one = night("2026-12-05", tanks, state)
+        XCTAssertEqual(one.spot(bait: nil)?.id, tanks[1].id, "水最多的，一樣多取前面的")
+        XCTAssertEqual(one.spot(bait: tanks[0].id)?.id, tanks[0].id)
+        XCTAssertEqual(one.spot(bait: "gone")?.id, tanks[1].id, "選的那一缸不在了就自動")
+        state.bait = tanks[0].id
+        AquariumNight.settle(&state, night: one)
+        XCTAssertEqual(state.guests.first?.spot, tanks[0].id)
+        XCTAssertNil(state.bait, "過了一晚回到自動")
+    }
+
+    /// 條件最多的先來；來過的排後面；同一份資料每次一樣。
+    func testWhoComesTakesTurns() {
+        var state = started()
+        let tanks = [tank(food, water: 60)]
+        XCTAssertEqual(sleep(&state, "2026-12-01", tanks)?.fish?.id, "D02", "小丑魚的條件比孔雀魚多")
+        // 這本帳沒有交通、玩樂、購物的缸，那幾種不挑缸，也會來。
+        let second = sleep(&state, "2026-12-02", tanks)
+        XCTAssertNotNil(second?.fish)
+        XCTAssertNotEqual(second?.fish?.id, "D02")
+        XCTAssertEqual(second?.isNew, true)
+        // 還沒揭曉的也算來過，連著幾晚沒看不會是同一種。
+        for day in ["2026-12-03", "2026-12-04"] {
+            AquariumNight.settle(&state, night: night(day, tanks, state))
         }
-        let active = item("2026-10-01")
-        let mistake = item("2026-11-03", ended: "2026-11-03")
-        let nextMonth = item("2026-10-20", ended: "2026-11-02")
-        let used = item("2026-11-01", ended: "2026-11-20")
-        let rows = [posted(500, on: "2026-11-05", item: used.id)]
-
-        XCTAssertEqual(shot(fixed: [active]).fixedItems, 1)
-        XCTAssertEqual(shot(fixed: [active]).fixedEnded, 0)
-        XCTAssertEqual(shot(fixed: [active, mistake]).fixedEnded, 0, "設錯當天就刪的不算停掉")
-        XCTAssertEqual(shot(fixed: [active, mistake, nextMonth]).fixedEnded, 1, "隔月才停的算")
-        let all = shot(rows, fixed: [active, mistake, nextMonth, used])
-        XCTAssertEqual(all.fixedItems, 4)
-        XCTAssertEqual(all.fixedEnded, 2, "自動記過再停的算")
-        XCTAssertEqual(shot(rows, fixed: [used.resumed()]).fixedEnded, 0, "復原了就不算")
-        // 清單裡找不到、但自動記過的（例如別的裝置留下的紀錄）也算設過。
-        XCTAssertEqual(shot([posted(500, on: "2026-11-05")]).fixedItems, 1)
-        XCTAssertEqual(shot(rows, fixed: [used]).fixedItems, 1, "同一項不會算兩次")
+        XCTAssertEqual(state.guests.count, 2)
+        XCTAssertNotEqual(state.guests[0].fish, state.guests[1].fish)
+        XCTAssertNotEqual(state.guests[0].fish, "D02")
     }
 
-    func testCalmMonths() {
-        let food = [budget(3000, from: "2026-10-01", "飲食")]
-        let twice = [rec("2026-11-08"), rec("2026-11-22")]
-        let november = daily("2026-11", days: 10, amount: 300)
-
-        XCTAssertEqual(shot(november, budgets: food, reconciliations: twice).calmMonths, 1, "剛好用完不算滿出來")
-        XCTAssertEqual(shot(november, budgets: food, reconciliations: [rec("2026-11-08")]).calmMonths, 0, "只對一次不算")
-        XCTAssertEqual(shot(november, budgets: food).calmMonths, 0, "沒對帳不算")
-        let over = november + [row(1, on: "2026-11-20")]
-        XCTAssertEqual(shot(over, budgets: food, reconciliations: twice).calmMonths, 0, "多 1 元就滿出來")
-        let few = daily("2026-11", days: 9, amount: 300)
-        XCTAssertEqual(shot(few, budgets: food, reconciliations: twice).calmMonths, 0, "那個月記太少")
-        let totalOnly = [budget(3000, from: "2026-10-01")]
-        XCTAssertEqual(shot(november, budgets: totalOnly, reconciliations: twice).calmMonths, 0, "只訂總預算沒有分類缸")
-        let later = [budget(3000, from: "2026-12-01", "飲食")]
-        XCTAssertEqual(shot(november, budgets: later, reconciliations: twice).calmMonths, 0, "預算是之後才訂的")
-        XCTAssertEqual(shot(november, reconciliations: twice).calmMonths, 0, "沒訂預算")
-
-        // 這個月還沒過完，不算。
-        let december = daily("2026-12", days: 10, amount: 100)
-        let decemberRecs = [rec("2026-12-01"), rec("2026-12-08")]
-        XCTAssertEqual(shot(december, budgets: food, reconciliations: decemberRecs).calmMonths, 0)
-        XCTAssertEqual(shot(december, budgets: food, reconciliations: decemberRecs, today: "2027-01-01").calmMonths, 1)
+    func testGroupOnlyMattersWhenYouHaveThatTank() {
+        let state = started()
+        let both = night("2026-12-05", [tank(food, water: 80), tank(bus, water: 80)], state)
+        XCTAssertFalse(both.comes(fish("D12"), to: both.spots[0]), "有交通缸，飛魚只去交通缸")
+        XCTAssertTrue(both.comes(fish("D12"), to: both.spots[1]))
+        let only = night("2026-12-05", [tank(food, water: 80)], state)
+        XCTAssertTrue(only.comes(fish("D12"), to: only.spots[0]), "沒有交通缸，哪一缸都去")
+        // 咖啡（吃喝）的缸也算吃喝。
+        let coffee = night("2026-12-05", [tank(Categories.named("咖啡"), water: 80), tank(bus, water: 80)], state)
+        XCTAssertTrue(coffee.comes(fish("D02"), to: coffee.spots[0]))
+        // 沒訂預算：沒有水位，不挑水的照樣來。
+        let bare = night("2026-12-05", [TankStatus(category: nil, budget: 0, spent: 500, entries: 3)], state)
+        XCTAssertTrue(bare.comes(fish("D01"), to: bare.spots[0]))
+        XCTAssertFalse(bare.comes(fish("D02"), to: bare.spots[0]))
     }
 
-    func testCalmMonthsLookAtEveryBudgetedCategory() {
-        let food = [budget(3000, from: "2026-10-01", "飲食")]
-        let both = food + [budget(1000, from: "2026-10-01", "交通")]
-        let twice = [rec("2026-11-08"), rec("2026-11-22")]
-        let november = daily("2026-11", days: 10, amount: 300)
+    func testWaterDecorAndDay() {
+        var state = started()
+        let ebb = night("2026-12-05", [TankStatus(category: food, budget: 100, spent: 130, entries: 1)], state)
+        XCTAssertEqual(ebb.spots[0].water, 0)
+        XCTAssertTrue(ebb.comes(fish("F03"), to: ebb.spots[0]), "退潮有海星")
+        XCTAssertTrue(ebb.comes(fish("D05"), to: ebb.spots[0]))
+        XCTAssertFalse(ebb.comes(fish("D01"), to: ebb.spots[0]))
 
-        // 對帳補的差額記在「其他」，那一類沒訂預算就不影響。
-        let adjusted = november + [row(5000, on: "2026-11-21", "其他")]
-        XCTAssertEqual(shot(adjusted, budgets: food, reconciliations: twice).calmMonths, 1)
-        // 另一類訂了預算而且超出。
-        let busOver = november + [row(1500, on: "2026-11-21", "交通")]
-        XCTAssertEqual(shot(busOver, budgets: both, reconciliations: twice).calmMonths, 0)
-        let busFine = november + [row(900, on: "2026-11-21", "交通")]
-        XCTAssertEqual(shot(busFine, budgets: both, reconciliations: twice).calmMonths, 1)
-        // 訂了預算但那一類整個月沒花，也是沒滿出來。
-        XCTAssertEqual(shot(november, budgets: both, reconciliations: twice).calmMonths, 1)
-        // 固定支出自動記的也是花掉的錢（居住）。
-        let home = [budget(9000, from: "2026-10-01", "居住")]
-        let rentOver = november + [posted(9001, on: "2026-11-05")]
-        XCTAssertEqual(shot(rentOver, budgets: home, reconciliations: twice).calmMonths, 0)
-        let rentFine = november + [posted(9000, on: "2026-11-05")]
-        XCTAssertEqual(shot(rentFine, budgets: home, reconciliations: twice).calmMonths, 1)
-        // 刪掉的那筆不算花掉的錢。
-        var big = row(9000, on: "2026-11-28")
-        big.deletedAt = Date()
-        XCTAssertEqual(shot(november + [big], budgets: food, reconciliations: twice).calmMonths, 1)
+        let tanks = [tank(food, water: 60), tank(bus, water: 60)]
+        XCTAssertFalse(night("2026-12-05", tanks, state).comes(fish("D04"), to: night("2026-12-05", tanks, state).spots[0]))
+        state.decor["G06"] = "2026-12-01"
+        state.decorTank["G06"] = tanks[0].id
+        let placed = night("2026-12-05", tanks, state)
+        XCTAssertTrue(placed.comes(fish("D04"), to: placed.spots[0]), "海帶林可以代替珊瑚")
+        state.decorTank["G06"] = tanks[1].id
+        let moved = night("2026-12-05", tanks, state)
+        XCTAssertFalse(moved.comes(fish("D04"), to: moved.spots[0]), "擺在別缸不算")
+
+        XCTAssertFalse(moved.comes(fish("V03"), to: moved.spots[0]))
+        let late = night("2026-12-25", tanks, state)
+        XCTAssertTrue(late.comes(fish("V03"), to: late.spots[0]), "25 號以後翻車魚才來")
     }
 
-    func testCalmMonthsCountEachLedgerAndMonth() {
-        let food = [budget(3000, from: "2026-10-01", "飲食")]
-        let twice = [rec("2026-11-08"), rec("2026-11-22")]
-        let november = daily("2026-11", days: 10, amount: 300)
-        let tripRows = daily("2026-11", days: 10, amount: 50, ledger: trip)
-        let tripPlan = [budget(500, from: "2026-10-01", "飲食", ledger: trip)]
-        let tripRecs = [rec("2026-11-09", ledger: trip), rec("2026-11-23", ledger: trip)]
-
-        let two = shot(november + tripRows, budgets: food + tripPlan, reconciliations: twice + tripRecs)
-        XCTAssertEqual(two.calmMonths, 2, "兩本帳各算一個月")
-        let oneLedger = shot(november + tripRows, budgets: food + tripPlan, reconciliations: twice)
-        XCTAssertEqual(oneLedger.calmMonths, 1, "旅行那本沒對帳")
-
-        let october = daily("2026-10", days: 10, amount: 300)
-        let four = twice + [rec("2026-10-05"), rec("2026-10-19")]
-        XCTAssertEqual(shot(october + november, budgets: food, reconciliations: four).calmMonths, 2, "兩個月")
+    func testSpecialSpots() {
+        var state = started()
+        state.opened = ["fixed": "2026-12-01", "deep": "2026-12-01"]
+        state.deepest = 20
+        let tanks = [tank(food, water: 60)]
+        XCTAssertEqual(night("2026-12-05", tanks, state).spots.map(\.id), [tanks[0].id, "fixed"], "深海太淺還放不了")
+        state.deepest = 60
+        let deep = night("2026-12-05", tanks, state)
+        XCTAssertEqual(deep.spots.map(\.id), [tanks[0].id, "fixed", "deep"])
+        XCTAssertEqual(AquariumNight.whoComes(state, to: deep.spots[1], night: deep)?.id, "F01")
+        XCTAssertEqual(AquariumNight.whoComes(state, to: deep.spots[2], night: deep)?.id, "S01")
+        XCTAssertFalse(deep.comes(fish("S03"), to: deep.spots[2]))
+        XCTAssertFalse(deep.comes(fish("F03"), to: deep.spots[1]), "日常缸的魚不去固定缸")
+        XCTAssertNil(AquariumNight.clue(state, at: deep.spots[2], night: deep, coming: nil))
     }
 
-    func testFixedShareDrops() {
-        let recs = [rec("2026-10-04"), rec("2026-10-18"), rec("2026-11-08"), rec("2026-11-22")]
-        func months(octFixed: Int, novFixed: Int, octIncome: Int = 40000, novIncome: Int = 40000) -> [Txn] {
-            var rows = [posted(octFixed, on: "2026-10-05"), posted(novFixed, on: "2026-11-05")]
-            if octIncome > 0 { rows.append(row(octIncome, on: "2026-10-05", "薪水")) }
-            if novIncome > 0 { rows.append(row(novIncome, on: "2026-11-05", "薪水")) }
-            return rows
+    /// 一晚補一條，先補沒做到的；同一條不會補兩次；來過的不用補。
+    func testCluesFillInOneByOne() {
+        var state = started()
+        let tanks = [tank(food, water: 60), tank(bus, water: 30)]
+        var given: Set<String> = []
+        for number in 1...28 {
+            let day = String(format: "2026-12-%02d", number)
+            let before = state.clues.values.reduce(0) { $0 + $1.count }
+            let shown = sleep(&state, day, tanks)
+            let after = state.clues.values.reduce(0) { $0 + $1.count }
+            XCTAssertLessThanOrEqual(after - before, 1, day)
+            if let id = shown?.guest.clueFish, let key = shown?.guest.clue {
+                XCTAssertTrue(given.insert(id + key.rawValue).inserted, "\(day) 補過了：\(id) \(key)")
+            }
         }
-        XCTAssertEqual(shot(months(octFixed: 12000, novFixed: 11000), reconciliations: recs).fixedShareDrops, 1)
-        XCTAssertEqual(shot(months(octFixed: 12000, novFixed: 12000), reconciliations: recs).fixedShareDrops, 0, "一樣不算")
-        XCTAssertEqual(shot(months(octFixed: 11000, novFixed: 12000), reconciliations: recs).fixedShareDrops, 0, "變高不算")
-        // 固定支出沒變、收入變多，比例也是變低。
-        let raise = months(octFixed: 12000, novFixed: 12000, novIncome: 50000)
-        XCTAssertEqual(shot(raise, reconciliations: recs).fixedShareDrops, 1)
-        // 有一個月沒記收入，沒辦法比。
-        let noIncome = months(octFixed: 12000, novFixed: 11000, novIncome: 0)
-        XCTAssertEqual(shot(noIncome, reconciliations: recs).fixedShareDrops, 0)
-        // 11 月只對一次帳。
-        let lower = months(octFixed: 12000, novFixed: 11000)
-        XCTAssertEqual(shot(lower, reconciliations: Array(recs.prefix(3))).fixedShareDrops, 0)
-        XCTAssertEqual(shot(lower).fixedShareDrops, 0)
-        // 每年一次的不算，不然繳完的下個月一定變低。
-        let yearly = months(octFixed: 1000, novFixed: 1000) + [posted(12000, on: "2026-10-20", yearly: true)]
-        XCTAssertEqual(shot(yearly, reconciliations: recs).fixedShareDrops, 0)
+        XCTAssertGreaterThan(given.count, 5)
+        for (id, keys) in state.clues {
+            XCTAssertEqual(Set(keys).count, keys.count, id)
+        }
     }
 
-    func testFixedShareDropsNeedFinishedMonthsAndCrossTheYear() {
-        // 這個月還沒過完不比；過完了才算。
-        let current = [
-            posted(12000, on: "2026-11-05"), posted(11000, on: "2026-12-05"),
-            row(40000, on: "2026-11-05", "薪水"), row(40000, on: "2026-12-05", "薪水"),
-        ]
-        let currentRecs = [rec("2026-11-08"), rec("2026-11-22"), rec("2026-12-01"), rec("2026-12-08")]
-        XCTAssertEqual(shot(current, reconciliations: currentRecs).fixedShareDrops, 0)
-        XCTAssertEqual(shot(current, reconciliations: currentRecs, today: "2027-01-02").fixedShareDrops, 1)
+    func testFifthVisitMovesIn() {
+        var state = started()
+        state.visits["D05"] = FishVisit(times: 4, first: "2026-11-01", last: "2026-11-20")
+        for id in ["F02", "F03"] { state.visits[id] = FishVisit(times: 1, first: "2026-12-03", last: "2026-12-03") }
+        let low = [tank(food, water: 10)]
+        let shown = sleep(&state, "2026-12-05", low)
+        XCTAssertEqual(shown?.fish?.id, "D05", "最久沒來的")
+        XCTAssertEqual(shown?.times, 5)
+        XCTAssertEqual(shown?.movedIn, true)
+        XCTAssertEqual(shown?.isNew, false)
+        XCTAssertEqual(state.settled["D05"], "2026-12-05")
+        XCTAssertEqual(state.swimming(in: .daily).map(\.id), ["D05"])
+        // 住下來的讓給還沒住下來的；真的沒有別人才又是牠。
+        XCTAssertEqual(sleep(&state, "2026-12-06", low)?.fish?.id, "F03")
+        XCTAssertEqual(sleep(&state, "2026-12-07", [tank(food, water: 18)])?.fish?.id, "D05")
+        XCTAssertEqual(state.settled["D05"], "2026-12-05", "住下來的日子不變")
+    }
 
-        // 12 月跟隔年 1 月。
-        let newYear = [
-            posted(12000, on: "2026-12-05"), posted(11000, on: "2027-01-05"),
-            row(40000, on: "2026-12-05", "薪水"), row(40000, on: "2027-01-05", "薪水"),
-        ]
-        let newYearRecs = [rec("2026-12-06"), rec("2026-12-20"), rec("2027-01-03"), rec("2027-01-17")]
-        XCTAssertEqual(shot(newYear, reconciliations: newYearRecs, today: "2027-02-10").fixedShareDrops, 1)
-
-        XCTAssertEqual(AquariumMonths.previous("2026-01"), "2025-12")
-        XCTAssertEqual(AquariumMonths.previous("2026-03"), "2026-02")
-        XCTAssertEqual(AquariumMonths.previous("2026-12"), "2026-11")
-        XCTAssertEqual(AquariumMonths.key("2026-12-20"), "2026-12")
+    func testRevealingNothing() {
+        var state = started()
+        XCTAssertNil(AquariumNight.reveal(&state))
+        // 比這一版新的魚：不當機，也不記。
+        state.guests = [NightGuest(night: "2026-12-01", spot: "a", fish: "Z99", clueFish: nil, clue: nil)]
+        XCTAssertNil(AquariumNight.reveal(&state)?.fish)
+        XCTAssertTrue(state.guests.isEmpty)
+        XCTAssertTrue(state.visits.isEmpty)
     }
 }
 
@@ -765,6 +650,12 @@ final class AquariumTanksTests: XCTestCase {
         XCTAssertEqual(tank(1001).level, .over)
         XCTAssertEqual(tank(2500).fillPercent, 250)
         XCTAssertEqual(tank(0).fillPercent, 0)
+        XCTAssertEqual(tank(0).waterPercent, 100)
+        XCTAssertEqual(tank(300).waterPercent, 70)
+        XCTAssertEqual(tank(1000).waterPercent, 0)
+        XCTAssertEqual(tank(2500).waterPercent, 0)
+        XCTAssertEqual(tank(-50).waterPercent, 100, "退款比花的多也只到滿")
+        XCTAssertEqual(TankStatus(category: nil, budget: 0, spent: 5, entries: 1).waterPercent, 0)
     }
 
     func testOneTankForTheWholeMonthWhenOnlyATotalBudget() {
@@ -949,17 +840,6 @@ final class AquariumMonthTests: XCTestCase {
         stopped.deletedAt = Date()
         XCTAssertEqual(shot(rows, reconciliations: recs, goals: [stopped]).depth, 0, "不存了就沒有深度")
         XCTAssertEqual(shot(rows, reconciliations: recs, goals: [goal(ledger: trip)]).depth, 0, "別本帳的存錢看別本的紀錄")
-
-        // refresh：記下最深的，再把新遇到的記上日期。
-        var live = started("2026-11-01")
-        let newly = AquariumRules.refresh(&live, snapshot: fresh, on: "2026-11-25")
-        XCTAssertEqual(live.deepest, 58)
-        XCTAssertEqual(newly.map(\.id), ["D01", "D05", "S01", "S02"])
-        XCTAssertEqual(live.met["S02"], "2026-11-25")
-
-        var idle = AquariumState()
-        XCTAssertEqual(AquariumRules.refresh(&idle, snapshot: fresh, on: "2026-11-25").map(\.id), [])
-        XCTAssertEqual(idle.deepest, 0)
     }
 
     func testMonthCloseOnlyForLastMonth() {
@@ -1013,207 +893,5 @@ final class AquariumMonthTests: XCTestCase {
         // 跨年。
         let december = [row(on: "2026-12-20")]
         XCTAssertEqual(MonthClose.pending(today: "2027-01-02", state: state, transactions: december, days: days), "2026-12")
-    }
-}
-
-// MARK: - 訪客
-
-final class AquariumVisitorsTests: XCTestCase {
-    private let food = Categories.named("飲食")
-
-    /// 11 月：飲食 5 天共 5,000、交通 2,000、房租自動記 12,000，對帳 1 次。
-    private var november: [Txn] {
-        daily("2026-11", days: 5, amount: 1000) + [row(2000, on: "2026-11-03", "交通"), posted(12000, on: "2026-11-05")]
-    }
-
-    private func pick(_ month: String, _ rows: [Txn], _ recs: [Reconciliation] = [], ledger: UUID? = nil) -> VisitorRecord? {
-        Visitors.pick(
-            month: month, ledger: ledger ?? mainLedger, transactions: rows, reconciliations: recs,
-            book: CategoryBook(), days: days
-        )
-    }
-
-    private func progress(
-        _ record: VisitorRecord, _ month: String, _ rows: [Txn], _ recs: [Reconciliation] = []
-    ) -> VisitorProgress {
-        Visitors.current(
-            record, month: month, transactions: rows, reconciliations: recs, book: CategoryBook(), days: days
-        )
-    }
-
-    func testMonthlyNumbers() {
-        let rows = november + [row(700, on: "2026-11-09", ledger: trip), row(300, on: "2026-12-01")]
-        XCTAssertEqual(
-            Visitors.spent(in: food.id, inMonthOf: "2026-11", transactions: rows, ledger: mainLedger, book: CategoryBook()),
-            5000
-        )
-        let top = Visitors.topCategory(
-            inMonthOf: "2026-11-20", transactions: rows, ledger: mainLedger, book: CategoryBook()
-        )
-        XCTAssertEqual(top?.id, food.id, "自動記的房租不算花最多的那一類")
-        XCTAssertEqual(top?.total, 5000)
-        XCTAssertNil(Visitors.topCategory(inMonthOf: "2026-10", transactions: rows, ledger: mainLedger, book: CategoryBook()))
-
-        XCTAssertEqual(Visitors.recordDays(inMonthOf: "2026-11", transactions: rows, ledger: mainLedger, days: days), 5)
-        XCTAssertEqual(Visitors.recordDays(inMonthOf: "2026-11", transactions: rows, ledger: trip, days: days), 1)
-        XCTAssertEqual(Visitors.recordDays(inMonthOf: "2026-12-09", transactions: rows, ledger: mainLedger, days: days), 1)
-        // 12 月才打開來補記 11 月的：算 12 月有記帳的日子。
-        let late = [row(on: "2026-11-28", written: "2026-12-02")]
-        XCTAssertEqual(Visitors.recordDays(inMonthOf: "2026-11", transactions: late, ledger: mainLedger, days: days), 0)
-        XCTAssertEqual(Visitors.recordDays(inMonthOf: "2026-12", transactions: late, ledger: mainLedger, days: days), 1)
-    }
-
-    func testPickRotatesByMonth() {
-        // 三種都可以出時：12 月河豚、1 月海馬、2 月翻車魚（月份序號除以 3 的餘數）。
-        let puffer = pick("2026-12", november, [rec("2026-11-15")])
-        XCTAssertEqual(puffer?.kind, .puffer)
-        XCTAssertEqual(puffer?.categoryId, food.id)
-        XCTAssertEqual(puffer?.baseline, 5000)
-        XCTAssertEqual(puffer?.ledgerKey, mainLedger)
-        XCTAssertNil(puffer?.stayed)
-        XCTAssertEqual(pick("2026-12-09", november, [rec("2026-11-15")])?.kind, .puffer, "給那個月任一天也可以")
-
-        let december = daily("2026-12", days: 5, amount: 1000)
-        let seahorse = pick("2027-01", december, [rec("2026-12-10")])
-        XCTAssertEqual(seahorse?.kind, .seahorse)
-        XCTAssertEqual(seahorse?.baseline, 1)
-        XCTAssertNil(seahorse?.categoryId)
-
-        let january = daily("2027-01", days: 5, amount: 1000)
-        let sunfish = pick("2027-02", january)
-        XCTAssertEqual(sunfish?.kind, .sunfish)
-        XCTAssertEqual(sunfish?.baseline, 5)
-    }
-
-    func testPickNeedsLastMonthData() {
-        XCTAssertNil(pick("2026-12", []), "上個月沒資料就沒有訪客")
-        XCTAssertNil(pick("2026-12", [posted(12000, on: "2026-11-05")]), "只有自動記的不算有資料")
-        XCTAssertNil(pick("2026-12", november, ledger: trip), "別本帳沒資料")
-        XCTAssertNil(pick("2027-01", november), "看的是上個月，不是更早的")
-    }
-
-    func testPickSkipsVisitorsThatCannotStay() {
-        // 上個月已經對了 4 次帳：海馬不出。剩河豚、翻車魚，1 月輪到第二個。
-        let december = daily("2026-12", days: 5, amount: 1000)
-        let four = [rec("2026-12-01"), rec("2026-12-08"), rec("2026-12-15"), rec("2026-12-22")]
-        XCTAssertEqual(pick("2027-01", december, four)?.kind, .sunfish)
-
-        // 上個月 31 天都有記，2 月只有 28 天，不可能更多：翻車魚不出。剩河豚、海馬，2 月輪到第一個。
-        let everyDay = daily("2027-01", days: 31, amount: 100)
-        let fromFull = pick("2027-02", everyDay)
-        XCTAssertEqual(fromFull?.kind, .puffer)
-        XCTAssertEqual(fromFull?.baseline, 3100)
-    }
-
-    func testPufferStaysWhenThatCategoryGoesDownAndTheMonthWasReconciled() {
-        let record = VisitorRecord(kind: .puffer, ledgerId: nil, categoryId: food.id, baseline: 5000)
-        let less = daily("2026-12", days: 3, amount: 1000) + [row(9000, on: "2026-12-02", "購物")]
-        let unchecked = progress(record, "2026-12", november + less)
-        XCTAssertEqual(unchecked.now, 3000)
-        XCTAssertEqual(unchecked.baseline, 5000)
-        XCTAssertTrue(unchecked.isAhead)
-        XCTAssertFalse(unchecked.counted)
-        XCTAssertFalse(unchecked.willStay, "那個月沒對帳不算數")
-
-        let checked = progress(record, "2026-12", november + less, [rec("2026-12-10")])
-        XCTAssertTrue(checked.counted)
-        XCTAssertTrue(checked.willStay)
-
-        let more = daily("2026-12", days: 6, amount: 1000)
-        let over = progress(record, "2026-12-20", november + more, [rec("2026-12-10")])
-        XCTAssertEqual(over.now, 6000)
-        XCTAssertFalse(over.isAhead)
-        XCTAssertFalse(over.willStay)
-
-        let same = daily("2026-12", days: 5, amount: 1000)
-        XCTAssertFalse(progress(record, "2026-12", same, [rec("2026-12-10")]).willStay, "一樣多不算少")
-    }
-
-    func testSeahorseAndSunfishStayWhenTheNumberGoesUp() {
-        let seahorse = VisitorRecord(kind: .seahorse, ledgerId: nil, baseline: 1)
-        let once = progress(seahorse, "2026-12", [], [rec("2026-12-10"), rec("2026-11-10")])
-        XCTAssertEqual(once.now, 1)
-        XCTAssertFalse(once.willStay)
-        let twice = progress(seahorse, "2026-12", [], [rec("2026-12-10"), rec("2026-12-17"), rec("2026-12-18", ledger: trip)])
-        XCTAssertEqual(twice.now, 2)
-        XCTAssertTrue(twice.counted)
-        XCTAssertTrue(twice.willStay)
-
-        let sunfish = VisitorRecord(kind: .sunfish, ledgerId: nil, baseline: 5)
-        let five = progress(sunfish, "2026-12", daily("2026-12", days: 5, amount: 10))
-        XCTAssertEqual(five.now, 5)
-        XCTAssertFalse(five.willStay)
-        // 同一天記兩筆還是一天；1 月才補記的不算 12 月的。
-        let six = daily("2026-12", days: 6, amount: 10)
-            + [row(on: "2026-12-06", minute: 5), row(on: "2026-12-07", written: "2027-01-02")]
-        let stayed = progress(sunfish, "2026-12", six)
-        XCTAssertEqual(stayed.now, 6)
-        XCTAssertTrue(stayed.willStay)
-    }
-
-    func testArriveOnceAMonthAndSettleWhenTheMonthIsOver() {
-        let recs = [rec("2026-11-15"), rec("2026-12-10")]
-        var idle = AquariumState()
-        XCTAssertNil(
-            Visitors.arrive(
-                &idle, today: "2026-12-01", ledger: mainLedger, transactions: november, reconciliations: recs,
-                book: CategoryBook(), days: days
-            ),
-            "還沒打開水族館沒有訪客"
-        )
-
-        var state = started("2026-11-01")
-        let came = Visitors.arrive(
-            &state, today: "2026-12-01", ledger: mainLedger, transactions: november, reconciliations: recs,
-            book: CategoryBook(), days: days
-        )
-        XCTAssertEqual(came?.kind, .puffer)
-        XCTAssertEqual(state.visitors["2026-12"]?.baseline, 5000)
-        XCTAssertNil(
-            Visitors.arrive(
-                &state, today: "2026-12-02", ledger: mainLedger, transactions: november, reconciliations: recs,
-                book: CategoryBook(), days: days
-            ),
-            "一個月一隻"
-        )
-
-        // 12 月飲食只花 3,000，也對過帳。月份還沒過完不結算。
-        let rows = november + daily("2026-12", days: 3, amount: 1000)
-        let early = Visitors.settle(
-            &state, today: "2026-12-20", transactions: rows, reconciliations: recs, book: CategoryBook(), days: days
-        )
-        XCTAssertTrue(early.isEmpty)
-        XCTAssertNil(state.visitors["2026-12"]?.stayed)
-        XCTAssertTrue(state.guestbook.isEmpty)
-
-        let settled = Visitors.settle(
-            &state, today: "2027-01-01", transactions: rows, reconciliations: recs, book: CategoryBook(), days: days
-        )
-        XCTAssertEqual(settled.map { $0.month }, ["2026-12"])
-        XCTAssertEqual(settled.first?.record.stayed, true)
-        XCTAssertEqual(state.visitors["2026-12"]?.stayed, true)
-        XCTAssertEqual(state.guestbook.map { $0.month }, ["2026-12"])
-
-        let again = Visitors.settle(
-            &state, today: "2027-01-02", transactions: rows, reconciliations: recs, book: CategoryBook(), days: days
-        )
-        XCTAssertTrue(again.isEmpty, "結算過的不再結一次")
-    }
-
-    func testVisitorThatDidNotStayCostsNothing() {
-        var state = started("2026-11-01")
-        state.feedEarned = 9
-        state.pearlsEarned = 15
-        state.visitors["2026-12"] = VisitorRecord(kind: .puffer, ledgerId: nil, categoryId: food.id, baseline: 5000)
-        let rows = daily("2026-12", days: 6, amount: 1000)
-        let settled = Visitors.settle(
-            &state, today: "2027-01-05", transactions: rows, reconciliations: [rec("2026-12-10")],
-            book: CategoryBook(), days: days
-        )
-        XCTAssertEqual(settled.first?.record.stayed, false)
-        XCTAssertEqual(state.visitors["2026-12"]?.stayed, false)
-        XCTAssertTrue(state.guestbook.isEmpty)
-        XCTAssertEqual(state.feed, 9)
-        XCTAssertEqual(state.pearls, 15)
     }
 }

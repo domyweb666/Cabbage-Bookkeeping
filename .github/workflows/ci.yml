@@ -12,6 +12,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 蘋果機器常常排很久。規則測試和語法不用蘋果機器也驗得了，先在 Linux 跑，幾分鐘就知道。
+  core:
+    name: FinanceCore 測試與語法（Linux）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift 版本
+        run: swift --version
+      - name: 語法檢查（只看寫法，不看型別）
+        if: always()
+        run: find ios -name '*.swift' -not -path '*/.build/*' -print0 | xargs -0 swiftc -frontend -parse
+      - name: FinanceCore 單元測試
+        if: always()
+        working-directory: ios/Packages/FinanceCore
+        run: swift test
+
   ios:
     name: iOS（FinanceCore 測試、建置、畫面測試）
     runs-on: macos-26

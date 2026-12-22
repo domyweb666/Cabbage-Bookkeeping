@@ -7,7 +7,7 @@ import SwiftUI
 /// 缸裡的東西就是地圖上那一缸（同一個 TankView）放大兩倍，所以魚和造景跟地圖上看到的是同一批。
 /// 魚游不游由 TankView 管：減少動態、畫面測試時不游。
 /// 缸裡的魚點得到：每條記帳小魚對到這個月的一筆帳，點了牠轉一圈，缸下面出現那一筆的資訊卡（TankFishCard）；
-/// 孵出來的魚寫名字和圖鑑那句介紹。點別條換內容，點缸裡空的地方或卡上的關閉就收起來。
+/// 住下來的魚寫名字和圖鑑那句介紹。點別條換內容，點缸裡空的地方或卡上的關閉就收起來。
 struct TankInsideView: View {
     @Environment(LedgerModel.self) private var model
 
@@ -40,7 +40,6 @@ struct TankInsideView: View {
 
     private func content(_ status: TankStatus, index: Int, count: Int) -> some View {
         let fish: [Fish] = model.aquarium.swimming(in: .daily)
-        let decor: [Decor] = Decor.all.filter { model.aquarium.owns($0) }
         let residents: [Fish] = AquariumShare.items(fish, tank: index, of: count)
         let entries: [Txn] = model.tankEntries(of: status)
         return VStack(spacing: Gap.group) {
@@ -48,7 +47,7 @@ struct TankInsideView: View {
             TankInsideGlass(
                 status: status,
                 residents: residents,
-                decor: AquariumShare.items(decor, tank: index, of: count),
+                decor: model.decor(in: status.id, tanks: model.dailyTanks),
                 entries: entries,
                 rows: rows(entries: entries, residents: residents),
                 onPick: { (fish: TankFishTap?) in picked = fish }
@@ -96,7 +95,7 @@ struct TankInsideView: View {
         }
     }
 
-    /// 給讀螢幕的清單：先是每一筆帳，再是孵出來的魚。
+    /// 給讀螢幕的清單：先是每一筆帳，再是住下來的魚。
     private func rows(entries: [Txn], residents: [Fish]) -> [TankFishRow] {
         var list: [TankFishRow] = []
         for (index, row) in entries.enumerated() {
@@ -178,9 +177,6 @@ private struct TankInsideGlass: View {
 
     private var frameWidth: CGFloat { Theme.Part.mapTankFrame * zoom }
 
-    /// 水位，0 到 1（跟 TankView 算的一樣）。
-    private var waterLevel: CGFloat { CGFloat(min(100, max(0, status.fillPercent))) / 100 }
-
     /// 沙那一條多高。沒有圖的時候畫一條沙色，一樣高。
     private var sandHeight: CGFloat { MapPiece.sand.pixels.height * Theme.Part.mapScaleLarge }
 
@@ -188,6 +184,8 @@ private struct TankInsideGlass: View {
         GeometryReader { geo in
             // 水和魚佔的高：整面扣掉沙，再讓沙往上蓋住一個外框的寬。
             let water: CGFloat = max(0, geo.size.height - sandHeight + frameWidth)
+            // 水面多高，跟裡面的 TankView 算的一樣。
+            let level: CGFloat = TankView.waterHeight(status, in: water, scale: zoom)
             ZStack(alignment: .bottom) {
                 TankView(
                     status: status, residents: residents, decor: decor, animated: true,
@@ -197,15 +195,16 @@ private struct TankInsideGlass: View {
                     .scaleEffect(zoom)
                     .frame(width: geo.size.width, height: water)
                     .frame(maxHeight: .infinity, alignment: .top)
-                // 每一缸本來就有的佈景和泡泡，疊在魚前面、點不到。
+                // 泡泡疊在魚前面、點不到。礁石那些在 TankView 裡，畫在魚後面。
                 TankInsideScenery(
+                    layer: .bubbles,
                     size: CGSize(width: geo.size.width, height: water),
-                    waterHeight: water * waterLevel,
+                    waterHeight: level,
                     hasWaterLine: status.hasBudget
                 )
                     .frame(maxHeight: .infinity, alignment: .top)
-                // 水位以上空的那一截寫上還能花多少（多米 2026-12-22）。花超過了、沒訂預算就不寫。
-                TankInsideRoom(status: status, airHeight: water * (1 - waterLevel) - frameWidth)
+                // 水面上寫還能花多少（多米 2026-12-22）。花超過了、沒訂預算就不寫。
+                TankInsideRoom(status: status, airHeight: water - level - frameWidth)
                     .padding(.top, frameWidth)
                     .frame(maxHeight: .infinity, alignment: .top)
                 floor
@@ -248,8 +247,8 @@ extension Theme.Part {
     static let insideRoomMin: CGFloat = 72
 }
 
-/// 缸內頁水位以上空的那一截：中間寫「還能花」和數字。空的那截越大，就是還能花越多。
-/// 快花完、空的那截太矮時，改成貼著缸頂的一小條，數字才不會不見。花超過了、沒訂預算就不寫。
+/// 缸內頁水面上寫「還能花」和數字，跟著水面高低走：水就是還能花的錢。
+/// 水還很滿、上面放不下時，改成貼著缸頂的一小條。花超過了、沒訂預算就不寫。
 /// 上面那一條會念這個數字，這裡讀螢幕不念；點不到，不擋點魚。
 private struct TankInsideRoom: View {
     let status: TankStatus
@@ -284,7 +283,8 @@ private struct TankInsideRoom: View {
                 .font(Typo.title1.font.monospacedDigit())
                 .foregroundStyle(Theme.accentStrong)
         }
-        .frame(height: airHeight)
+        .padding(.bottom, Gap.group)
+        .frame(height: airHeight, alignment: .bottom)
     }
 
     private var strip: some View {

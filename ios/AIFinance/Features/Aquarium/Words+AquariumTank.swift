@@ -1,7 +1,7 @@
 import FinanceCore
 
 // 缸內頁點魚的字（多米 2026-12-22）。
-// 記帳小魚的名字在 Words.SmallFish，孵出來的魚的名字和介紹在 Words.AquariumDex，這裡不另外取。
+// 記帳小魚的名字在 Words.SmallFish，住下來的魚的名字和介紹在 Words.AquariumDex，這裡不另外取。
 
 extension Words.Aquarium {
     /// 缸下面還沒點魚時的那一句。
@@ -30,7 +30,7 @@ extension Words.Aquarium {
         return parts.joined(separator: "，")
     }
 
-    /// 孵出來的魚給讀螢幕念的：名字加圖鑑那句介紹。
+    /// 住下來的魚給讀螢幕念的：名字加圖鑑那句介紹。
     static func residentSpoken(_ fish: Fish) -> String {
         let intro: String = Words.AquariumDex.intro(fish)
         if intro.isEmpty { return Words.AquariumDex.name(fish) }

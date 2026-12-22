@@ -1,10 +1,10 @@
 import FinanceCore
 import SwiftUI
 
-/// 一個魚缸（白菜水族館第二段，多米 2026-12-20）：水從底部往上到花掉的比例（最高到頂），
-/// 這個月每記一筆一條小魚（分類的顏色），孵出來的魚畫大一點，買了的造景放在缸底。
+/// 一個魚缸（白菜水族館第二段，多米 2026-12-20）：水是還剩下的錢，花多少就少多少（多米 2026-12-22 翻過來的），
+/// 這個月每記一筆一條小魚（分類的顏色），住下來的魚畫大一點，買了的造景放在缸底。
 /// 自己不定高，外面要給 `.frame(height:)`。位置全部照固定表，不用亂數，同一份資料每次長得一樣。
-/// residents、decor 給「分到這一缸的」（外面用 AquariumShare 分）。
+/// residents、decor 給「分到這一缸的」（魚用 AquariumShare 分，造景看 LedgerModel.decor(in:tanks:)）。
 /// animated：魚要不要慢慢左右游。減少動態時一律不游。
 /// entries、touch、onFish 只有缸內頁會給（點魚）：entries 是每條記帳小魚對到的那一筆帳，第 i 條就是第 i 筆；
 /// onFish 有給，魚才點得到，點了會轉一圈；touch 是一條魚點得到的範圍多大（缸被放大時外面要先除掉倍數）。
@@ -37,8 +37,13 @@ struct TankView: View {
     /// 畫面測試（資料放記憶體）時也不游：停不下來的動畫會讓測試一直等畫面靜止。
     private var swims: Bool { animated && !reduceMotion && !AppConfig.current.inMemory }
 
-    /// 水位，0 到 1。
-    private var level: CGFloat { CGFloat(min(100, max(0, status.fillPercent))) / 100 }
+    /// 水有多高：剩下的錢佔預算的比例。缸裡有小魚時至少留一灘，花超過了魚也在水裡。
+    /// scale 是缸被放大幾倍（缸內頁）。
+    static func waterHeight(_ status: TankStatus, in height: CGFloat, scale: CGFloat = 1) -> CGFloat {
+        guard status.hasBudget else { return 0 }
+        let least: CGFloat = status.fishCount > 0 ? Theme.Part.tankEbb * scale : 0
+        return min(height, max(height * CGFloat(status.waterPercent) / 100, least))
+    }
 
     private var tint: Color { Theme.tint(status.category?.tint ?? .other) }
 
@@ -75,8 +80,16 @@ struct TankView: View {
         return GeometryReader { geo in
             ZStack {
                 Theme.tankAir
-                TankWater(level: level, height: geo.size.height)
-                    .animation(reduceMotion ? nil : Motion.change, value: status.fillPercent)
+                TankWater(height: Self.waterHeight(status, in: geo.size.height))
+                    .animation(reduceMotion ? nil : Motion.change, value: status.waterPercent)
+                // 只有缸內頁有佈景，畫在魚後面。
+                if onFish != nil {
+                    TankInsideScenery(
+                        layer: .props, size: geo.size,
+                        waterHeight: Self.waterHeight(status, in: geo.size.height),
+                        hasWaterLine: status.hasBudget, zoom: Theme.Part.mapInsideZoom
+                    )
+                }
                 TankFloor(decor: decor, size: geo.size)
                 TankSwimmers(
                     count: status.fishCount, tint: tint, school: fish,
@@ -96,13 +109,12 @@ struct TankView: View {
     private func swimDepth(in height: CGFloat) -> CGFloat {
         guard status.hasBudget else { return height }
         let least = residents.isEmpty ? Theme.Part.tankSwimShallow : Theme.Part.tankSwimMin
-        return min(height, max(height * level, least))
+        return min(height, max(Self.waterHeight(status, in: height), least))
     }
 }
 
-/// 缸裡的水，上緣一條水面的線。沒花錢時整個不畫。
+/// 缸裡的水，上緣一條水面的線。沒訂預算時整個不畫。
 private struct TankWater: View {
-    let level: CGFloat
     let height: CGFloat
 
     var body: some View {
@@ -113,9 +125,9 @@ private struct TankWater: View {
                     Theme.tankSurface
                         .frame(height: Theme.Part.tankSurfaceLine)
                 }
-                .frame(height: height * level)
+                .frame(height: height)
         }
-        .opacity(level > 0 ? 1 : 0)
+        .opacity(height > 0 ? 1 : 0)
     }
 }
 
@@ -138,7 +150,7 @@ private struct TankFloor: View {
     }
 }
 
-/// 缸裡的魚：記一筆一條的小膠囊，和孵出來的魚。
+/// 缸裡的魚：記一筆一條的小膠囊，和住下來的魚。
 private struct TankSwimmers: View {
     let count: Int
     let tint: Color
@@ -172,7 +184,12 @@ private struct TankSwimmers: View {
         CGPoint(x: 0.32, y: 0.55), CGPoint(x: 0.68, y: 0.86), CGPoint(x: 0.44, y: 0.18),
     ]
 
-    /// 孵出來的魚的位置。12 條都在同一缸時（只有一缸）也各有各的位子。
+    /// 水很淺時小魚的位置：左右平均排開、一上一下，擠在缸底也各點得到。順序一樣排過，前幾條就散在整缸。
+    private static let shallowSpots: [CGPoint] = [2, 8, 5, 10, 0, 6, 11, 3, 9, 1, 7, 4].map { (slot: Int) -> CGPoint in
+        CGPoint(x: 0.06 + 0.08 * CGFloat(slot), y: slot.isMultiple(of: 2) ? 0.2 : 0.8)
+    }
+
+    /// 住下來的魚的位置。12 條都在同一缸時（只有一缸）也各有各的位子。
     private static let residentSpots: [CGPoint] = [
         CGPoint(x: 0.3, y: 0.42), CGPoint(x: 0.74, y: 0.64), CGPoint(x: 0.52, y: 0.3),
         CGPoint(x: 0.14, y: 0.72), CGPoint(x: 0.88, y: 0.36), CGPoint(x: 0.44, y: 0.7),
@@ -248,10 +265,11 @@ private struct TankSwimmers: View {
         school.isEmpty ? 1 : school[index % school.count].scale
     }
 
-    /// 小魚排在哪。孵出來的魚比較大，先排離牠們遠的位子，不會疊在一起；不夠排了才排近的（在牠們後面）。
+    /// 小魚排在哪。住下來的魚比較大，先排離牠們遠的位子，不會疊在一起；不夠排了才排近的（在牠們後面）。
     private var smallPoints: [CGPoint] {
         let taken: [CGPoint] = residents.indices.map { residentPoint($0) }
-        let all: [CGPoint] = Self.spots.map { place($0, half: Theme.Part.tankFishHeight / 2) }
+        let spots: [CGPoint] = depth <= Theme.Part.tankSwimMin ? Self.shallowSpots : Self.spots
+        let all: [CGPoint] = spots.map { place($0, half: Theme.Part.tankFishHeight / 2) }
         let free: [CGPoint] = all.filter { !isTaken($0, by: taken) }
         let close: [CGPoint] = all.filter { isTaken($0, by: taken) }
         return free + close
@@ -323,7 +341,7 @@ private struct TankSwimmers: View {
         return max(0, min(wanted, left, right))
     }
 
-    /// 孵出來的魚。有轉身圖就游到邊上會掉頭；沒有就照舊左右晃。排在小魚後面算，才不會跟小魚同時掉頭。
+    /// 住下來的魚。有轉身圖就游到邊上會掉頭；沒有就照舊左右晃。排在小魚後面算，才不會跟小魚同時掉頭。
     @ViewBuilder
     private func resident(_ index: Int, now: TimeInterval?, clock: Date?) -> some View {
         let fish = residents[index]
@@ -404,7 +422,7 @@ enum AquariumArtMode {
         return PixelSheet.frames(name, cell: Theme.Part.pixelCellSmall) != nil ? name : nil
     }
 
-    static func sheet(of fish: Fish) -> String { "FishSheet-" + fish.id }
+    static func sheet(of fish: Fish) -> String { fish.sheetName }
 }
 
 /// 東西怎麼分到幾個缸：第 i 個放在第 i 除以缸數的餘數那一缸。水族館頁和調缸都用這個，同一條魚不會換缸。

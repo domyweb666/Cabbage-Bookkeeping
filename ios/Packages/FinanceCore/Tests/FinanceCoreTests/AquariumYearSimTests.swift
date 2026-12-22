@@ -1,7 +1,7 @@
 @testable import FinanceCore
 import XCTest
 
-/// 一年模擬：用假資料照真的規則（AquariumRules、Reconcile、MonthClose、Visitors、Tanks、FixedPlan）一天一天跑 2026 一整年。
+/// 一年模擬：用假資料照真的規則（AquariumRules、AquariumNight、Reconcile、MonthClose、Tanks、FixedPlan）一天一天跑 2026 一整年。
 /// 三種人：一般（週一到週五記、每週日對帳、每月月結）、懶人（週二週六記、每月對帳一次、兩個月月結一次）、
 /// 認真（每天記、每週日對帳、每月月結）。每一行用 AQUASIM| 開頭印出來，主會話從 CI log 抓表。
 final class AquariumYearSimTests: XCTestCase {
@@ -24,6 +24,8 @@ final class AquariumYearSimTests: XCTestCase {
         var subscription = true
         var savings = true
         var moves = true
+        /// 會自己換缸放飼料。false 一直用自動的。
+        var picksTank = true
         /// 這段時間完全沒打開 app，回來補一個大概的數字。
         var gap: DayRange?
         /// 這幾天（都要是會記帳的日子）順手補記昨天忘了的一筆。
@@ -41,6 +43,7 @@ final class AquariumYearSimTests: XCTestCase {
     private static let lazy = Persona(
         name: "懶人", recordWeekdays: [2, 6], entriesPerDay: 1, weeklyReconcile: false, closeEvery: 2,
         categoryBudgets: false, subscription: false, savings: false, moves: false,
+        picksTank: false,
         gap: DayRange(from: "2026-07-01", to: "2026-07-21"), catchUpDays: ["2026-03-07", "2026-05-12"]
     )
     private static let diligent = Persona(
@@ -49,13 +52,12 @@ final class AquariumYearSimTests: XCTestCase {
 
     private struct Checkpoint {
         let label: String
-        let feed: Int
+        let nights: Int
         let pearls: Int
         let met: Int
-        let hatched: Int
+        let settled: Int
         let tanks: Int
         let decor: Int
-        let guests: Int
     }
 
     /// 一個人的一年。
@@ -85,10 +87,11 @@ final class AquariumYearSimTests: XCTestCase {
 
         var checkpoints: [Checkpoint] = []
         var openDays = 0
-        var maxFeedInDay = 0
-        var feedGivenTwice = 0
+        /// 有魚來的晚上。
+        var nights = 0
+        var emptyNights = 0
+        var fedTwice = 0
         var pearlsByWeek: [String: Int] = [:]
-        var lowestFeed = 0
         var lowestPearls = 0
         var wrongDifferences = 0
         var unmatchedAfterAdjust = 0
@@ -107,7 +110,6 @@ final class AquariumYearSimTests: XCTestCase {
             for index in 0..<365 {
                 let day = days.adding(days: index, to: "2026-01-01")
                 live(day, index: index)
-                lowestFeed = min(lowestFeed, state.feedEarned - state.feedSpent)
                 lowestPearls = min(lowestPearls, state.pearlsEarned - state.pearlsSpent)
                 if let label = marks[day] {
                     checkpoints.append(checkpoint(label))
@@ -117,9 +119,8 @@ final class AquariumYearSimTests: XCTestCase {
 
         func checkpoint(_ label: String) -> Checkpoint {
             Checkpoint(
-                label: label, feed: state.feedEarned, pearls: state.pearlsEarned, met: state.met.count,
-                hatched: state.hatched.count, tanks: state.opened.count, decor: state.decor.count,
-                guests: state.guestbook.count
+                label: label, nights: nights, pearls: state.pearlsEarned, met: state.visits.count,
+                settled: state.settled.count, tanks: state.opened.count, decor: state.decor.count
             )
         }
 
@@ -166,7 +167,7 @@ final class AquariumYearSimTests: XCTestCase {
             }
         }
 
-        /// 打開 app：固定支出到期自動記、可以月結就月結、訪客結算和出題。
+        /// 打開 app：固定支出到期自動記、可以月結就月結、看昨晚誰來過。
         mutating func openApp(_ day: String) {
             openDays += 1
             noon = days.date(of: day) ?? noon
@@ -186,14 +187,20 @@ final class AquariumYearSimTests: XCTestCase {
                     MonthClose.close(month: month, state: &state, on: day, params: params)
                 }
             }
-            Visitors.settle(
-                &state, today: day, transactions: transactions, reconciliations: reconciliations, book: book,
-                days: days
-            )
-            Visitors.arrive(
-                &state, today: day, ledger: main, transactions: transactions, reconciliations: reconciliations,
-                book: book, days: days, params: params
-            )
+            // 上次有飼料的那晚：先算、再揭曉。
+            if let night = AquariumNight.due(state, today: day) {
+                let rows = transactions.filter { $0.occurredOn <= night }
+                let report = Analysis.report(
+                    month: night, today: night, transactions: rows, budgets: budgets, book: book, days: days,
+                    fixed: fixed
+                )
+                let tanks = Tanks.daily(report: report, params: params)
+                AquariumNight.settle(&state, night: Night(day: night, tanks: tanks, state: state, params: params))
+                while let shown = AquariumNight.reveal(&state, params: params) {
+                    nights += 1
+                    if shown.fish == nil { emptyNights += 1 }
+                }
+            }
         }
 
         /// 排好的幾件事：第一天訂預算、第 2 週設固定支出、2 月開始存錢、3 月調缸 3 次、5 月停掉訂閱。
@@ -324,28 +331,27 @@ final class AquariumYearSimTests: XCTestCase {
             pearlsByWeek[week, default: 0] += pearls
         }
 
-        /// 一天的最後：拿飼料、看新遇到的魚、便宜的先孵、珍珠先開缸再買便宜的造景。
+        /// 一天的最後：放飼料（隨手選一缸，會想的人才會換）、記下深海多深、珍珠先開缸再買便宜的造景。
         mutating func finish(_ day: String) {
-            let gained = AquariumRules.feed(&state, today: day, transactions: transactions, days: days, params: params)
-            maxFeedInDay = max(maxFeedInDay, gained)
-            let again = AquariumRules.feed(&state, today: day, transactions: transactions, days: days, params: params)
-            feedGivenTwice += again
-
+            AquariumRules.feed(&state, today: day, transactions: transactions, days: days)
+            if AquariumRules.feed(&state, today: day, transactions: transactions, days: days) { fedTwice += 1 }
             let snapshot = AquariumSnapshot(
-                transactions: transactions, budgets: budgets, fixed: fixed, reconciliations: reconciliations,
-                goals: goals, state: state, book: book, today: day, days: days, params: params
+                transactions: transactions, reconciliations: reconciliations, goals: goals, state: state
             )
-            AquariumRules.refresh(&state, snapshot: snapshot, on: day)
-
-            let before = state
-            let waiting = Fish.all.filter { before.met[$0.id] != nil && before.hatched[$0.id] == nil }
-                .sorted { (a: Fish, b: Fish) -> Bool in
-                    a.cost == b.cost ? a.id < b.id : a.cost < b.cost
-                }
-            for fish in waiting {
-                AquariumRules.hatch(fish, state: &state, on: day)
-            }
+            AquariumRules.updateDeepest(&state, percent: snapshot.deepest)
             spendPearls(day)
+            pickBait(day)
+        }
+
+        /// 換著缸放：今天是這個月第幾天，就從那一缸開始數。
+        mutating func pickBait(_ day: String) {
+            guard persona.picksTank else { return }
+            let report = Analysis.report(
+                month: day, today: day, transactions: transactions, budgets: budgets, book: book, days: days,
+                fixed: fixed
+            )
+            let spots = Night(day: day, tanks: Tanks.daily(report: report, params: params), state: state).spots
+            state.bait = spots[Days.number(of: day) % spots.count].id
         }
 
         mutating func spendPearls(_ day: String) {
@@ -380,40 +386,37 @@ final class AquariumYearSimTests: XCTestCase {
     private func printTable(_ sim: Sim) {
         let name = sim.persona.name
         for row in sim.checkpoints {
-            let numbers = [row.feed, row.pearls, row.met, row.hatched, row.tanks, row.decor, row.guests]
+            let numbers = [row.nights, row.pearls, row.met, row.settled, row.tanks, row.decor]
             let text = numbers.map { String($0) }.joined(separator: "|")
             print("AQUASIM|\(name)|\(row.label)|\(text)")
         }
-        let met = Fish.all.filter { sim.state.met[$0.id] != nil }.map(\.id).joined(separator: ",")
-        let unhatched = Fish.all.filter { sim.state.hatched[$0.id] == nil }.map(\.id).joined(separator: ",")
-        print("AQUASIM|\(name)|年底遇到的|\(met)")
-        print("AQUASIM|\(name)|年底沒孵的|\(unhatched)")
-        print("AQUASIM|\(name)|年底手上|飼料 \(sim.state.feed)|珍珠 \(sim.state.pearls)|打開 \(sim.openDays) 天")
+        let unmet = Fish.all.filter { sim.state.visits[$0.id] == nil }.map(\.id).joined(separator: ",")
+        print("AQUASIM|\(name)|年底沒見過的|\(unmet)")
+        print("AQUASIM|\(name)|年底手上|珍珠 \(sim.state.pearls)|打開 \(sim.openDays) 天")
     }
 
-    /// 每一種人都要守的：飼料一天最多 3、對帳珍珠一週最多 5、餘額不會變負、對帳的差額算得對。
+    /// 每一種人都要守的：飼料一天一次、每一晚都有魚、對帳珍珠一週最多 5、餘額不會變負、對帳的差額算得對。
     private func checkRules(_ sim: Sim) {
         let name = sim.persona.name
         XCTAssertEqual(sim.checkpoints.count, 5, name)
-        XCTAssertLessThanOrEqual(sim.maxFeedInDay, 3, "\(name)：飼料一天最多 3")
-        XCTAssertEqual(sim.feedGivenTwice, 0, "\(name)：同一天不會給第二次")
-        XCTAssertLessThanOrEqual(sim.state.feedEarned, sim.openDays * 3, name)
+        XCTAssertEqual(sim.fedTwice, 0, "\(name)：同一天不會給第二次")
+        XCTAssertLessThanOrEqual(sim.nights, sim.openDays, name)
+        XCTAssertEqual(sim.emptyNights, 0, "\(name)：每一晚都要有魚來")
+        XCTAssertEqual(sim.state.visits.values.reduce(0) { $0 + $1.times }, sim.nights, name)
         for (week, pearls) in sim.pearlsByWeek {
             XCTAssertLessThanOrEqual(pearls, 5, "\(name)：\(week) 那一週對帳珍珠超過 5")
         }
         let fromReconcile = sim.pearlsByWeek.values.reduce(0, +)
         let fromClose = sim.state.closedMonths.count * 10
         XCTAssertEqual(sim.state.pearlsEarned, fromReconcile + fromClose, "\(name)：珍珠只從對帳和月結來")
-        XCTAssertGreaterThanOrEqual(sim.lowestFeed, 0, "\(name)：飼料不會變負")
         XCTAssertGreaterThanOrEqual(sim.lowestPearls, 0, "\(name)：珍珠不會變負")
-        XCTAssertEqual(sim.state.feed, sim.state.feedEarned - sim.state.feedSpent, name)
         XCTAssertEqual(sim.state.pearls, sim.state.pearlsEarned - sim.state.pearlsSpent, name)
         XCTAssertEqual(sim.wrongDifferences, 0, "\(name)：對帳差額要等於忘了記的")
         XCTAssertEqual(sim.unmatchedAfterAdjust, 0, "\(name)：補完差額要對得上")
     }
 
     func testAYearOfThreePeople() {
-        print("AQUASIM|誰|什麼時候|累計飼料|累計珍珠|遇到幾種|孵了幾種|開了幾個缸|買了幾個造景|留下的訪客")
+        print("AQUASIM|誰|什麼時候|幾晚|累計珍珠|見過幾種|住下幾種|開了幾個缸|買了幾個造景")
         let normal = simulate(AquariumYearSimTests.normal)
         let lazy = simulate(AquariumYearSimTests.lazy)
         let diligent = simulate(AquariumYearSimTests.diligent)
@@ -422,24 +425,17 @@ final class AquariumYearSimTests: XCTestCase {
             checkRules(sim)
         }
 
-        // 一般使用者：第 1 週跟產品文件的示意表一樣（15 份飼料、5 顆珍珠）。
-        XCTAssertEqual(normal.checkpoints.first?.feed, 15)
         XCTAssertEqual(normal.checkpoints.first?.pearls, 5)
-        // 第 12 個月 18 種都遇到，也都孵得起。
-        let notMet = Fish.all.filter { normal.state.met[$0.id] == nil }.map(\.id)
-        XCTAssertEqual(notMet, [], "一般使用者年底要 18 種都遇到")
-        let notHatched = Fish.all.filter { normal.state.hatched[$0.id] == nil }.map(\.id)
-        XCTAssertEqual(notHatched, [], "一般使用者年底要 18 種都孵出來")
-        XCTAssertGreaterThanOrEqual(normal.state.feedEarned, Fish.totalCost)
-        // 認真的人也是 18 種都遇到（飛魚看補記，不用中斷過才遇得到）。
-        let diligentNotMet = Fish.all.filter { diligent.state.met[$0.id] == nil }.map(\.id)
-        XCTAssertEqual(diligentNotMet, [], "認真的人年底要 18 種都遇到")
-
-        // 懶人第 12 個月至少孵 8 種。
-        XCTAssertGreaterThanOrEqual(lazy.state.hatched.count, 8, "懶人年底至少孵 8 種")
+        // 第一個月就見到好幾種，一年內大部分都見過，也有魚住下來。
+        XCTAssertGreaterThanOrEqual(normal.checkpoints[1].met, 6, "一般使用者第一個月")
+        XCTAssertGreaterThanOrEqual(normal.state.visits.count, 15, "一般使用者一年")
+        XCTAssertGreaterThanOrEqual(diligent.state.visits.count, 15, "認真的人一年")
+        XCTAssertGreaterThanOrEqual(normal.state.settled.count, 5)
+        // 懶人從頭到尾用自動的，也要看得到幾種。
+        XCTAssertGreaterThanOrEqual(lazy.state.visits.count, 5, "懶人一年")
     }
 
-    /// 花越多錢、記越多筆，拿到的飼料和珍珠一樣多。
+    /// 花越多錢、記越多筆，放飼料的晚上和珍珠一樣多。
     func testSpendingOrRecordingMoreEarnsNothingExtra() {
         let base = simulate(AquariumYearSimTests.normal)
         var spender = AquariumYearSimTests.normal
@@ -452,7 +448,7 @@ final class AquariumYearSimTests: XCTestCase {
             let sim = simulate(persona)
             printTable(sim)
             checkRules(sim)
-            XCTAssertEqual(sim.state.feedEarned, base.state.feedEarned, "\(persona.name)：飼料一樣多")
+            XCTAssertEqual(sim.nights, base.nights, "\(persona.name)：晚上一樣多")
             XCTAssertEqual(sim.state.pearlsEarned, base.state.pearlsEarned, "\(persona.name)：珍珠一樣多")
         }
     }

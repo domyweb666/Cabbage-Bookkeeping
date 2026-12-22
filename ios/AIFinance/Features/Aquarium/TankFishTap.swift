@@ -5,7 +5,7 @@ import SwiftUI
 // 只有缸內頁會用；地圖上的缸整座是一顆按鈕，不點魚。
 
 extension Theme.Part {
-    /// 資訊卡上放魚的那一格。孵出來的魚一格 32 顆像素，畫 2 倍。
+    /// 資訊卡上放魚的那一格。住下來的魚一格 32 顆像素，畫 2 倍。
     static let tankCardArt: CGFloat = 64
     /// 資訊卡上的記帳小魚。一格 16 顆像素，畫 3 倍。
     static let tankCardSmallFish: CGFloat = 48
@@ -25,7 +25,7 @@ extension Motion {
 enum TankFishTap: Hashable {
     /// 第幾條記帳小魚（就是清單上的第幾筆）。
     case entry(Int)
-    /// 孵出來的魚（Fish.id）。
+    /// 住下來的魚（Fish.id）。
     case resident(String)
 
     /// 畫面測試找魚用。

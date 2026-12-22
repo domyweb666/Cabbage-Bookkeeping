@@ -1,3 +1,35 @@
+# Handoff: 共用帳本開關打開，接上最新 main；等雲端測試，再問多米要不要出版
+
+> 2026-12-23。分支 work/shared-ledger-1222（已把 main 743b152 併進來，含水族館新玩法），已 push，沒併 main、沒出 TestFlight。
+
+- 多米說後台做完了：容器 iCloud.org.domyweb.baicai、App ID 勾 iCloud 和推播、CloudKit 的 Item（kind、editedAt、payload）發布到正式環境。Item 的欄位看過截圖；App ID 勾選與發布結果只有他說的，沒看到。
+- 出版時 ios/ci/asc_api.mjs、appstore_profile.mjs 會檢查 App ID 有沒有 iCloud、推播、容器，漏了就停下來說漏哪個。CloudKit 有沒有發布查不到，要真機才知道。
+- 打開時改了什麼、兩支 iPhone 要試的七項：docs/共用帳本-Apple後台步驟.md。
+- 還沒確定：正式環境可能缺 cloudkit.share；真的 iCloud 同步完全沒跑過。
+- 下一步：雲端測試綠了，問多米再併 main、出 TestFlight，兩支 iPhone 實測。App Store 隱私標籤也還要對。
+
+---
+
+# Handoff: 水族館新玩法（晚上放飼料，隔天早上看誰來）接進 app，雲端全綠；等多米決定併 main 與出版
+
+> 2026-12-22 晚。分支 work/aquarium-night-1222（從 work/shared-ledger-1222 的 ae84094 開，所以連帶有共用帳本，功能關著）。已 push，沒併 main、沒出 TestFlight。CI run 51072559725（5ad5b6d）全綠，畫面測試 131 個全過，截圖看過。
+
+- 多米選 A 案，網頁試玩版（design/aquarium/play/，規則在 rules.js）玩過說好玩，叫做進 app。研究在 docs/水族館玩法研究-GamRef-2026-12-22.md。
+- 玩法：有記帳的那天晚上自動有飼料（今天沒花錢按一下也算），預設放水最多的缸，可以換。隔天來一種條件符合的魚，沒有抽籤；每晚補一條圖鑑線索；來 5 次住下來。
+- 規則：FinanceCore 的 AquariumNight.swift、AquariumCatalog.swift（21 種的條件，要調改這裡）。app 端 LedgerModel+AquariumNight.swift、NightCard.swift、NightRevealSheet.swift、FishDexView／Parts、Words+AquariumNight.swift。
+- 換日一定先 settle 昨晚、再 feed 今天（tickAquarium）。造景現在影響誰會來，買的時候選缸、之後可以換。
+- 水位翻過來：水是還剩的錢。舊玩家看一次說明（WaterNote，看 feedEarned > 0）。小標改成「水淺了」「退潮了」。
+- 拿掉：孵化、飼料份數、每月訪客、訪客簿。舊存檔遇到過、孵出來、留下來的都算來過一次，孵出來的照樣住著。
+- 記帳小魚 67 種移到自己一頁（圖鑑第一列點進去）。
+- 我自己定的，多米沒看過：大造景可代替小造景、沒有那組分類的缸就免掉那條、沒訂預算當作水剩 30%、5 次住下來。
+- 看截圖後又改：淺水的魚左右排開（TankView 的 shallowSpots）、缸內頁佈景畫在魚後面、深色魚影用 Theme.fishShadow、地圖魚影放水裡、捲到深海標題不變白字。
+- ci.yml 多一個 Linux 工作：FinanceCore 測試與語法檢查，幾分鐘就有結果，但抓不到 app 本體的型別錯。蘋果機器排不到會顯示 failure、steps=0，重跑就好。
+- 併 main 可以快轉；會連帶魚照金額、共用帳本（開關關著）。只想先出水族館要另外拆。
+- 截圖：245–254、268、269（新），220–244、255–291（改過）。併 main、出 TestFlight 先問多米。
+- 提交方式：同資料夾有別的會話，用暫存 index 寫這個分支，沒有切 HEAD；工作資料夾看起來會有一堆未提交，內容都在這個分支上。
+
+---
+
 # Handoff: 共用帳本第一、二段程式寫完，雲端測過；等多米開 Apple 後台
 
 > 2026-12-22 傍晚。分支 work/shared-ledger-1222（從 work/fish-amount-1222 開，含魚照金額那兩筆），已 push，沒併 main、沒出 TestFlight。CI run 51020091372（5da3b79）：編譯過、FinanceCore 測試過、共用帳本畫面測試 3 個全過、截圖 300–303 看過。整輪標紅只因 AquariumFeelTests.testFishSwimsInAndAway 第 96 行，錄影裡畫面是對的（飲食缸有滿出來的記號），同樣資料的 testTanksInDark 有過，判斷是模擬器太慢讀不到字；沒重跑，看 work/aquarium-night-1222 那輪會不會再紅。

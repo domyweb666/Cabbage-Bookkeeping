@@ -3,18 +3,21 @@ import SwiftUI
 
 /// 水族館頁（白菜水族館第二段，多米 2026-12-20）。從左上選單「水族館」推進來。
 /// 2026-12-22 從卡片清單改成地圖「往下潛的海」（docs/水族館地圖佈局規劃-2026-12-22.md，示意圖 design/aquarium/map_a.png）。
-/// 最上面固定薄薄一條：對帳和珍珠那顆膠囊、飼料。中間是一張直的海（AquariumMap），往下捲就是下潛。
+/// 最上面固定薄薄一條：對帳和珍珠那顆膠囊。中間是一張直的海（AquariumMap），往下捲就是下潛。
 /// 最下面固定兩顆：調缸、記一筆。點一座缸升起小卡（TankPeekCard），按「進去看」推進缸內頁（TankInsideView）。
 struct AquariumView: View {
     /// 對帳視窗按了「我想起來了，自己補記」，等那個視窗收完再叫，由 RootView 直接打開記一筆。
     var onRemember: () -> Void = {}
 
     @Environment(LedgerModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var showReconcile = false
     @State private var showBudget = false
     @State private var showMove = false
     @State private var openFailed = false
+    /// 正在看昨晚誰來過。
+    @State private var showReveal = false
     /// 對帳視窗收掉之後要不要接著打開記一筆。
     @State private var entryAfterReconcile = false
     /// 點了哪一座缸，小卡開著。
@@ -41,6 +44,8 @@ struct AquariumView: View {
         // 海的顏色淺色深色都一樣，導覽列一直鋪頁面的底色，標題才不會壓在海上看不清楚。
         .toolbarBackground(Theme.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        // 捲到深海時系統會把標題換成白字，在淺色的導覽列上看不見，所以固定跟著外觀走。
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
         .navigationDestination(item: $inside) { TankInsideView(tankID: $0.id) }
         .sheet(item: $peek, onDismiss: peekClosed) { picked in
             TankPeekCard(tankID: picked.id, onPick: { afterPeek = $0 })
@@ -50,20 +55,17 @@ struct AquariumView: View {
         }
         .sheet(isPresented: $showBudget) { BudgetSheet() }
         .sheet(isPresented: $showMove) { MoveSheet() }
+        .sheet(isPresented: $showReveal) { NightRevealSheet() }
         .alert(Words.Failure.saveTitle, isPresented: $openFailed) {
             Button(Words.ok, role: .cancel) {}
         } message: {
             Text(Words.Aquarium.openFailed)
         }
-        // 先開始、算好，再推得進圖鑑：還沒開始的話一條魚都不會遇到。
+        // 先開始、算好：還沒開始的話今晚不會有飼料。
         .onAppear {
             model.startAquarium()
-            // 要排在開始之後：還沒開始的話不會有訪客。
-            model.refreshAquariumMonth()
             center.check()
         }
-        // 離開這一頁就當作都看過了，選單上的小紅點收掉。
-        .onDisappear { center.markAllSeen() }
     }
 
     private var page: some View {
@@ -74,7 +76,8 @@ struct AquariumView: View {
                 depth: center.snapshot.depth,
                 onTank: { peek = TankPeek(id: $0.id) },
                 onBudget: { showBudget = true },
-                onOpen: { open($0) }
+                onOpen: { open($0) },
+                onReveal: { showReveal = true }
             )
         }
         // 捲過頭的時候，上面露出來的是天空，下面是海底。
@@ -97,25 +100,11 @@ struct AquariumView: View {
 
     /// 固定在最上面的薄薄一條，地圖在它下面捲。
     private var topBar: some View {
-        status
+        pill
             .padding(.horizontal, Gap.screenMargin)
             .padding(.vertical, Gap.item)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.background)
-    }
-
-    private var status: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Gap.group) {
-                pill
-                Spacer(minLength: 0)
-                feed
-            }
-            VStack(alignment: .leading, spacing: Gap.item) {
-                pill
-                feed
-            }
-        }
     }
 
     /// 「本週已對帳 · 珍珠 35」，點了打開對帳。
@@ -140,14 +129,6 @@ struct AquariumView: View {
         .accessibilityLabel(text)
         .accessibilityHint(Words.Aquarium.statusHint)
         .accessibilityIdentifier("aquariumStatus")
-    }
-
-    private var feed: some View {
-        AmountText(
-            text: Words.AquariumDex.feed(model.aquarium.feed), value: model.aquarium.feed,
-            color: Theme.secondaryText, font: Typo.subheadline.font
-        )
-        .accessibilityIdentifier("aquariumFeed")
     }
 
     // MARK: - 底部

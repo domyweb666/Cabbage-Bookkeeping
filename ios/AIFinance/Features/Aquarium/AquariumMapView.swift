@@ -2,7 +2,7 @@ import FinanceCore
 import SwiftUI
 
 // 水族館地圖（多米 2026-12-22 選 A「往下潛的海」，規劃在 docs/水族館地圖佈局規劃-2026-12-22.md）。
-// 一張直的海，往下捲就是下潛：海面（小船是造景、燈塔是圖鑑）→ 淺海的日常缸 → 岩石區的固定缸 → 儲蓄深海 → 最底下的月結和訪客。
+// 一張直的海，往下捲就是下潛：海面（小船是造景、燈塔是圖鑑）→ 淺海的日常缸 → 岩石區的固定缸 → 儲蓄深海 → 最底下的月結。
 // 這裡只管排版，數字和規則都沿用原本的。新加的東西都不會動；會動的只有缸裡的魚（TankView 自己管，減少動態時不游）。
 
 /// 整張海。放在水族館頁的 ScrollView 裡。
@@ -18,14 +18,20 @@ struct AquariumMap: View {
     /// 點了還沒訂預算的那一塊礁石。
     let onBudget: () -> Void
     let onOpen: (SpecialTank) -> Void
+    /// 去看昨晚誰來過。
+    let onReveal: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             MapSurface()
+            NightCard(onReveal: onReveal)
+                .padding(.horizontal, Gap.screenMargin)
+                .padding(.top, Gap.group)
+                .frame(maxWidth: .infinity)
+                .background(Theme.mapSea)
             shallow
             MapFixedSection(onOpen: { onOpen(.fixed) })
             MapDeepSection(depth: depth, onOpen: { onOpen(.deep) })
-            // 第三段才會改成游在海裡，現在原樣放在海的最下面。
             AquariumExtras()
                 .padding(.horizontal, Gap.screenMargin)
                 .padding(.top, Gap.group)
@@ -42,19 +48,18 @@ struct AquariumMap: View {
     private var shallow: some View {
         let single: Bool = tanks.count < 2 || typeSize.isAccessibilitySize
         let fish: [Fish] = model.aquarium.swimming(in: .daily)
-        let decor: [Decor] = Decor.all.filter { model.aquarium.owns($0) }
         return Group {
             if single {
                 VStack(spacing: Gap.section) {
                     ForEach(tanks.indices, id: \.self) { index in
-                        tank(index, fish: fish, decor: decor)
+                        tank(index, fish: fish)
                     }
                     MapDecorLedge()
                 }
             } else {
                 HStack(alignment: .top, spacing: Gap.group) {
-                    column(0, fish: fish, decor: decor)
-                    column(1, fish: fish, decor: decor)
+                    column(0, fish: fish)
+                    column(1, fish: fish)
                 }
             }
         }
@@ -68,14 +73,14 @@ struct AquariumMap: View {
 
     /// 一欄：左欄放第 0、2 缸，右欄放第 1、3 缸。
     /// 右欄最上面、左欄最下面各放一塊擺裝飾的沙台，兩欄就錯開了，裝飾也不會跟缸疊在一起。
-    private func column(_ side: Int, fish: [Fish], decor: [Decor]) -> some View {
+    private func column(_ side: Int, fish: [Fish]) -> some View {
         let mine: [Int] = tanks.indices.filter { $0 % 2 == side }
         return VStack(spacing: Gap.section) {
             if side == 1 {
                 MapDecorLedge(mirrored: true)
             }
             ForEach(mine, id: \.self) { index in
-                tank(index, fish: fish, decor: decor)
+                tank(index, fish: fish)
             }
             if side == 0 {
                 MapDecorLedge()
@@ -84,20 +89,29 @@ struct AquariumMap: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func tank(_ index: Int, fish: [Fish], decor: [Decor]) -> some View {
+    private func tank(_ index: Int, fish: [Fish]) -> some View {
         let status: TankStatus = tanks[index]
         return MapTank(
             status: status,
             residents: AquariumShare.items(fish, tank: index, of: tanks.count),
-            decor: AquariumShare.items(decor, tank: index, of: tanks.count),
+            decor: model.decor(in: status.id, tanks: tanks),
+            guest: guest(at: status),
             onTap: {
-                if status.hasBudget {
+                if guest(at: status) != nil {
+                    onReveal()
+                } else if status.hasBudget {
                     onTank(status)
                 } else {
                     onBudget()
                 }
             }
         )
+    }
+
+    /// 昨晚來過、還沒看的那一條在不在這一缸。
+    private func guest(at status: TankStatus) -> Fish? {
+        guard let guest = model.aquarium.guests.first, guest.spot == status.id else { return nil }
+        return guest.fish.flatMap { Fish.named($0) }
     }
 }
 
@@ -151,7 +165,7 @@ private struct MapSurface: View {
 
 // MARK: - 中層：固定缸
 
-/// 固定缸：打開了後面襯一塊岩石，孵出來的魚在岩石前面；還沒開是空礁石，下面寫怎麼開。
+/// 固定缸：打開了後面襯一塊岩石，住下來的魚在岩石前面；還沒開是空礁石，下面寫怎麼開。
 /// 文字和按鈕跟以前那張卡一樣。
 private struct MapFixedSection: View {
     @Environment(LedgerModel.self) private var model

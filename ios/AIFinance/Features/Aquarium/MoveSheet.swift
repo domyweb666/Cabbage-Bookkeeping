@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 調缸（白菜水族館第二段，多米 2026-12-20）：把預算從一缸移到另一缸，就是真的改這兩類的預算，總預算不變。
 /// 示意圖：docs/handoff/boards/V2BaicaiMove.png（顏色、字體照 app 現有的）。
-/// 預設從最空的移到最擠的，移一半；兩邊都可以換。拉的時候兩缸的水位和數字當場跟著變，按「移 NT$800 過去」才存。
+/// 預設從水最多的移到水最少的，移一半；兩邊都可以換。拉的時候兩缸的水位和數字當場跟著變，按「移 NT$800 過去」才存。
 struct MoveSheet: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -103,7 +103,7 @@ struct MoveSheet: View {
                     .accessibilityIdentifier("moveSlider")
                 line(
                     Words.Aquarium.moveResult(
-                        to: plan.to, percent: plan.toAfter.fillPercent, from: plan.from, daysLeft: daysLeft
+                        to: plan.toAfter, from: plan.from, daysLeft: daysLeft
                     ),
                     id: "moveResult"
                 )
@@ -193,7 +193,7 @@ struct MoveSheet: View {
 
     // MARK: - 動作
 
-    /// 從最空的、而且有得移的那一缸，移到最擠的那一缸。只做一次。
+    /// 從水最多、而且有得移的那一缸，移到水最少的那一缸。只做一次。
     private func pickDefault() {
         guard fromID == nil else { return }
         let list = tanks

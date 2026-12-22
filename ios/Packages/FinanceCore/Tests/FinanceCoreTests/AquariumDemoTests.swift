@@ -1,7 +1,7 @@
 import XCTest
 @testable import FinanceCore
 
-/// 「水族館玩了一個多月」的示範資料：畫面測試靠它走月結、孵化、買造景、深度，這裡先確認條件真的成立。
+/// 「水族館玩了一個多月」的示範資料：畫面測試靠它走月結、早上揭曉、買造景、深度，這裡先確認條件真的成立。
 final class AquariumDemoTests: XCTestCase {
     private let days = Days.taipei
 
@@ -10,31 +10,19 @@ final class AquariumDemoTests: XCTestCase {
         return (AquariumDemo(today: today, transactions: rows, days: days), rows)
     }
 
-    func testLastMonthCanBeClosedAndVisitorStays() {
+    func testLastMonthCanBeClosed() {
         let (demo, rows) = make("2026-12-03")
-        let pending = MonthClose.pending(today: "2026-12-03", state: demo.state, transactions: rows, days: days)
-        XCTAssertEqual(pending, "2026-11")
-        var state = demo.state
-        let settled = Visitors.settle(
-            &state, today: "2026-12-03", transactions: rows, reconciliations: demo.reconciliations,
-            book: CategoryBook(), days: days
+        XCTAssertEqual(
+            MonthClose.pending(today: "2026-12-03", state: demo.state, transactions: rows, days: days), "2026-11"
         )
-        XCTAssertEqual(settled.count, 1)
-        XCTAssertEqual(state.visitors["2026-11"]?.stayed, true)
     }
 
-    func testCanHatchAndBuy() throws {
-        let (demo, rows) = make("2026-11-25")
-        let snapshot = AquariumSnapshot(
-            transactions: rows, budgets: [], fixed: [], reconciliations: demo.reconciliations, goals: [demo.goal],
-            state: demo.state, book: CategoryBook(), today: "2026-11-25", days: days
-        )
-        var state = demo.state
-        AquariumRules.refresh(&state, snapshot: snapshot, on: "2026-11-25")
-        let butterfly = try XCTUnwrap(Fish.named("D03"))
-        XCTAssertNil(AquariumRules.hatchProblem(butterfly, state: state))
+    func testHasANightToRevealAndCanBuy() throws {
+        let (demo, _) = make("2026-11-25")
+        XCTAssertEqual(AquariumNight.due(demo.state, today: "2026-11-25"), "2026-11-24")
+        XCTAssertEqual(demo.state.swimming(in: .daily).map(\.id), ["D01", "D02"])
         let stone = try XCTUnwrap(Decor.named("G02"))
-        XCTAssertNil(AquariumRules.buyProblem(stone, state: state))
+        XCTAssertNil(AquariumRules.buyProblem(stone, state: demo.state))
     }
 
     /// 這個月 5 號領了薪水，再對一次帳會比月初那次深。

@@ -187,7 +187,7 @@ extension Theme {
     static let tankAir = Color(domyLight: 0xEFF5F7, domyDark: 0x26292C)
     /// 水面那條線：水和空的那一段顏色接近，靠這條線看得出水位在哪。對空的那一段過 3。
     static let tankSurface = Color(domyLight: 0x3B8595, domyDark: 0x7CC0CE)
-    /// 「好擠」「滿出來了」小標的底和字。淡橘，不用紅。字對底淺色 5.6、深色 6.7。
+    /// 「水淺了」「退潮了」小標的底和字。淡橘，不用紅。字對底淺色 5.6、深色 6.7。
     static let crowdSoft = Color(domyLight: 0xFCEBDD, domyDark: 0x3D2A18)
     static let crowdText = Color(domyLight: 0x9C4A08, domyDark: 0xF2A65A)
     /// 儲蓄深海那張卡：不管淺色深色都是深海的顏色。
@@ -231,17 +231,19 @@ extension Theme.Part {
     static let tankTall: CGFloat = 168
     /// 水面那條線。
     static let tankSurfaceLine: CGFloat = 2
-    /// 好擠、滿出來的缸，卡片外面那一圈。
+    /// 水淺了、退潮的缸，卡片外面那一圈。
     static let tankRing: CGFloat = 2
     /// 記一筆一條的小魚：一顆小膠囊。
     static let tankFishWidth: CGFloat = 16
     static let tankFishHeight: CGFloat = 8
-    /// 孵出來的魚、缸底造景的大小。
+    /// 住下來的魚、缸底造景的大小。
     /// 像素圖一格 32 顆，畫成 32 點，一顆像素剛好是整數倍，不會有的粗有的細。
     static let tankResident: CGFloat = 32
     static let tankDecor: CGFloat = 32
     /// 水很淺時，魚至少有這麼高的地方待著，不會擠成一條線。
-    static let tankSwimMin: CGFloat = 44
+    static let tankSwimMin: CGFloat = 36
+    /// 花超過了、水退光的時候，缸底還留這麼高的一灘給小魚。
+    static let tankEbb: CGFloat = 20
     /// 缸裡只有小魚時，留這麼高就夠。
     static let tankSwimShallow: CGFloat = 24
     /// 魚慢慢左右游，往兩邊各游這麼遠。
@@ -278,4 +280,6 @@ extension Theme {
     static let mapSand = Color(domyLight: 0xF1DCA6, domyDark: 0xF1DCA6)
     /// 玻璃缸的粗外框。
     static let mapFrame = Color(domyLight: 0x26303A, domyDark: 0x26303A)
+    /// 還不知道是誰的魚影。深色模式卡片和缸都是深的，影子換成亮的才看得到。
+    static let fishShadow = Color(domyLight: 0x26303A, domyDark: 0x8FA3B3)
 }

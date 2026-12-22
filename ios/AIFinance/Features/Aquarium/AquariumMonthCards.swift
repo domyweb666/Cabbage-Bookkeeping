@@ -1,8 +1,8 @@
 import FinanceCore
 import SwiftUI
 
-/// 水族館頁下面的兩張卡（白菜水族館第三段，多米 2026-12-20）：上個月過完了還沒月結的那張、這個月的訪客。
-/// 沒有要講的那張就不出現。月結視窗掛在這個 View 自己身上：
+/// 水族館頁最下面那張卡（白菜水族館第三段，多米 2026-12-20）：上個月過完了還沒月結。沒有就不出現。
+/// 月結視窗掛在這個 View 自己身上：
 /// 月結完那張卡馬上不見，視窗要留著看結果，所以外面這一層 VStack 一直在，不跟著卡片消失。
 struct AquariumMonthCards: View {
     @Environment(LedgerModel.self) private var model
@@ -13,9 +13,6 @@ struct AquariumMonthCards: View {
         VStack(alignment: .leading, spacing: Gap.group) {
             if let month = model.pendingMonthClose {
                 MonthCloseCard(month: month, onOpen: { closing = MonthCloseTarget(month: month) })
-            }
-            if let visitor = model.monthVisitor {
-                VisitorCard(visitor: visitor)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
