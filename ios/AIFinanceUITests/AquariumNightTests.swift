@@ -1,7 +1,7 @@
 import XCTest
 
 /// 今天還沒記帳時的飼料卡（多米 2026-12-22）。揭曉、換缸在 AquariumPlayedTests，那邊有昨天的飼料。
-/// 截圖編號 249。資料：示範資料 fresh，一筆都沒有。
+/// 截圖編號 249。不放示範資料，一筆帳都沒有。
 final class AquariumNightTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -11,7 +11,7 @@ final class AquariumNightTests: XCTestCase {
         app.launchArguments = [
             "-memoryStore", "-slowToast", "-today", "2026-11-25",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
-            "-noAutoEntry", "-demo", "fresh", "-aquarium",
+            "-noAutoEntry", "-aquarium",
         ]
     }
 

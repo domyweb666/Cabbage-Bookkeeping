@@ -27,7 +27,7 @@ extension Words {
         }
 
         /// 標題右邊：「遇到 6／67」。
-        static func score(_ met: Int) -> String { AquariumDex.metScore(met, of: total) }
+        static func score(_ met: Int) -> String { "遇到 \(met)／\(total)" }
 
         /// 每一組標題右邊：「2／11」。
         static func groupScore(_ met: Int, of count: Int) -> String { "\(met)／\(count)" }
@@ -49,7 +49,7 @@ extension Words {
 
         /// 還沒遇到的一格給讀螢幕念的：「還沒遇到，記一筆宵夜會遇到」。
         static func spokenUnmet(category: String) -> String {
-            "\(AquariumDex.notMet)，\(howTo(category))會遇到"
+            "還沒遇到，\(howTo(category))會遇到"
         }
 
         // 第一次記某個分類時跳的小卡。

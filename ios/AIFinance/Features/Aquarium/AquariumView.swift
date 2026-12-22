@@ -10,6 +10,7 @@ struct AquariumView: View {
     var onRemember: () -> Void = {}
 
     @Environment(LedgerModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var showReconcile = false
     @State private var showBudget = false
@@ -43,6 +44,8 @@ struct AquariumView: View {
         // 海的顏色淺色深色都一樣，導覽列一直鋪頁面的底色，標題才不會壓在海上看不清楚。
         .toolbarBackground(Theme.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        // 捲到深海時系統會把標題換成白字，在淺色的導覽列上看不見，所以固定跟著外觀走。
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
         .navigationDestination(item: $inside) { TankInsideView(tankID: $0.id) }
         .sheet(item: $peek, onDismiss: peekClosed) { picked in
             TankPeekCard(tankID: picked.id, onPick: { afterPeek = $0 })

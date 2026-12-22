@@ -197,7 +197,8 @@ struct MapTank: View {
                 Rectangle()
                     .strokeBorder(Theme.mapFrame, lineWidth: Theme.Part.mapTankFrame)
             }
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .bottomTrailing) {
+                // 影子在水裡，水面以上不會有魚。
                 if let guest {
                     FishShadow(fish: guest, size: Theme.Part.tankResident)
                         .padding(Gap.item)

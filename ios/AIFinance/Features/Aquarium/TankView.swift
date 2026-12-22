@@ -184,6 +184,11 @@ private struct TankSwimmers: View {
         CGPoint(x: 0.32, y: 0.55), CGPoint(x: 0.68, y: 0.86), CGPoint(x: 0.44, y: 0.18),
     ]
 
+    /// 水很淺時小魚的位置：左右平均排開、一上一下，擠在缸底也各點得到。順序一樣排過，前幾條就散在整缸。
+    private static let shallowSpots: [CGPoint] = [2, 8, 5, 10, 0, 6, 11, 3, 9, 1, 7, 4].map { (slot: Int) -> CGPoint in
+        CGPoint(x: 0.06 + 0.08 * CGFloat(slot), y: slot.isMultiple(of: 2) ? 0.2 : 0.8)
+    }
+
     /// 住下來的魚的位置。12 條都在同一缸時（只有一缸）也各有各的位子。
     private static let residentSpots: [CGPoint] = [
         CGPoint(x: 0.3, y: 0.42), CGPoint(x: 0.74, y: 0.64), CGPoint(x: 0.52, y: 0.3),
@@ -263,7 +268,8 @@ private struct TankSwimmers: View {
     /// 小魚排在哪。住下來的魚比較大，先排離牠們遠的位子，不會疊在一起；不夠排了才排近的（在牠們後面）。
     private var smallPoints: [CGPoint] {
         let taken: [CGPoint] = residents.indices.map { residentPoint($0) }
-        let all: [CGPoint] = Self.spots.map { place($0, half: Theme.Part.tankFishHeight / 2) }
+        let spots: [CGPoint] = depth <= Theme.Part.tankSwimMin ? Self.shallowSpots : Self.spots
+        let all: [CGPoint] = spots.map { place($0, half: Theme.Part.tankFishHeight / 2) }
         let free: [CGPoint] = all.filter { !isTaken($0, by: taken) }
         let close: [CGPoint] = all.filter { isTaken($0, by: taken) }
         return free + close

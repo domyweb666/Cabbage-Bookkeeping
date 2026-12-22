@@ -188,7 +188,7 @@ struct FishShadow: View {
     let size: CGFloat
 
     var body: some View {
-        Theme.mapFrame
+        Theme.fishShadow
             .mask { FishArt(fish: fish, size: size) }
             .frame(width: size, height: size)
             .accessibilityHidden(true)

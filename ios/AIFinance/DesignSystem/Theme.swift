@@ -280,4 +280,6 @@ extension Theme {
     static let mapSand = Color(domyLight: 0xF1DCA6, domyDark: 0xF1DCA6)
     /// 玻璃缸的粗外框。
     static let mapFrame = Color(domyLight: 0x26303A, domyDark: 0x26303A)
+    /// 還不知道是誰的魚影。深色模式卡片和缸都是深的，影子換成亮的才看得到。
+    static let fishShadow = Color(domyLight: 0x26303A, domyDark: 0x8FA3B3)
 }
