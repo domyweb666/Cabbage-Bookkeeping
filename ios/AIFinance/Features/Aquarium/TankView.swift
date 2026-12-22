@@ -82,6 +82,14 @@ struct TankView: View {
                 Theme.tankAir
                 TankWater(height: Self.waterHeight(status, in: geo.size.height))
                     .animation(reduceMotion ? nil : Motion.change, value: status.waterPercent)
+                // 只有缸內頁有佈景，畫在魚後面。
+                if onFish != nil {
+                    TankInsideScenery(
+                        layer: .props, size: geo.size,
+                        waterHeight: Self.waterHeight(status, in: geo.size.height),
+                        hasWaterLine: status.hasBudget, zoom: Theme.Part.mapInsideZoom
+                    )
+                }
                 TankFloor(decor: decor, size: geo.size)
                 TankSwimmers(
                     count: status.fishCount, tint: tint, school: fish,

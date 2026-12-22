@@ -195,8 +195,9 @@ private struct TankInsideGlass: View {
                     .scaleEffect(zoom)
                     .frame(width: geo.size.width, height: water)
                     .frame(maxHeight: .infinity, alignment: .top)
-                // 每一缸本來就有的佈景和泡泡，疊在魚前面、點不到。
+                // 泡泡疊在魚前面、點不到。礁石那些在 TankView 裡，畫在魚後面。
                 TankInsideScenery(
+                    layer: .bubbles,
                     size: CGSize(width: geo.size.width, height: water),
                     waterHeight: level,
                     hasWaterLine: status.hasBudget
