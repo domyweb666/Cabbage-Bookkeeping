@@ -145,7 +145,9 @@ final class AquariumTests: XCTestCase {
         tank.tap()
         let enter = app.buttons["tankPeekEnter"]
         if !enter.waitForExistence(timeout: 10), tank.isHittable { tank.tap() }
-        XCTAssertTrue(enter.waitForExistence(timeout: 30), "點一座缸要升起小卡")
+        // 還是沒升起來就先拍一張，看當下畫面是什麼（2026-12-22 這裡偶爾失敗，還在查）。
+        if !enter.waitForExistence(timeout: 30) { settledShot("除錯-點\(name)缸沒升起小卡") }
+        XCTAssertTrue(enter.exists, "點一座缸要升起小卡")
     }
 
     // MARK: - 選單、水族館頁
