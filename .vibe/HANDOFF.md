@@ -1,6 +1,6 @@
-# Handoff: 水族館新玩法（晚上放飼料，隔天早上看誰來）接進 app，等 CI
+# Handoff: 水族館新玩法（晚上放飼料，隔天早上看誰來）接進 app，雲端全綠；等多米決定併 main 與出版
 
-> 2026-12-22 晚。分支 work/aquarium-night-1222（從 work/shared-ledger-1222 的 ae84094 開，所以連帶有共用帳本，功能關著）。已 push，沒併 main、沒出 TestFlight。CI run 51023211224。
+> 2026-12-22 晚。分支 work/aquarium-night-1222（從 work/shared-ledger-1222 的 ae84094 開，所以連帶有共用帳本，功能關著）。已 push，沒併 main、沒出 TestFlight。CI run 51072559725（5ad5b6d）全綠，畫面測試 131 個全過，截圖看過。
 
 - 多米選 A 案，網頁試玩版（design/aquarium/play/，規則在 rules.js）玩過說好玩，叫做進 app。研究在 docs/水族館玩法研究-GamRef-2026-12-22.md。
 - 玩法：有記帳的那天晚上自動有飼料（今天沒花錢按一下也算），預設放水最多的缸，可以換。隔天來一種條件符合的魚，沒有抽籤；每晚補一條圖鑑線索；來 5 次住下來。
@@ -10,14 +10,17 @@
 - 拿掉：孵化、飼料份數、每月訪客、訪客簿。舊存檔遇到過、孵出來、留下來的都算來過一次，孵出來的照樣住著。
 - 記帳小魚 67 種移到自己一頁（圖鑑第一列點進去）。
 - 我自己定的，多米沒看過：大造景可代替小造景、沒有那組分類的缸就免掉那條、沒訂預算當作水剩 30%、5 次住下來。
+- 看截圖後又改：淺水的魚左右排開（TankView 的 shallowSpots）、缸內頁佈景畫在魚後面、深色魚影用 Theme.fishShadow、地圖魚影放水裡、捲到深海標題不變白字。
+- ci.yml 多一個 Linux 工作：FinanceCore 測試與語法檢查，幾分鐘就有結果，但抓不到 app 本體的型別錯。蘋果機器排不到會顯示 failure、steps=0，重跑就好。
+- 併 main 可以快轉；會連帶魚照金額、共用帳本（開關關著）。只想先出水族館要另外拆。
 - 截圖：245–254、268、269（新），220–244、255–291（改過）。併 main、出 TestFlight 先問多米。
 - 提交方式：同資料夾有別的會話，用暫存 index 寫這個分支，沒有切 HEAD；工作資料夾看起來會有一堆未提交，內容都在這個分支上。
 
 ---
 
-# Handoff: 共用帳本第一、二段程式寫完，等 CI；等多米開 Apple 後台
+# Handoff: 共用帳本第一、二段程式寫完，雲端測過；等多米開 Apple 後台
 
-> 2026-12-22 傍晚。分支 work/shared-ledger-1222（從 work/fish-amount-1222 開，含魚照金額那兩筆），已 push，沒併 main、沒出 TestFlight。CI run 51020091372（第一次編譯，還沒結果）。
+> 2026-12-22 傍晚。分支 work/shared-ledger-1222（從 work/fish-amount-1222 開，含魚照金額那兩筆），已 push，沒併 main、沒出 TestFlight。CI run 51020091372（5da3b79）：編譯過、FinanceCore 測試過、共用帳本畫面測試 3 個全過、截圖 300–303 看過。整輪標紅只因 AquariumFeelTests.testFishSwimsInAndAway 第 96 行，錄影裡畫面是對的（飲食缸有滿出來的記號），同樣資料的 testTanksInDark 有過，判斷是模擬器太慢讀不到字；沒重跑，看 work/aquarium-night-1222 那輪會不會再紅。
 
 - 功能是關著的：ios/project.yml 的 `BaicaiCloudSharing: false`。沒有 iCloud 權限時碰 CKContainer 會當掉，所以關著時完全不碰。打開要改什麼寫在 docs/共用帳本-Apple後台步驟.md 第五節。
 - 規則：FinanceCore 的 SharedItem.swift、SharedLedgerState.swift（跟雲端底稿比差異；晚改的算數；只有一邊改過的欄位不會被蓋掉）。測試 SharedLedgerTests（兩支假手機加假雲端）。
@@ -27,7 +30,7 @@
 - 固定支出自動記的編號改成固定算出；成就、水族館、圖鑑只算自己記的（model.myTransactions）。
 - 畫面測試 SharedLedgerUITests（-sharedDemo 假資料），截圖 300 到 303。
 - 還沒確定：正式環境可能缺 `cloudkit.share` 這種資料，要出一版邀請一次才知道（同一份文件第三節）。真的 iCloud 同步完全沒跑過。
-- 下一步：CI 紅的修、看截圖 300–303 和 276、279、280、287、288、290、291；多米做完後台再打開開關。打開時 docs/PRIVACY_POLICY.md 也要改。
+- 下一步：多米做完後台再打開開關。打開時 docs/PRIVACY_POLICY.md 也要改。
 
 ---
 
