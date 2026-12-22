@@ -1126,8 +1126,11 @@ def contact(sheets, decor):
 def check(expect):
     """尺寸、alpha、Contents.json、imageset 數量。"""
     bad = []
-    # 分類小魚（FishSheet-Small-<編號>、Fish-Small-<編號>）是 make_small_fish.py 產的，這裡不算
-    sets = sorted(p for p in XCASSETS.iterdir() if p.suffix == ".imageset" and not re.search(r"-Small-\d+$", p.stem))
+    # 分類小魚（FishSheet-Small-<編號>、Fish-Small-<編號>，稀有色多一個 -Rare）是 make_small_fish.py 產的，這裡不算
+    # 地圖素材（Map-*）是 make_map_assets.py 產的，也不算
+    sets = sorted(p for p in XCASSETS.iterdir()
+                  if p.suffix == ".imageset" and not re.search(r"-Small-\d+(-Rare)?$", p.stem)
+                  and not p.stem.startswith("Map-"))
     if len(sets) != 52:
         bad.append(f"imageset 數量 {len(sets)}，應該 52")
     if not (XCASSETS / "Contents.json").exists():
