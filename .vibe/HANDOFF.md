@@ -1,3 +1,19 @@
+# Handoff: 共用帳本第一、二段程式寫完，等 CI；等多米開 Apple 後台
+
+> 2026-12-22 傍晚。分支 work/shared-ledger-1222（從 work/fish-amount-1222 開，含魚照金額那兩筆），已 push，沒併 main、沒出 TestFlight。CI run 51020091372（第一次編譯，還沒結果）。
+
+- 功能是關著的：ios/project.yml 的 `BaicaiCloudSharing: false`。沒有 iCloud 權限時碰 CKContainer 會當掉，所以關著時完全不碰。打開要改什麼寫在 docs/共用帳本-Apple後台步驟.md 第五節。
+- 規則：FinanceCore 的 SharedItem.swift、SharedLedgerState.swift（跟雲端底稿比差異；晚改的算數；只有一邊改過的欄位不會被蓋掉）。測試 SharedLedgerTests（兩支假手機加假雲端）。
+- 同步進度存在同一個 SwiftData（StoredSharedRow、StoredSharedInfo），一定要跟帳一次存。
+- iCloud：Features/Shared/SharedCloud.swift（兩個 CKSyncEngine）；中間人 SharedLedgers.swift；邀請連結 SharedInvite.swift（AppDelegate、SceneDelegate）。
+- 邀請改用蘋果內建畫面指定對方（公開連結不能單獨移出一個人）。跟原規劃的「丟 LINE 誰點誰加入」不同，已寫進規劃並跟多米說過。
+- 固定支出自動記的編號改成固定算出；成就、水族館、圖鑑只算自己記的（model.myTransactions）。
+- 畫面測試 SharedLedgerUITests（-sharedDemo 假資料），截圖 300 到 303。
+- 還沒確定：正式環境可能缺 `cloudkit.share` 這種資料，要出一版邀請一次才知道（同一份文件第三節）。真的 iCloud 同步完全沒跑過。
+- 下一步：CI 紅的修、看截圖 300–303 和 276、279、280、287、288、290、291；多米做完後台再打開開關。打開時 docs/PRIVACY_POLICY.md 也要改。
+
+---
+
 # Handoff: 魚照金額畫大小、卡片拿掉還能花，等 CI；共用帳本規劃寫好等多米點頭
 
 > 2026-12-22。分支 work/fish-amount-1222（從 main 125210a 開，已 push，沒併 main、沒出 TestFlight）。CI run 51014770514。
