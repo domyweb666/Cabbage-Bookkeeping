@@ -26,6 +26,8 @@ struct AquariumView: View {
     @State private var afterPeek: TankPeekAction?
     /// 推進哪一缸的缸內頁。
     @State private var inside: TankPeek?
+    /// 每週喊價開著哪一種視窗：喊價、改喊、揭曉。
+    @State private var bidSheet: BidSheetKind?
 
     private var center: AquariumCenter { .shared }
 
@@ -77,9 +79,12 @@ struct AquariumView: View {
                 onTank: { peek = TankPeek(id: $0.id) },
                 onBudget: { showBudget = true },
                 onOpen: { open($0) },
-                onReveal: { showReveal = true }
+                onReveal: { showReveal = true },
+                onBid: { bidSheet = $0 }
             )
         }
+        // 掛在捲動的這一層：跟上面那幾個視窗分開，那張卡變樣子或不見時視窗也還在。
+        .bidSheets($bidSheet)
         // 捲過頭的時候，上面露出來的是天空，下面是海底。
         .background {
             VStack(spacing: 0) {

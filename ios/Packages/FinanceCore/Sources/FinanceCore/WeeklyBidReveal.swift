@@ -115,3 +115,18 @@ public struct WeeklyBidFish: Identifiable, Hashable, Sendable {
         all.first { $0.id == id }
     }
 }
+
+// MARK: - 照原本的
+
+extension WeeklyBidRules {
+    /// 問要不要改喊時選了照原本的。跟改喊一樣一週一次，選了就不再問。現在不能改就什麼都不動，回傳 false。
+    @discardableResult
+    public static func keep(
+        state: inout WeeklyBidState, _ input: WeeklyBidInput, params: WeeklyBidParams = .standard
+    ) -> Bool {
+        guard var bid = state.current, !changeLevels(state: state, input, params: params).isEmpty else { return false }
+        bid.keptOn = input.today
+        state.current = bid
+        return true
+    }
+}

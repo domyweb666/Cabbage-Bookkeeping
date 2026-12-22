@@ -138,7 +138,7 @@ gh run list --workflow ci.yml --branch build-mvp --limit 3
 ```
 
 ```bash
-gh run download <執行編號> -n ios-screenshots
+gh run download <執行編號> -p "ios-screenshots-*"
 ```
 
 截圖保留 14 天。畫面測試會把今天固定在 2026-11-25（月初回顧那個測試用 11-03），並用 `-demo fresh`、`-demo steady`、`-demo returning` 放進假資料，所以每次跑出來的數字都一樣。這幾個啟動參數列在 `ios/AIFinance/App/AppConfig.swift`，Debug 版才認，Release 版一律當沒看到。

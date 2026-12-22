@@ -222,6 +222,7 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(wait("tank_month", contains: "訂了預算，缸裡才有水位"))
         XCTAssertFalse(app.buttons["aquariumMove"].isEnabled, "沒訂預算不能調缸")
         settledShot("224-水族館-沒訂預算")
+        scrollTo(any("tank_month"))
         any("tank_month").tap()
         XCTAssertTrue(any("budgetHint").waitForExistence(timeout: 30), "點那一缸要打開預算視窗")
         app.buttons["budgetCancel"].tap()

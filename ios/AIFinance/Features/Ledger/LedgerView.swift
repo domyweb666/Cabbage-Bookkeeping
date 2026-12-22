@@ -5,8 +5,7 @@ import UIKit
 /// 主畫面（主畫面 B，多米 2026-12-15）：主畫面就是明細。
 /// 上面一條：左邊選單、中間月份（點了跳月曆查某一天）、右邊分析。下面是總額卡和每天的明細，
 /// 最下面浮著一顆「記一筆」，再下面是橫幅廣告。
-/// 有兩本以上的帳時，上面那條下面多一顆換帳本；有在存錢時，總額卡下面多一條存錢。
-/// 水族館開著、這個月有訂預算時，總額卡下面再多一條小魚缸（HomeTanksStrip，多米 2026-12-20）。
+/// 兩本以上的帳多一顆換帳本；總額卡下面依序是喊價（BidHomeSlot）、小魚缸（HomeTanksStrip）、存錢，有才出現。
 struct LedgerView: View {
     @Environment(LedgerModel.self) private var model
 
@@ -35,6 +34,7 @@ struct LedgerView: View {
     @State private var showNewLedger = false
     @State private var showSavings = false
     @State private var showDayLookup = false
+    @State private var bidSheet: BidSheetKind?
     /// 剛左滑刪掉、還在揉的那幾筆（刪之前的樣子）。資料當下就刪了、提示條也出來了；
     /// 清單多畫它們一下，揉完才拿掉（揉掉紙條，多米 2026-12-20 手感）。
     @State private var crumpling: [UUID: Txn] = [:]
@@ -52,6 +52,7 @@ struct LedgerView: View {
                     summary
                         .card()
                         .padding(.horizontal, Gap.screenMargin)
+                    BidHomeSlot(.page, sheet: $bidSheet, onAquarium: onAquarium)
                     if !tanks.isEmpty {
                         tanksStrip
                             .card()
@@ -92,6 +93,7 @@ struct LedgerView: View {
         .sheet(isPresented: $showNewLedger) { LedgerEditView(ledger: nil) }
         .sheet(isPresented: $showSavings) { savingsSheet }
         .sheet(isPresented: $showDayLookup) { DayLookupSheet() }
+        .bidSheets($bidSheet)
     }
 
     /// 上面那條固定不捲，總額那張卡跟著清單捲。兩本以上時下面多一顆換帳本。
@@ -210,6 +212,7 @@ struct LedgerView: View {
                     EdgeInsets(top: Gap.cardPad, leading: Gap.cardPad, bottom: Gap.cardPad, trailing: Gap.cardPad)
                 )
             }
+            BidHomeSlot(.list, sheet: $bidSheet, onAquarium: onAquarium)
             if !tanks.isEmpty {
                 Section {
                     tanksStrip

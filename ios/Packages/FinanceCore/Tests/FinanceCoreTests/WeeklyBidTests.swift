@@ -440,6 +440,31 @@ final class WeeklyBidPlaceTests: XCTestCase {
         XCTAssertEqual(state.current?.level, .large)
     }
 
+    /// 選了照原本的就不再問，也不能再改；平日不能選；舊存檔沒有這一欄也讀得出來。
+    func testKeepStopsAsking() throws {
+        let rows = [row(100, on: thisWeek)]
+        var state = running(bid(thisWeek))
+        XCTAssertFalse(WeeklyBidRules.keep(state: &state, input(rows, "2026-12-23")), "週三還沒問")
+        XCTAssertNil(state.current?.keptOn)
+
+        let old = try JSONDecoder().decode(WeeklyBidState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(old, state)
+
+        let thursday = input(rows, "2026-12-24")
+        XCTAssertTrue(WeeklyBidRules.keep(state: &state, thursday))
+        XCTAssertEqual(state.current?.keptOn, "2026-12-24")
+        XCTAssertEqual(state.current?.level, .medium)
+        XCTAssertFalse(WeeklyBidRules.keep(state: &state, thursday))
+        for day in ["2026-12-24", "2026-12-25"] {
+            guard case .running = WeeklyBidRules.stage(state: state, input(rows, day)) else {
+                return XCTFail("選過照原本的，\(day) 不該再問")
+            }
+            XCTAssertFalse(WeeklyBidRules.change(to: .large, state: &state, input(rows, day)))
+        }
+        let saved = try JSONDecoder().decode(WeeklyBidState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(saved, state)
+    }
+
     /// 目前花費剛好等於那一級可以改，多一元就不行。
     func testChangeOnlyToLevelsNotPassed() {
         func levels(_ level: WeeklyBidLevel, spent: Int) -> [WeeklyBidLevel] {

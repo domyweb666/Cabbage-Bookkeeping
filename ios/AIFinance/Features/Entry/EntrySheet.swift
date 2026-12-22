@@ -194,10 +194,12 @@ struct EntrySheet: View {
 
     /// 由上到下：白卡（金額、備註）、打備註時的建議、分類、日期和連續記帳、數字鍵盤。
     private var content: some View {
-        VStack(spacing: 0) {
+        let bidLeft: Int? = self.bidLeft
+        return VStack(spacing: 0) {
             EntryTopCard(
                 category: model.book.find(categoryId), amount: pad.value, note: $note,
-                noteFocused: $noteFocused, justSaved: justSaved, onUndo: { model.undo($0) }
+                noteFocused: $noteFocused, justSaved: justSaved, onUndo: { model.undo($0) },
+                bidLeft: bidLeft, isSnug: isSnug
             )
             .padding(.horizontal, Gap.screenMargin)
             .padding(.top, Gap.item)
@@ -233,11 +235,12 @@ struct EntrySheet: View {
             }
             Keypad(pad: $pad, canSave: canSave, onSave: save)
                 .padding(.horizontal, Gap.screenMargin)
-                .padding(.vertical, Gap.group)
+                .padding(.vertical, isSnug && bidLeft != nil ? Gap.item : Gap.group)
                 // 先分給數字鍵盤（最高一鍵 60），剩下的才給中間的空白。
                 .layoutPriority(1)
         }
         .animation(reduceMotion ? nil : Motion.change, value: showsSuggestions)
+        .animation(reduceMotion ? nil : Motion.change, value: bidLeft != nil)
     }
 
     /// 系統鍵盤不推版面，直接蓋住下半部（數字鍵盤、日期、一部分分類格）；備註欄在最上面，蓋不到。
@@ -400,6 +403,22 @@ struct EntrySheet: View {
         if original == nil {
             ContinuousToggle(isOn: $continuous)
         }
+    }
+}
+
+// MARK: - 每週喊價那一行
+
+extension EntrySheet {
+    /// 記下這一筆之後，喊價的那一組這週還剩多少。跟喊價無關就是 nil。
+    private var bidLeft: Int? {
+        model.bidLeft(
+            adding: pad.value, to: categoryId, on: model.days.day(of: date), ledger: ledgerId, editing: original
+        )
+    }
+
+    /// 高度不夠多放一行。改一筆多一排收據照片，一律算不夠；字放大一號以上也是。
+    private var isSnug: Bool {
+        original != nil || typeSize > .large || (layoutHeight ?? 0) < Theme.Part.entrySnug
     }
 }
 

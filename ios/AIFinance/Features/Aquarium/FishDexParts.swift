@@ -59,6 +59,27 @@ struct DexFishArt: View {
     }
 }
 
+/// 圖鑑一區的標題：左邊名字，右邊見過幾種。
+struct DexSectionHead: View {
+    let title: String
+    let met: Int
+    let total: Int
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Gap.item) {
+            Text(title)
+                .font(Typo.title3.font)
+                .foregroundStyle(Theme.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Gap.item)
+            Text(Words.AquariumDex.metScore(met, of: total))
+                .font(Typo.footnote.font.monospacedDigit())
+                .foregroundStyle(Theme.secondaryText)
+        }
+    }
+}
+
 /// 詳情的第一張卡：牠喜歡什麼，一條一行。還不知道的留空格，下面說怎麼補。
 struct FishWishCard: View {
     let lines: [FishWishLine]

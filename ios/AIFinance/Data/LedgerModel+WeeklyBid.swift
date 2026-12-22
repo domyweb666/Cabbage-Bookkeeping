@@ -147,6 +147,14 @@ extension LedgerModel {
         }
     }
 
+    /// 改喊時選了照原本的，這週不再問。沒存成、現在不能改回 false，什麼都不動。
+    func keepBid() -> Bool {
+        let input: WeeklyBidInput = bidInput
+        return changeBids { state in
+            WeeklyBidRules.keep(state: &state.bids, input)
+        }
+    }
+
     /// 揭曉過完的那一週：結果、來的魚、寄居蟹一次存。還不能揭曉、沒存成都是 nil，什麼都不動。
     func revealBid() -> WeeklyBidReveal? {
         guard GameLayer.isOn else { return nil }

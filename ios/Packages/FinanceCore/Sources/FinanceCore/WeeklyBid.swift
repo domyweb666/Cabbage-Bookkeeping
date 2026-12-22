@@ -123,6 +123,8 @@ public struct WeeklyBid: Codable, Hashable, Sendable {
     /// 改喊之前是哪一級、哪一天改的。沒改過是 nil。
     public internal(set) var changedFrom: WeeklyBidLevel?
     public internal(set) var changedOn: String?
+    /// 問過要不要改喊，選了照原本的，哪一天選的。沒選過是 nil。
+    public internal(set) var keptOn: String?
 
     public init(
         weekStart: String, group: WeeklyBidGroup, ledgerId: UUID, usual: Int, limits: WeeklyBidLimits,
@@ -137,12 +139,16 @@ public struct WeeklyBid: Codable, Hashable, Sendable {
         self.placedOn = placedOn
         self.changedFrom = nil
         self.changedOn = nil
+        self.keptOn = nil
     }
 
     /// 現在喊的金額。
     public var limit: Int { limits.amount(level) }
 
     public var isChanged: Bool { changedOn != nil }
+
+    /// 改喊問過了：改了，或說照原本的。這週就不再問。
+    public var isSettled: Bool { isChanged || keptOn != nil }
 }
 
 /// 揭曉的結果。rawValue 會進存檔，不能改。
@@ -568,11 +574,11 @@ public enum WeeklyBidRules {
         return !state.history.contains { $0.bid.weekStart == week }
     }
 
-    /// 現在可以改喊成哪幾級：週四、週五，還沒改過，而且目前花費沒超過那一級。不能改是空的。
+    /// 現在可以改喊成哪幾級：週四、週五，這週還沒決定過，而且目前花費沒超過那一級。不能改是空的。
     public static func changeLevels(
         state: WeeklyBidState, _ input: WeeklyBidInput, params: WeeklyBidParams = .standard
     ) -> [WeeklyBidLevel] {
-        guard let bid = state.current, !bid.isChanged, bid.weekStart == input.week,
+        guard let bid = state.current, !bid.isSettled, bid.weekStart == input.week,
               params.changeDays.contains(input.dayIndex) else { return [] }
         let used = spent(for: bid, input)
         return WeeklyBidLevel.allCases.filter { $0 != bid.level && used <= bid.limits.amount($0) }
