@@ -1,3 +1,14 @@
+# Handoff: 魚照金額畫大小、卡片拿掉還能花，等 CI；共用帳本規劃寫好等多米點頭
+
+> 2026-12-22。分支 work/fish-amount-1222（從 main 125210a 開，已 push，沒併 main、沒出 TestFlight）。CI run 51014770514。
+
+- 缸內頁上面卡片只剩預算、已經花（超出時才多一格）；還能花只寫在缸裡，空的那截不到 72 點高就改成缸頂一小條。
+- 記帳小魚的大小改看那一筆的金額：不到 200 小、200 中、1,000 大、5,000 特大（1／1.5／2／2.5 倍，地圖上限 1.5），規則在 SmallFishGrowth.swift。取代原本「同類記越多越大」，圖鑑那一行改寫「記過 N 筆」。
+- 新測試 testFishSizeFollowsAmount，截圖 291；另看 276、279、280、287、288、290。
+- 共用帳本：docs/共用帳本規劃-2026-12-22.md，走 iCloud（2026-11-26 已定）。多米點頭後從第一段（同步規則）做起；第二段前他要在 Apple 後台開 iCloud。
+
+---
+
 # Handoff: 水族館像素版併進 main，TestFlight 0.2.0（17）已上傳，等多米真機
 
 > 2026-12-22 深夜。main 在 4763e94（work/aquarium-pixel-1222 快轉併入，含 work/menu-entry-1222）。TestFlight run 50991285957 成功；15、16 兩次是 GitHub 的 macOS 機器排不到被取消，沒跑到。真機清單在 docs/TESTFLIGHT_CHECKLIST.md 的「水族館像素版」。
