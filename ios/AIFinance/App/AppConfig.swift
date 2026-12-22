@@ -38,6 +38,8 @@ struct AppConfig {
     /// 別的測試才不會偶爾多跳一張小卡；帶了才有，而且照日期、分類、金額算，每次跑都一樣（SmallFishRules.isRare）。
     /// 正式版不看這個，一律照那一筆的 id 算。
     let rareFish: Bool
+    /// 共用帳本的假資料（-sharedDemo）：多一本跟「小美」一起記的，不連 iCloud。
+    let sharedDemo: Bool
 
     static let current: AppConfig = {
         #if DEBUG
@@ -69,7 +71,8 @@ struct AppConfig {
             aquarium: (!inMemory && !arguments.contains("-wipeStore"))
                 || arguments.contains("-aquarium"),
             aquariumPlayed: demo != nil && arguments.contains("-aquariumPlayed"),
-            rareFish: arguments.contains("-rareFish")
+            rareFish: arguments.contains("-rareFish"),
+            sharedDemo: inMemory && arguments.contains("-sharedDemo")
         )
     }()
 }

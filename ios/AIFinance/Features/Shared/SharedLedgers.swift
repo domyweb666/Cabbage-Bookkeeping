@@ -1,0 +1,405 @@
+import FinanceCore
+import Foundation
+import Observation
+
+/// 共用帳本的中心：哪幾本是共用的、和誰、哪一筆誰記的，以及手機和 iCloud 中間的轉接。
+/// 合併的規則在 FinanceCore/SharedLedgerState.swift；真的碰 iCloud 的在 SharedCloud.swift。
+/// 沒開放、或沒有共用的帳本時，這裡什麼都不做，也不碰 iCloud。
+@MainActor
+@Observable
+final class SharedLedgers {
+    static let shared = SharedLedgers()
+
+    /// 這一版有沒有開放（project.yml 的 BaicaiCloudSharing）。後台沒設好之前是關的，畫面上看不到。
+    nonisolated static let isOffered = isCloudReady || AppConfig.current.sharedDemo
+    nonisolated static let isCloudReady = !AppConfig.current.inMemory
+        && Bundle.main.object(forInfoDictionaryKey: "BaicaiCloudSharing") as? Bool == true
+
+    /// 存在手機上的同步進度。跟 iCloud 的進度放同一個檔，兩個才不會對不起來。
+    struct Saved: Codable {
+        var ledgers: [SharedLedgerState] = []
+        /// 已經離開、但還沒跟 iCloud 說成的。
+        var leaving: Set<UUID> = []
+        /// 同步的是哪一個 iCloud 帳號。
+        var user: String?
+        var ownEngine: Data?
+        var joinedEngine: Data?
+    }
+
+    private(set) var states: [UUID: SharedLedgerState] = [:]
+    /// 別人記的那幾筆：紀錄 → 記的人。
+    private(set) var authors: [UUID: String] = [:]
+    /// 剛按了邀請連結、正在下載的那一本。
+    private(set) var joining: UUID?
+    /// 主人的 iCloud 滿了、改動送不出去的那幾本。
+    private(set) var full: Set<UUID> = []
+    var problem: String?
+
+    @ObservationIgnored private(set) var saved = Saved()
+    @ObservationIgnored private weak var model: LedgerModel?
+    @ObservationIgnored private var cloud: SharedCloud?
+    @ObservationIgnored private var flushing: Task<Void, Never>?
+    @ObservationIgnored private var saving: Task<Void, Never>?
+
+    // MARK: - 開始
+
+    func start(_ model: LedgerModel) {
+        guard Self.isOffered else { return }
+        self.model = model
+        if AppConfig.current.sharedDemo {
+            startDemo(model)
+        } else {
+            saved = SharedFile.read()
+            states = Dictionary(saved.ledgers.map { ($0.ledgerId, $0) }, uniquingKeysWith: { first, _ in first })
+            // 上次收到的沒寫成，重新比一次。
+            for (id, state) in states where !state.isReady && state.isWhole { finish(id) }
+            refreshAuthors()
+        }
+        model.onChange = { [weak self] in self?.noticeSoon() }
+        if !states.isEmpty || !saved.leaving.isEmpty || SharedInvite.waiting != nil { connect() }
+        if let invite = SharedInvite.waiting {
+            SharedInvite.waiting = nil
+            Task { await cloud?.accept(invite) }
+        }
+        flush()
+    }
+
+    /// 開始跟 iCloud 同步。用到才開：沒共用的人不會碰到 iCloud。
+    func connect() {
+        guard Self.isCloudReady, cloud == nil, model?.loadFailed == false else { return }
+        cloud = SharedCloud(host: self)
+        for (id, state) in states where state.isReady { cloud?.send(state, keys: Array(state.pending.keys), ledger: id) }
+    }
+
+    func open(_ invite: SharedInvite.Metadata) {
+        guard model != nil else {
+            SharedInvite.waiting = invite
+            return
+        }
+        connect()
+        Task { await cloud?.accept(invite) }
+    }
+
+    // MARK: - 給畫面用的
+
+    func isShared(_ ledger: UUID) -> Bool { states[ledger] != nil }
+    func isOwner(_ ledger: UUID) -> Bool { states[ledger]?.isOwner ?? true }
+    func members(_ ledger: UUID) -> [SharedMember] { states[ledger]?.members ?? [] }
+
+    private func others(_ ledger: UUID) -> [SharedMember] { members(ledger).filter { !$0.isMe && $0.hasJoined } }
+
+    /// 帳本那一列的第三行：「和小美一起記」。還沒有人加入就不寫。
+    func companions(_ ledger: UUID) -> String? {
+        let names = others(ledger).map(Self.name)
+        return names.isEmpty ? nil : Words.Shared.with(names)
+    }
+
+    /// 送不出去要說的。沒事是 nil。
+    func trouble(_ ledger: UUID) -> String? {
+        guard full.contains(ledger) else { return nil }
+        return isOwner(ledger) ? Words.Shared.fullMine : Words.Shared.fullOther
+    }
+
+    /// 別人記的才有名字。
+    func writer(of row: Txn) -> String? {
+        guard let author = authors[row.id] else { return nil }
+        return members(row.ledgerKey).first { $0.id == author }.map(Self.name) ?? Words.Shared.someone
+    }
+
+    nonisolated static func name(_ member: SharedMember) -> String {
+        member.name.isEmpty ? Words.Shared.someone : member.name
+    }
+
+    /// 刪這本之前要說的。沒共用是 nil，用一般那句。
+    func deleteMessage(_ ledger: UUID) -> String? {
+        guard isShared(ledger) else { return nil }
+        guard isOwner(ledger) else { return Words.Shared.leaveMessage }
+        let count = others(ledger).count
+        return count > 0 ? Words.Shared.deleteOwned(count) : nil
+    }
+
+    /// 清除所有資料前多說的。沒有共用是空的。
+    var eraseWarning: String {
+        let owned = states.values.filter(\.isOwner).map(\.ledgerId)
+        let people = owned.reduce(0) { $0 + others($1).count }
+        var text = ""
+        if people > 0 { text += Words.Shared.eraseOwned(people) }
+        if states.count > owned.count { text += Words.Shared.eraseJoined }
+        return text
+    }
+
+    // MARK: - 動作
+
+    /// 準備好可以邀請的東西，交給系統的邀請畫面。沒登入 iCloud、連不上會寫在 problem。
+    func prepareInvite(_ ledger: Ledger) async -> SharedInvite.Sheet? {
+        guard !ledger.isMain else { return nil }
+        connect()
+        guard let cloud else {
+            problem = Words.Shared.noAccount
+            return nil
+        }
+        return await cloud.prepareInvite(ledger, state: states[ledger.id])
+    }
+
+    func sharingChanged(_ share: SharedInvite.Share) { cloud?.sharingChanged(share) }
+
+    /// 資料區開好了，這本從現在起是共用的，整本送上去。
+    func began(_ ledger: UUID, zoneOwner: String) {
+        guard states[ledger] == nil else { return }
+        saved.leaving.remove(ledger)
+        states[ledger] = SharedLedgerState(ledgerId: ledger, isOwner: true, zoneOwner: zoneOwner, isReady: true)
+        flush()
+    }
+
+    /// 刪一本。共用的：主人刪掉大家的都會消失，成員刪掉等於離開。
+    func delete(_ ledger: Ledger) {
+        guard isShared(ledger.id) else {
+            _ = model?.deleteLedger(ledger)
+            return
+        }
+        if isOwner(ledger.id) {
+            if model?.deleteLedger(ledger) == true { forget(ledger.id, tellCloud: true) }
+        } else {
+            leave(ledger.id)
+        }
+    }
+
+    /// 主人：不再一起記，自己手機上的留著。成員：離開，手機上的拿掉。
+    func leave(_ ledger: UUID) {
+        guard let state = states[ledger] else { return }
+        if !state.isOwner, model?.dropLedger(ledger) != true { return }
+        forget(ledger, tellCloud: true)
+    }
+
+    /// 清除所有資料之後叫。
+    func leaveAll() {
+        for ledger in Array(states.keys) { forget(ledger, tellCloud: true) }
+    }
+
+    private func forget(_ ledger: UUID, tellCloud: Bool) {
+        if tellCloud { connect() }
+        guard let state = states.removeValue(forKey: ledger) else { return }
+        if tellCloud, Self.isCloudReady {
+            saved.leaving.insert(ledger)
+            cloud?.remove(state)
+        }
+        refreshAuthors()
+        saveSoon()
+    }
+
+    // MARK: - 手機 → iCloud
+
+    /// 連著改好幾筆只比一次。
+    private func noticeSoon() {
+        guard !states.isEmpty else { return }
+        flushing?.cancel()
+        flushing = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+    }
+
+    private func flush() {
+        for id in Array(states.keys) { notice(id) }
+    }
+
+    private func notice(_ ledger: UUID) {
+        guard let model, !model.loadFailed, var state = states[ledger], state.isReady else { return }
+        let keys = state.notice(model.sharedItems(of: ledger), now: Date())
+        guard !keys.isEmpty else { return }
+        states[ledger] = state
+        cloud?.send(state, keys: keys, ledger: ledger)
+        saveSoon()
+    }
+
+    // MARK: - iCloud → 手機
+
+    /// 收到一批。沒看過的那本（重裝過、同一個帳號的另一支手機）先建一份，等整本下載完再放進來。
+    func received(_ entries: [SharedEntry], ledger: UUID, isOwner: Bool, zoneOwner: String) {
+        guard ledger != Ledger.mainID, !saved.leaving.contains(ledger), let model else { return }
+        // 先把手機上還沒發現的改動記下來，才知道兩邊是不是都改了。
+        notice(ledger)
+        var state = states[ledger]
+            ?? SharedLedgerState(ledgerId: ledger, isOwner: isOwner, zoneOwner: zoneOwner, isReady: false)
+        var writes: [String: SharedItem] = [:]
+        for entry in entries {
+            if let item = state.receive(entry) { writes[item.key] = item }
+        }
+        states[ledger] = state
+        write(Array(writes.values), ledger, model)
+        if let now = states[ledger] { cloud?.send(now, keys: Array(now.pending.keys), ledger: ledger) }
+        refreshAuthors()
+        saveSoon()
+    }
+
+    /// 這本下載完了。
+    func finish(_ ledger: UUID) {
+        guard let model, var state = states[ledger], !state.isReady,
+              state.base["ledger-" + ledger.uuidString] != nil else { return }
+        let writes = state.finishFirstFetch(local: model.sharedItems(of: ledger), now: Date())
+        states[ledger] = state
+        write(writes, ledger, model)
+        refreshAuthors()
+        if let now = states[ledger], now.isReady {
+            cloud?.send(now, keys: Array(now.pending.keys), ledger: ledger)
+            if joining == ledger {
+                joining = nil
+                model.switchLedger(to: ledger)
+                model.notice(Words.Shared.joined(model.currentLedger.name))
+            }
+        }
+        saveSoon()
+    }
+
+    private func write(_ items: [SharedItem], _ ledger: UUID, _ model: LedgerModel) {
+        guard !model.takeShared(items, ledger: ledger) else { return }
+        states[ledger]?.restart()
+    }
+
+    func sent(_ entry: SharedEntry, ledger: UUID) {
+        guard var state = states[ledger] else { return }
+        let again = state.sent(entry.item.key, entry)
+        states[ledger] = state
+        full.remove(ledger)
+        if again { cloud?.send(state, keys: [entry.item.key], ledger: ledger) }
+        saveSoon()
+    }
+
+    func outOfSpace(_ ledger: UUID) { full.insert(ledger) }
+
+    /// 雲端找不到這一份，當成新的再送。
+    func resend(_ key: String, ledger: UUID) {
+        states[ledger]?.forgetTag(key)
+        if let state = states[ledger] { cloud?.send(state, keys: [key], ledger: ledger) }
+    }
+
+    func setMembers(_ members: [SharedMember], ledger: UUID) {
+        guard states[ledger] != nil, states[ledger]?.members != members else { return }
+        states[ledger]?.members = members
+        saveSoon()
+    }
+
+    /// 雲端上那本沒了：主人停掉了，或自己被移出去。主人的手機上留著，成員的拿掉。
+    func zoneGone(_ ledger: UUID, isOwner: Bool) {
+        saved.leaving.remove(ledger)
+        guard states[ledger] != nil else { return saveSoon() }
+        if !isOwner { _ = model?.dropLedger(ledger) }
+        forget(ledger, tellCloud: false)
+    }
+
+    /// 離開成了。
+    func left(_ ledger: UUID) {
+        saved.leaving.remove(ledger)
+        saveSoon()
+    }
+
+    func beginJoining(_ ledger: UUID, zoneOwner: String) {
+        saved.leaving.remove(ledger)
+        if states[ledger]?.isReady == true {
+            model?.switchLedger(to: ledger)
+            return
+        }
+        joining = ledger
+        model?.notice(Words.Shared.joining)
+        states[ledger] = states[ledger]
+            ?? SharedLedgerState(ledgerId: ledger, isOwner: false, zoneOwner: zoneOwner, isReady: false)
+        saveSoon()
+    }
+
+    func failedJoining() {
+        joining = nil
+        model?.fail(Words.Shared.failedJoin)
+    }
+
+    /// 登入的 iCloud 帳號。換了人就停掉原本的共用，手機上的帳都留著，不會送到新帳號。
+    func signedIn(_ user: String) {
+        if let last = saved.user, last != user {
+            states = [:]
+            saved.leaving = []
+            refreshAuthors()
+        }
+        saved.user = user
+        for (id, state) in states { cloud?.send(state, keys: Array(state.pending.keys), ledger: id) }
+        saveSoon()
+    }
+
+    func keepEngine(_ data: Data?, isOwn: Bool) {
+        if isOwn { saved.ownEngine = data } else { saved.joinedEngine = data }
+        saveSoon()
+    }
+
+    // MARK: - 存檔
+
+    private func refreshAuthors() {
+        var table: [UUID: String] = [:]
+        for state in states.values { table.merge(state.otherAuthors) { first, _ in first } }
+        if table != authors { authors = table }
+    }
+
+    private func saveSoon() {
+        guard Self.isCloudReady else { return }
+        saving?.cancel()
+        saving = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.saved.ledgers = Array(self.states.values)
+            SharedFile.write(self.saved)
+        }
+    }
+
+    // MARK: - 畫面測試的假資料
+
+    private func startDemo(_ model: LedgerModel) {
+        let ledger = Ledger(name: "家用", color: .green, createdAt: Date())
+        let friend = "demo"
+        var state = SharedLedgerState(ledgerId: ledger.id, isOwner: true, zoneOwner: "me", isReady: false)
+        state.members = [
+            SharedMember(id: "me", name: "多米", isMe: true, isOwner: true, hasJoined: true),
+            SharedMember(id: friend, name: "小美", isMe: false, isOwner: false, hasJoined: true),
+            SharedMember(id: "wait", name: "", isMe: false, isOwner: false, hasJoined: false),
+        ]
+        func row(_ amount: Int, _ category: String, _ note: String) -> SharedItem {
+            .txn(Txn(
+                fields: TxnFields(
+                    type: .expense, amount: amount, occurredOn: model.today,
+                    categoryId: Categories.named(category).id, note: note
+                ),
+                createdAt: Date(), timeZone: model.days.timeZone.identifier, ledgerId: ledger.id
+            ))
+        }
+        let items: [(SharedItem, String?)] = [
+            (.ledger(ledger), nil), (row(320, "飲食", "全聯"), friend), (row(85, "飲食", "豆漿"), nil),
+        ]
+        for (item, author) in items {
+            _ = state.receive(SharedEntry(item: item, editedAt: Date(), author: author, tag: nil))
+        }
+        states[ledger.id] = state
+        finish(ledger.id)
+    }
+}
+
+/// 同步進度的檔案。遺失的話會從 iCloud 重新比一次，帳不會掉。
+enum SharedFile {
+    private static let queue = DispatchQueue(label: "org.domyweb.baicai.shared")
+
+    private static var url: URL {
+        URL.applicationSupportDirectory.appendingPathComponent("SharedLedgers.json")
+    }
+
+    static func read() -> SharedLedgers.Saved {
+        guard let data = try? Data(contentsOf: url),
+              let saved = try? JSONDecoder().decode(SharedLedgers.Saved.self, from: data) else { return .init() }
+        return saved
+    }
+
+    /// 排隊在背景寫，後寫的一定是新的。
+    static func write(_ saved: SharedLedgers.Saved) {
+        queue.async {
+            let folder = URL.applicationSupportDirectory
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard let data = try? JSONEncoder().encode(saved) else { return }
+            try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
+}

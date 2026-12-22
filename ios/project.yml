@@ -69,6 +69,9 @@ targets:
         GADApplicationIdentifier: ca-app-pub-7643759977011671~4296546530
         # 正式橫幅編號（明細、分析頁共用）。空的就不出廣告；Debug 版一律用 Google 測試編號。
         BaicaiBannerUnitID: ca-app-pub-7643759977011671/5226484829
+        # 共用帳本（docs/共用帳本-Apple後台步驟.md）。後台的 iCloud 容器建好、權限加進描述檔之前要是 false，
+        # 不然 App 一碰 iCloud 就會關掉。打開時下面 entitlements 那幾行也要一起打開。
+        BaicaiCloudSharing: false
         # 只放非個人化廣告，不跳追蹤詢問，所以沒有 NSUserTrackingUsageDescription。
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
@@ -78,6 +81,12 @@ targets:
         # 跟小工具共用的資料夾。後台要先建這個 App Group，兩個 App ID 都要勾（docs/上架指南.md 步驟 4）。
         com.apple.security.application-groups:
           - group.org.domyweb.baicai
+        # 共用帳本要的，跟 BaicaiCloudSharing 一起打開。上面 Info.plist 也要加：
+        #   CKSharingSupported: true
+        #   UIBackgroundModes: [remote-notification]
+        # com.apple.developer.icloud-services: [CloudKit]
+        # com.apple.developer.icloud-container-identifiers: [iCloud.org.domyweb.baicai]
+        # aps-environment: production
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.domyweb.baicai

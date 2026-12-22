@@ -5,6 +5,8 @@ import VeggieKit
 
 @main
 struct AIFinanceApp: App {
+    /// 只為了接共用帳本的邀請連結（Features/Shared/SharedInvite.swift）。
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var boot: Boot
 
     /// 開 app 的三個樣子：資料還在背景讀、讀好了、資料庫打不開。
@@ -54,7 +56,9 @@ struct AIFinanceApp: App {
         let saved = await Task.detached(priority: .userInitiated) {
             Result { try reader.readAll() }
         }.value
-        boot = .ready(LedgerModel(store: store, saved: saved))
+        let model = LedgerModel(store: store, saved: saved)
+        SharedLedgers.shared.start(model)
+        boot = .ready(model)
     }
 
     var body: some Scene {

@@ -388,6 +388,9 @@ struct TxnRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// 共用帳本裡別人記的，寫是誰。自己記的、沒共用的帳本是 nil。
+    private var writer: String? { SharedLedgers.shared.writer(of: item).map(Words.Shared.wrote) }
+
     private var subtitle: String {
         var parts: [String] = []
         if let dayText { parts.append(dayText) }
@@ -395,6 +398,7 @@ struct TxnRow: View {
         if let source = AnalysisText.source(of: item) { parts.append(source) }
         // 每年固定的一定是一次性，不重複寫。
         if item.isOneOff, item.fixed?.isYearly != true { parts.append(Words.Ledger.oneOff) }
+        if let writer { parts.append(writer) }
         return parts.joined(separator: " · ")
     }
 
@@ -424,7 +428,10 @@ struct TxnRow: View {
         .modifier(Landing(isFresh: isFresh))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(model.title(of: item))，\(category.name)，\(item.type.label) \(Money.format(item.amount))")
+        .accessibilityLabel(
+            ["\(model.title(of: item))，\(category.name)，\(item.type.label) \(Money.format(item.amount))", writer]
+                .compactMap { $0 }.joined(separator: "，")
+        )
     }
 }
 

@@ -138,7 +138,7 @@ struct FishDexView: View {
         let counted = AquariumSnapshot(
             transactions: model.allTransactions, budgets: model.allBudgets, fixed: model.allFixed,
             reconciliations: model.allReconciliations, goals: model.allGoals, state: model.aquarium,
-            book: model.book, today: day, days: model.days
+            book: model.book, today: day, days: model.days, own: model.myTransactions
         )
         snapshot = counted
         // 沒存成就照舊，下次進來再記；這裡不跳提示。

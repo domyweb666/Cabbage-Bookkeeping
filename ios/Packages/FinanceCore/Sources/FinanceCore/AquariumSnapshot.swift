@@ -51,16 +51,16 @@ public struct AquariumSnapshot: Equatable, Sendable {
 
 extension AquariumSnapshot {
     /// 從全部帳本的資料算一次。transactions、budgets、fixed、reconciliations、goals 都給全部帳本的，
-    /// 刪掉的、停掉的也可以在裡面。
+    /// 刪掉的、停掉的也可以在裡面。own 是自己記的（有共用帳本才給），記了幾筆、幾天只算這些。
     public init(
         transactions: [Txn], budgets: [Budget], fixed: [FixedExpense], reconciliations: [Reconciliation],
         goals: [SavingsGoal], state: AquariumState, book: CategoryBook, today: String, days: Days,
-        params: AquariumParams = .standard
+        params: AquariumParams = .standard, own: [Txn]? = nil
     ) {
         self.init()
         // 記了幾筆、記了幾天、補記了幾筆：直接用成就算好的，兩邊才不會對不起來。
         let base = AchievementSnapshot(
-            transactions: transactions, budgets: budgets, book: book, today: today, days: days
+            transactions: own ?? transactions, budgets: budgets, book: book, today: today, days: days
         )
         records = base.records
         recordDays = base.recordDays

@@ -58,11 +58,13 @@ struct SettingsView: View {
             Button(Words.Settings.eraseContinue, role: .destructive) { confirmDeleteAgain = true }
             Button(Words.cancel, role: .cancel) {}
         } message: {
-            Text(Words.Settings.eraseMessage)
+            Text(Words.Settings.eraseMessage + SharedLedgers.shared.eraseWarning)
         }
         .alert(Words.Settings.eraseAgainTitle, isPresented: $confirmDeleteAgain) {
             Button(Words.Settings.eraseConfirm, role: .destructive) {
-                alertText = model.deleteAll() ? Words.Settings.erased : Words.Failure.eraseAll
+                let erased = model.deleteAll()
+                if erased { SharedLedgers.shared.leaveAll() }
+                alertText = erased ? Words.Settings.erased : Words.Failure.eraseAll
             }
             Button(Words.cancel, role: .cancel) {}
         }

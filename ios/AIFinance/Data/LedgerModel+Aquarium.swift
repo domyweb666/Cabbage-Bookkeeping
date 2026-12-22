@@ -77,7 +77,7 @@ extension LedgerModel {
         AquariumSnapshot(
             transactions: allTransactions, budgets: allBudgets, fixed: allFixed,
             reconciliations: allReconciliations, goals: allGoals, state: aquarium,
-            book: book, today: today, days: days
+            book: book, today: today, days: days, own: myTransactions
         )
     }
 
@@ -96,7 +96,7 @@ extension LedgerModel {
     func tickAquarium(_ counted: AquariumSnapshot) {
         guard GameLayer.isOn, aquarium.hasStarted else { return }
         let day = today
-        let rows = allTransactions
+        let rows = myTransactions
         let calendar = days
         _ = updateAquarium { state in
             _ = AquariumRules.refresh(&state, snapshot: counted, on: day)

@@ -233,9 +233,38 @@ public enum FixedPlan {
     }
 }
 
+extension FixedExpense {
+    /// 自動記的那一筆用什麼編號：同一項、同一期永遠算出同一個。
+    /// 共用帳本時兩支手機都會自動記，編號一樣才會合成一筆（多米 2026-12-22）。
+    static func recordID(item: UUID, period: String) -> UUID {
+        let text = item.uuidString + "|" + period
+        func hash(_ seed: UInt64) -> UInt64 {
+            var value = seed
+            for byte in text.utf8 {
+                value ^= UInt64(byte)
+                value = value &* 1_099_511_628_211
+            }
+            return value ^ (value >> 32)
+        }
+        let high = hash(14_695_981_039_346_656_037)
+        let low = hash(7_809_847_782_465_536_322)
+        var bytes: [UInt8] = []
+        for shift in stride(from: 56, through: 0, by: -8) { bytes.append(UInt8(truncatingIfNeeded: high >> UInt64(shift))) }
+        for shift in stride(from: 56, through: 0, by: -8) { bytes.append(UInt8(truncatingIfNeeded: low >> UInt64(shift))) }
+        // 照 UUID 的規矩標成第 8 版（自己定義的）。
+        bytes[6] = (bytes[6] & 0x0F) | 0x80
+        bytes[8] = (bytes[8] & 0x3F) | 0x80
+        return UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
+    }
+}
+
 private extension FixedExpense {
     func record(on due: String, period: String, now: Date, days: Days) -> Txn {
         Txn(
+            id: Self.recordID(item: id, period: period),
             fields: TxnFields(
                 type: .expense, amount: amount(on: due), occurredOn: due, categoryId: categoryId, note: note,
                 // 每年一次的不跟平常比。

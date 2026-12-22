@@ -224,6 +224,30 @@ public struct CategoryBook: Codable, Hashable, Sendable {
         return true
     }
 
+    /// 共用帳本要送給對方的那一個。內建的不用送，每支手機都有。
+    public func shared(_ id: UUID) -> SharedCategory? {
+        guard let custom = customs.first(where: { $0.id == id }) else { return nil }
+        return SharedCategory(
+            id: custom.id, type: custom.type, name: custom.name, icon: custom.icon, createdAt: custom.createdAt
+        )
+    }
+
+    /// 收下對方的分類：沒有就加，有就換成對方的名字和圖示。不放進常用，紀錄上看得到名字就好。
+    /// 可以跟自己的同名：那是對方取的，不能因為撞名就把紀錄變成「其他」。
+    public mutating func adopt(_ item: SharedCategory) {
+        guard Categories.find(item.id) == nil else { return }
+        let name = String(Self.trimmed(item.name).prefix(Self.maxNameLength))
+        guard !name.isEmpty else { return }
+        if let index = customs.firstIndex(where: { $0.id == item.id }) {
+            customs[index].name = name
+            customs[index].icon = item.icon
+        } else {
+            customs.append(CustomCategory(
+                id: item.id, type: item.type, name: name, icon: item.icon, createdAt: item.createdAt
+            ))
+        }
+    }
+
     /// 改名字和圖示，順便往前（負）或往後（正）移幾格。內建的存成覆蓋，改回原樣就把覆蓋拿掉。
     public mutating func edit(_ id: UUID, name: String, icon: String, moved: Int = 0) -> Bool {
         guard let category = find(id), problem(with: name, kind: category.kind, excluding: id) == nil else { return false }

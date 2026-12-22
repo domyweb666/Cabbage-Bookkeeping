@@ -157,6 +157,57 @@ final class LocalStore {
         try commit()
     }
 
+    /// 共用帳本收到的：一次存，存不成就全部不動。
+    func saveShared(_ items: [SharedItem], book: CategoryBook?) throws {
+        do {
+            for item in items {
+                switch item {
+                case .ledger(let ledger): try upsert(ledger)
+                case .txn(let row): try upsert(row)
+                case .fixed(let item): try upsert(item)
+                case .savings(let goal): try upsert(goal)
+                case .budget(let budget):
+                    let id = budget.id
+                    let query = FetchDescriptor<StoredBudget>(predicate: #Predicate<StoredBudget> { $0.id == id })
+                    if let old = try context.fetch(query).first { context.delete(old) }
+                    context.insert(StoredBudget(id: id, payload: try encoder.encode(budget)))
+                // 分類設定整份存一列，在下面。
+                case .category: break
+                }
+            }
+            if let book {
+                let payload = try encoder.encode(book)
+                if let row = try context.fetch(FetchDescriptor<StoredCategoryBook>()).first {
+                    row.payload = payload
+                } else {
+                    context.insert(StoredCategoryBook(id: Self.bookID, payload: payload))
+                }
+            }
+        } catch {
+            context.rollback()
+            throw error
+        }
+        try commit()
+    }
+
+    /// 離開別人的共用帳本：那本真的從手機上拿掉，不是標成刪掉。
+    /// 留著標記的話，之後又加入時會把別人的紀錄一起標成刪掉。ids 是那本裡每一樣東西的編號。
+    func purge(_ ids: Set<UUID>) throws {
+        do {
+            try context.fetch(FetchDescriptor<StoredTxn>()).filter { ids.contains($0.id) }.forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredBudget>()).filter { ids.contains($0.id) }.forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredFixed>()).filter { ids.contains($0.id) }.forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredLedger>()).filter { ids.contains($0.id) }.forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredSavings>()).filter { ids.contains($0.id) }.forEach { context.delete($0) }
+            try context.fetch(FetchDescriptor<StoredReconciliation>()).filter { ids.contains($0.id) }
+                .forEach { context.delete($0) }
+        } catch {
+            context.rollback()
+            throw error
+        }
+        try commit()
+    }
+
     /// 對帳：對帳紀錄和補差額的那一筆（有的話）一次存，存不成就兩個都不留。
     func save(_ item: Reconciliation, with row: Txn?) throws {
         do {

@@ -114,7 +114,7 @@ struct TankFishCard: View {
                     if isRare { SmallFishRareBadge() }
                 }
             }
-            Text("\(category.name) · \(day)")
+            Text([category.name, day, writer(of: row)].compactMap { $0 }.joined(separator: " · "))
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
             AmountText(text: Money.format(row.amount), font: Typo.headline.font)
@@ -126,6 +126,11 @@ struct TankFishCard: View {
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 共用帳本裡別人記的，寫是誰。
+    private func writer(of row: Txn) -> String? {
+        SharedLedgers.shared.writer(of: row).map(Words.Shared.wrote)
     }
 
     private func residentWords(_ fish: Fish) -> some View {
@@ -144,10 +149,11 @@ struct TankFishCard: View {
     private var spoken: String {
         switch info {
         case .entry(let row, let category):
-            return Words.Aquarium.fishSpoken(
+            let fish = Words.Aquarium.fishSpoken(
                 category: category, amount: row.amount, day: model.title(for: row.occurredOn), note: row.note,
                 isRare: SmallFishRules.isRare(row)
             )
+            return [fish, writer(of: row)].compactMap { $0 }.joined(separator: "，")
         case .resident(let fish):
             return Words.Aquarium.residentSpoken(fish)
         }

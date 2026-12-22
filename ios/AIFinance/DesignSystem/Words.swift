@@ -217,8 +217,8 @@ enum Words {
         static let eraseAgainTitle = "真的要全部刪除？"
         static let eraseConfirm = "全部刪除"
         static let erased = "所有資料都刪除了。"
-        static let privacyLines = [
-            "紀錄、預算、固定支出、帳本、存錢目標和分類設定都存在這支手機上，不會上傳。",
+        /// 有開放共用帳本的版本才多一句共用的。
+        static let privacyLines = (SharedLedgers.isOffered ? Words.Shared.privacyLines : [Words.Shared.localOnly]) + [
             "在設定的「支援對話」寫訊息給多米時，你寫的字、附上的截圖、App 版本、iOS 版本、機型代號和手機語言"
                 + "會送到多米的網站 domyweb.org。記帳的紀錄不會跟著送。",
             "設定的「產品更新」開著時，白菜記帳每天最多一次向 Apple 的 App Store 查有沒有新版本。"

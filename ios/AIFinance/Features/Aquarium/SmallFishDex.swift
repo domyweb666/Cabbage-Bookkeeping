@@ -176,7 +176,7 @@ final class SmallFishDex {
     /// 資料讀不出來時不算，免得把壞掉的資料當真。
     func check() {
         guard let model, !model.loadFailed else { return }
-        let scan: Scan = Self.scan(model.allTransactions)
+        let scan: Scan = Self.scan(model.myTransactions)
         if scan.counts != counts { counts = scan.counts }
 
         let newly: Set<Int> = scan.found.subtracting(seen)

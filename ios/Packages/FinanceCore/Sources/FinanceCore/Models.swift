@@ -132,6 +132,23 @@ public struct Txn: Codable, Identifiable, Hashable, Sendable {
         return copy
     }
 
+    /// 共用帳本兩邊都改過這一筆、聽這一份的：把另一份的樣子和它的修改紀錄收進來。
+    func absorbing(_ other: Txn, at date: Date) -> Txn {
+        var all = Set(revisions).union(other.revisions)
+        let differs = other.type != type || other.amount != amount || other.occurredOn != occurredOn
+            || other.categoryId != categoryId || other.isOneOff != isOneOff
+        if differs {
+            all.insert(TxnRevision(
+                replacedAt: date, type: other.type, amount: other.amount, occurredOn: other.occurredOn,
+                categoryId: other.categoryId, isOneOff: other.isOneOff
+            ))
+        }
+        guard all != Set(revisions) else { return self }
+        var copy = self
+        copy.revisions = all.sorted { ($0.replacedAt, $0.amount) < ($1.replacedAt, $1.amount) }
+        return copy
+    }
+
     /// 這個月算到第幾天為止的金額。大概的數字照天數分。nil 代表算整個月。
     func amount(throughDay cutoff: Int?) -> Int {
         guard let cutoff, let estimate else { return amount }

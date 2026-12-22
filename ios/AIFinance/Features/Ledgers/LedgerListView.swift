@@ -16,6 +16,10 @@ struct LedgerListView: View {
 
     @State private var target: LedgerTarget?
     @State private var deleting: Ledger?
+    /// 打開哪一本的「一起記」。
+    @State private var sharing: Ledger?
+
+    private var shared: SharedLedgers { .shared }
 
     var body: some View {
         Group {
@@ -44,21 +48,66 @@ struct LedgerListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .sheet(item: $target) { LedgerEditView(ledger: $0.ledger) }
+        .sheet(item: $sharing) { SharedLedgerView(ledger: $0) }
+        // 重裝過的手機，打開這一頁就把以前共用的找回來。
+        .onAppear { shared.connect() }
         .alert(
             Words.Ledgers.deleteTitle(deleting?.name ?? ""),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
         ) {
             Button(Words.Ledgers.deleteConfirm, role: .destructive) {
-                if let deleting { _ = model.deleteLedger(deleting) }
+                if let deleting { shared.delete(deleting) }
                 deleting = nil
             }
             Button(Words.cancel, role: .cancel) { deleting = nil }
         } message: {
-            Text(Words.Ledgers.deleteMessage(records: deleting.map { model.recordCount(of: $0.id) } ?? 0))
+            Text(deleteMessage)
         }
     }
 
+    private var deleteMessage: String {
+        guard let deleting else { return "" }
+        return shared.deleteMessage(deleting.id)
+            ?? Words.Ledgers.deleteMessage(records: model.recordCount(of: deleting.id))
+    }
+
+    /// 左邊整塊是換到這本，右邊的小人是一起記。「我的帳本」不能共用，沒有小人。
     private func row(_ ledger: Ledger) -> some View {
+        HStack(spacing: Gap.item) {
+            switchButton(ledger)
+            if SharedLedgers.isOffered, !ledger.isMain {
+                Button {
+                    sharing = ledger
+                } label: {
+                    Image(systemName: shared.isShared(ledger.id) ? "person.2.fill" : "person.badge.plus")
+                        .font(Typo.body.font)
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: Metric.row, height: Metric.row)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(Words.Shared.buttonSpoken(ledger.name))
+                .accessibilityIdentifier("ledgerShare_\(ledger.name)")
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if model.hasManyLedgers {
+                Button(role: .destructive) {
+                    deleting = ledger
+                } label: {
+                    Label(Words.Ledgers.delete, systemImage: "trash")
+                }
+            }
+            Button {
+                target = LedgerTarget(ledger: ledger)
+            } label: {
+                Label(Words.Ledgers.rename, systemImage: "pencil")
+            }
+            .tint(Theme.accent)
+        }
+    }
+
+    private func switchButton(_ ledger: Ledger) -> some View {
         let isCurrent = ledger.id == model.currentLedgerId
         return Button {
             model.switchLedger(to: ledger.id)
@@ -81,6 +130,11 @@ struct LedgerListView: View {
                     Text(Words.Ledgers.monthSpent(model.monthExpense(of: ledger.id)))
                         .font(Typo.footnote.font.monospacedDigit())
                         .foregroundStyle(Theme.secondaryText)
+                    if let people = shared.companions(ledger.id) {
+                        Text(people)
+                            .font(Typo.footnote.font)
+                            .foregroundStyle(Theme.secondaryText)
+                    }
                 }
                 Spacer(minLength: Gap.item)
                 if isCurrent {
@@ -97,21 +151,6 @@ struct LedgerListView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityIdentifier("ledgerRow_\(ledger.name)")
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if model.hasManyLedgers {
-                Button(role: .destructive) {
-                    deleting = ledger
-                } label: {
-                    Label(Words.Ledgers.delete, systemImage: "trash")
-                }
-            }
-            Button {
-                target = LedgerTarget(ledger: ledger)
-            } label: {
-                Label(Words.Ledgers.rename, systemImage: "pencil")
-            }
-            .tint(Theme.accent)
-        }
         .contextMenu {
             Button {
                 target = LedgerTarget(ledger: ledger)

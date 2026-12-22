@@ -43,7 +43,7 @@ final class LedgerModel {
     /// 紀錄、預算、固定支出、分類設定有一樣讀不出來就是 true：不列明細、不匯出、不開放寫入，免得顯示錯的或蓋掉還在的資料。
     private(set) var loadFailed = false
     /// 分類的名字、圖示、顯示哪些、順序。
-    private(set) var book = CategoryBook()
+    var book = CategoryBook()
     /// 明細的每一天。紀錄變了才重排，不在每次重畫時排（效能，2026-11-26）。
     private(set) var sections: [DaySection] = []
 
@@ -51,11 +51,12 @@ final class LedgerModel {
     /// 全部帳本的紀錄。要被觀察：匯出鈕、帳本選單上的金額看的是它。
     var allTransactions: [Txn] = []
     @ObservationIgnored var allBudgets: [Budget] = []
-    /// 全部帳本的固定支出、存錢。水族館要看全部帳本的，所以別的檔讀得到、也觀察得到；只有這個檔能改。
-    private(set) var allFixed: [FixedExpense] = []
+    /// 全部帳本的固定支出、存錢。水族館要看全部帳本的，所以別的檔讀得到、也觀察得到。
+    /// 改它們的只有這個檔和收共用帳本的 LedgerModel+Shared.swift。
+    var allFixed: [FixedExpense] = []
     /// 存過的帳本，刪掉的也在。
-    @ObservationIgnored private var savedLedgers: [Ledger] = []
-    private(set) var allGoals: [SavingsGoal] = []
+    @ObservationIgnored var savedLedgers: [Ledger] = []
+    var allGoals: [SavingsGoal] = []
     /// 對帳紀錄：全部帳本的、目前這本的。水族館的進度全 app 一份。動作在 LedgerModel+Reconcile.swift。
     var allReconciliations: [Reconciliation] = []
     private(set) var reconciliations: [Reconciliation] = []
@@ -64,6 +65,8 @@ final class LedgerModel {
     @ObservationIgnored private var cachedLedgerTotals: [UUID: Int] = [:]
 
     @ObservationIgnored let store: LocalStore
+    /// 資料變了就叫。共用帳本用它找出要送給別人的改動。
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private(set) var days = Days.local
     /// 最後一次給小工具的。一樣就不再送。外層 nil 是還沒送過。
     @ObservationIgnored private var published: WidgetSnapshot??
@@ -185,6 +188,7 @@ final class LedgerModel {
         cachedRange = nil
         cachedHome = nil
         cachedWhatIf = nil
+        onChange?()
     }
 
     func category(of row: Txn) -> TxCategory { book.category(of: row) }
@@ -602,7 +606,7 @@ extension LedgerModel {
         return true
     }
 
-    private func moveTo(_ id: UUID) {
+    func moveTo(_ id: UUID) {
         currentLedgerId = id
         Preferences.currentLedger = id
         // 上一本的「復原」不帶到這本來。
