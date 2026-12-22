@@ -175,6 +175,9 @@ private struct TankInsideGlass: View {
 
     private var frameWidth: CGFloat { Theme.Part.mapTankFrame * zoom }
 
+    /// 水位，0 到 1（跟 TankView 算的一樣）。
+    private var waterLevel: CGFloat { CGFloat(min(100, max(0, status.fillPercent))) / 100 }
+
     /// 沙那一條多高。沒有圖的時候畫一條沙色，一樣高。
     private var sandHeight: CGFloat { MapPiece.sand.pixels.height * Theme.Part.mapScaleLarge }
 
@@ -190,6 +193,13 @@ private struct TankInsideGlass: View {
                     .frame(width: geo.size.width / zoom, height: water / zoom)
                     .scaleEffect(zoom)
                     .frame(width: geo.size.width, height: water)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                // 每一缸本來就有的佈景和泡泡，疊在魚前面、點不到。
+                TankInsideScenery(
+                    size: CGSize(width: geo.size.width, height: water),
+                    waterHeight: water * waterLevel,
+                    hasWaterLine: status.hasBudget
+                )
                     .frame(maxHeight: .infinity, alignment: .top)
                 floor
             }
