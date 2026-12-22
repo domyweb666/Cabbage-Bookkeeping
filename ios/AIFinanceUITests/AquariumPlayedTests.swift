@@ -1,7 +1,7 @@
 import XCTest
 
 /// 水族館玩了一個多月之後（-aquariumPlayed，資料在 FinanceCore 的 AquariumDemo.swift）：
-/// 月結、孵化、買造景、對帳後的深度。這幾件事在剛開始的水族館走不到。截圖編號 265 到 274。
+/// 月結、早上揭曉、換缸放飼料、買造景、對帳後的深度。這幾件事在剛開始的水族館走不到。截圖編號 265 到 274。
 final class AquariumPlayedTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -121,7 +121,7 @@ final class AquariumPlayedTests: XCTestCase {
 
     // MARK: - 月結
 
-    /// 月結：回顧每一缸、放回大海、拿 10 顆珍珠；卡片不見，留下來的訪客進訪客簿。
+    /// 月結：回顧每一缸、放回大海、拿 10 顆珍珠；卡片不見。
     func testCloseMonth() {
         launch(extra: ["-today", "2026-12-03"])
         openAquarium()
@@ -132,7 +132,6 @@ final class AquariumPlayedTests: XCTestCase {
         card.tap()
         XCTAssertTrue(any("monthCloseTitle").waitForExistence(timeout: 30))
         XCTAssertTrue(any("monthTank_飲食").exists, "要列出飲食那一缸")
-        XCTAssertTrue(any("monthCloseVisitor").exists, "要講上個月的訪客留下來沒有")
         settledShot("266-月結-回顧")
 
         app.buttons["monthCloseDone"].tap()
@@ -142,27 +141,87 @@ final class AquariumPlayedTests: XCTestCase {
         app.buttons["monthCloseClose"].tap()
         XCTAssertTrue(disappears(any("monthCloseResultTitle"), timeout: 30))
         XCTAssertFalse(any("monthCloseCard").exists, "結過就不再出現")
-
-        push("aquariumDex", until: "dexFeed")
-        XCTAssertFalse(any("visitorBookEmpty").exists, "河豚留下來了，訪客簿不是空的")
     }
 
-    // MARK: - 孵化、造景
+    // MARK: - 早上揭曉、放飼料
 
-    func testHatch() {
+    /// 昨天有飼料：選單、主畫面、水族館頁都說昨晚有魚來過；看了是誰，圖鑑就多一種；看完那張卡換成今晚的飼料。
+    func testRevealNight() {
+        launch(extra: ["-today", "2026-11-25"])
+        XCTAssertTrue(wait("homeTanks", contains: "昨晚有魚來過"))
+        settledShot("250-主畫面-昨晚有魚來過")
+        openAquarium()
+        XCTAssertTrue(any("waterNote").waitForExistence(timeout: 10), "舊玩法玩過的人要看到水位換方向的說明")
+        settledShot("251-水族館-水位說明與昨晚")
+        app.buttons["waterNoteClose"].tap()
+        XCTAssertTrue(disappears(any("waterNote")), "按知道了就收掉")
+        settledShot("252-水族館-昨晚有魚來過")
+
+        app.buttons["nightReveal"].tap()
+        XCTAssertTrue(any("revealName").waitForExistence(timeout: 30), "要看得到是誰")
+        XCTAssertTrue(wait("revealTimes", contains: "第一次來"), "挑還沒來過的先來")
+        let name = any("revealName").label
+        settledShot("253-揭曉")
+        app.buttons["revealClose"].tap()
+        XCTAssertTrue(disappears(any("revealTitle")))
+        XCTAssertTrue(wait("aquariumFeed", contains: "今晚的飼料放在"), "看完換成今晚的飼料")
+        settledShot("268-水族館-今晚的飼料")
+
+        push("aquariumDex", until: "dexTotal")
+        XCTAssertTrue(wait("dexTotal", contains: "見過 4／21 種"))
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "\(name)，來過 1 次")).firstMatch
+        scrollTo(row)
+        settledShot("269-圖鑑-玩了一陣子")
+        row.tap()
+        XCTAssertTrue(wait("fishTimes", contains: "來過 1 次"))
+        XCTAssertTrue(wait("fishUntilHome", contains: "再來 4 次就住下來"))
+        settledShot("254-圖鑑-詳情-來過")
+    }
+
+    /// 今晚的飼料換一缸放。
+    func testChooseTank() {
         launch(extra: ["-today", "2026-11-25"])
         openAquarium()
-        push("aquariumDex", until: "dexFeed")
-        let fish = any("fish_D03")
-        scrollTo(fish)
-        fish.tap()
-        let hatch = app.buttons["fishHatch"]
-        XCTAssertTrue(hatch.waitForExistence(timeout: 30), "蝴蝶魚遇到了、飼料也夠，要有孵化鈕")
-        settledShot("268-圖鑑-可以孵化")
-        hatch.tap()
-        XCTAssertTrue(disappears(hatch), "孵好之後不再有孵化鈕")
-        settledShot("269-圖鑑-孵出來")
+        app.buttons["waterNoteClose"].tap()
+        app.buttons["nightReveal"].tap()
+        XCTAssertTrue(any("revealName").waitForExistence(timeout: 30))
+        app.buttons["revealClose"].tap()
+        let feed = any("aquariumFeed")
+        XCTAssertTrue(feed.waitForExistence(timeout: 30))
+        feed.tap()
+        let traffic = app.buttons["交通缸，水剩 9%"].firstMatch
+        XCTAssertTrue(traffic.waitForExistence(timeout: 10), "清單寫每一缸的水剩多少")
+        XCTAssertTrue(app.buttons["儲蓄深海"].firstMatch.exists, "打開了的深海也能放")
+        settledShot("245-選今晚放哪一缸")
+        traffic.tap()
+        XCTAssertTrue(wait("aquariumFeed", contains: "交通缸"))
     }
+
+    /// 揭曉那一頁：深色、大字。
+    func testRevealInDark() {
+        launch(extra: ["-today", "2026-11-25", "-forceDark"])
+        openAquarium()
+        app.buttons["waterNoteClose"].tap()
+        app.buttons["nightReveal"].tap()
+        XCTAssertTrue(any("revealName").waitForExistence(timeout: 30))
+        settledShot("246-深色-揭曉")
+    }
+
+    func testRevealInLargeText() {
+        launch(extra: ["-today", "2026-11-25"] + largeText)
+        openAquarium()
+        settledShot("247-大字-水族館-水位說明")
+        scrollTo(app.buttons["waterNoteClose"])
+        app.buttons["waterNoteClose"].tap()
+        let look = app.buttons["nightReveal"]
+        scrollTo(look)
+        look.tap()
+        XCTAssertTrue(any("revealName").waitForExistence(timeout: 30))
+        settledShot("248-大字-揭曉")
+        XCTAssertTrue(app.buttons["revealClose"].isHittable, "大字時按得到好")
+    }
+
+    // MARK: - 造景
 
     func testBuyDecor() {
         launch(extra: ["-today", "2026-11-25"])
@@ -171,14 +230,20 @@ final class AquariumPlayedTests: XCTestCase {
         let stone = any("decor_G02")
         scrollTo(stone)
         stone.tap()
-        // 確認鈕在系統的選單上，識別碼不一定帶得上去，找不到就用字找。
-        let named = app.buttons["decorBuy"].firstMatch
-        let buy = named.waitForExistence(timeout: 5) ? named : app.buttons["放進缸裡"].firstMatch
-        XCTAssertTrue(buy.waitForExistence(timeout: 10), "買得起就要先問一次")
+        // 確認鈕在系統的選單上，一缸一顆，用字找。
+        let buy = app.buttons["放進飲食缸"].firstMatch
+        XCTAssertTrue(buy.waitForExistence(timeout: 10), "買得起就要問放哪一缸")
         settledShot("270-造景-確認")
         buy.tap()
-        XCTAssertTrue(wait("decor_G02", contains: "放進缸裡了"))
+        XCTAssertTrue(wait("decor_G02", contains: "在飲食缸"))
         settledShot("271-造景-買好")
+
+        // 買過的點了可以換一缸。
+        stone.tap()
+        let move = app.buttons["放進購物缸"].firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 10), "買過的可以換缸")
+        move.tap()
+        XCTAssertTrue(wait("decor_G02", contains: "在購物缸"))
     }
 
     // MARK: - 深度
@@ -201,7 +266,7 @@ final class AquariumPlayedTests: XCTestCase {
         settledShot("272-對帳-深度")
     }
 
-    /// 深海打開、缸裡有孵出來的魚和造景的水族館頁，深色。
+    /// 深海打開、缸裡有住下來的魚和造景的水族館頁，深色。
     func testPlayedAquariumInDark() {
         launch(extra: ["-today", "2026-11-25", "-forceDark"])
         openAquarium()

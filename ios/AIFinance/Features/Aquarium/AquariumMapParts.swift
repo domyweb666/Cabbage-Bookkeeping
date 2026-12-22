@@ -108,7 +108,7 @@ struct MapStrip: View {
     }
 }
 
-/// 白色小牌子：地圖上的字都寫在這上面，不直接寫在海上。ring 是好擠、滿出來時外面那一圈淡橘。
+/// 白色小牌子：地圖上的字都寫在這上面，不直接寫在海上。ring 是水淺了、退潮時外面那一圈淡橘。
 struct MapPlate: ViewModifier {
     var ring = false
 
@@ -153,11 +153,18 @@ struct MapTank: View {
     let status: TankStatus
     let residents: [Fish]
     let decor: [Decor]
+    /// 昨晚來過、還沒看是誰的那一條，畫成黑影。沒有是 nil。
+    let guest: Fish?
     let onTap: () -> Void
 
     private var identifier: String { "tank_\(status.category?.name ?? "month")" }
 
     private var isOver: Bool { status.hasBudget && status.left < 0 }
+
+    private var spoken: String {
+        let tank: String = Words.Aquarium.tankSpoken(status)
+        return guest == nil ? tank : "\(tank)，\(Words.NightFeed.someoneCame)"
+    }
 
     var body: some View {
         Button(action: onTap) {
@@ -176,12 +183,12 @@ struct MapTank: View {
         }
         .buttonStyle(.press)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.Aquarium.tankSpoken(status))
+        .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(identifier)
     }
 
-    /// 玻璃缸：直角、粗的深色外框，裡面是原本的缸（水位、小魚、孵出來的魚、造景）。
+    /// 玻璃缸：直角、粗的深色外框，裡面是原本的缸（水位、小魚、住下來的魚、造景）。
     private var glass: some View {
         TankView(status: status, residents: residents, decor: decor, animated: true)
             .frame(height: Theme.Part.tankHeight)
@@ -189,6 +196,12 @@ struct MapTank: View {
             .overlay {
                 Rectangle()
                     .strokeBorder(Theme.mapFrame, lineWidth: Theme.Part.mapTankFrame)
+            }
+            .overlay(alignment: .topTrailing) {
+                if let guest {
+                    FishShadow(fish: guest, size: Theme.Part.tankResident)
+                        .padding(Gap.item)
+                }
             }
     }
 

@@ -2,7 +2,7 @@ import FinanceCore
 import SwiftUI
 
 // 主畫面總額卡下面那一條小魚缸（白菜水族館，多米 2026-12-20）。點整條去水族館頁。
-// 每一缸只有水位、幾條小魚、分類名；好擠、滿出來了右上角多一個淡橘小記號。
+// 每一缸只有水位、幾條小魚、分類名；水淺了、退潮了右上角多一個淡橘小記號。
 // 小魚跟水族館用同一套像素圖（多米 2026-12-22）：一類一缸的畫那一類的魚，「這個月」那一缸照各類筆數混著放。
 // 這裡不分大小、不畫稀有色，那些進水族館才看得到。
 // 平常完全不動（省電），只有記下、刪掉、剛超出那一下才有一段過場（零件在 AquariumFeel.swift）。
@@ -22,7 +22,7 @@ extension Theme.Part {
     static let stripPixelFishBody: CGFloat = 12
     /// 一個小缸最多畫幾條。再多就看不清楚了，幾筆看水族館頁。
     static let stripFishMax = 5
-    /// 好擠、滿出來了的小記號底下那個圓。
+    /// 水淺了、退潮了的小記號底下那個圓。
     static let stripMark: CGFloat = 20
     /// 字放到無障礙大小時一排放幾缸。
     static let stripLargeColumns = 2
@@ -50,6 +50,9 @@ struct HomeTanksStrip: View {
         }
     }
 
+    /// 昨晚有魚來過、還沒看是誰。
+    private var hasGuest: Bool { !model.aquarium.guests.isEmpty }
+
     var body: some View {
         let rows = self.rows
         Button(action: action) {
@@ -65,13 +68,21 @@ struct HomeTanksStrip: View {
                         }
                     }
                 }
+                if hasGuest {
+                    Text(Words.NightFeed.homeHint)
+                        .font(Typo.subheadline.font)
+                        .foregroundStyle(Theme.accentStrong)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.row)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.HomeTanks.spoken(tanks))
+        .accessibilityLabel(Words.HomeTanks.spoken(tanks, hasGuest: hasGuest))
         .accessibilityHint(Words.HomeTanks.hint)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("homeTanks")
@@ -163,7 +174,7 @@ private struct StripTank: View {
     private var restingCount: Int { arriving == nil ? fishCount : max(0, fishCount - 1) }
 
     private var waterHeight: CGFloat {
-        let share = CGFloat(min(100, status.fillPercent)) / 100
+        let share = CGFloat(status.waterPercent) / 100
         guard share > 0 || fishCount > 0 else { return 0 }
         return max(Theme.Part.stripWaterMin, Theme.Part.stripTank * share)
     }
@@ -242,11 +253,11 @@ private struct StripTank: View {
         return CGPoint(x: width * place.x, y: Theme.Part.stripTank - height * 0.75 - room * place.y)
     }
 
-    /// 好擠是空心的水滴，滿出來了是實心的，不只靠顏色分。
+    /// 水淺了是半滿的水滴，退潮了是空的，不只靠顏色分。
     @ViewBuilder
     private var mark: some View {
         if status.level != .roomy {
-            Image(systemName: status.level == .over ? "drop.fill" : "drop")
+            Image(systemName: status.level == .over ? "drop" : "drop.halffull")
                 .font(Typo.caption.font.weight(.bold))
                 // 圓的大小固定，圖示不跟著字級撐出去。
                 .dynamicTypeSize(DynamicTypeSize.large)

@@ -1,15 +1,13 @@
 import FinanceCore
 import SwiftUI
 
-/// 圖鑑（白菜水族館第二段，多米 2026-12-20）：上面一行手上的飼料，下面照缸分三區的格子，一排三條（字放很大時兩條），
-/// 再來是訪客簿，最下面是記帳小魚 67 種（SmallFishViews.swift）。還沒遇到的是灰色剪影，條件全部明寫；遇到了可以用飼料孵化。點一格出詳情，孵化在詳情裡。
+/// 圖鑑（白菜水族館，多米 2026-12-20；2026-12-22 改成晚上放飼料的玩法）：上面一行見過幾種，記帳小魚另開一頁，
+/// 下面照缸分三區的格子，一排三條（字放很大時兩條）。還沒來過的是灰色剪影，點一格看牠喜歡什麼。
 /// 從水族館頁推進來。版面照成就頁（AchievementsView）。
 struct FishDexView: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// 數到的數字（記了幾天、對了幾次帳）。頁面出現、資料變了才重算，不在每次重畫時算。
-    @State private var snapshot = AquariumSnapshot()
     @State private var detail: Fish?
 
     private var state: AquariumState { model.aquarium }
@@ -20,15 +18,15 @@ struct FishDexView: View {
     }
 
     var body: some View {
-        ScrollView {
+        // 今晚的樣子一頁算一次，格子和詳情共用。
+        let night: Night = model.tonight
+        return ScrollView {
             VStack(alignment: .leading, spacing: Gap.section) {
                 summary
+                smallFishRow
                 ForEach(Fish.Tank.allCases, id: \.self) { tank in
-                    section(tank)
+                    section(tank, night: night)
                 }
-                visitors
-                // 記帳小魚 67 種放最下面：格子多，放訪客簿上面的話訪客簿要捲很久才看得到。
-                SmallFishSection()
             }
             .padding(Gap.screenMargin)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -37,28 +35,51 @@ struct FishDexView: View {
         .navigationTitle(Words.AquariumDex.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .sheet(item: $detail) { FishDetailView(fish: $0, snapshot: snapshot) }
-        .onAppear(perform: recount)
-        // 停在這一頁時資料會變的情況：過了半夜換日、固定支出到期自動記了一筆。孵化不影響這些數字。
-        .onChange(of: model.today) { _, _ in recount() }
-        .onChange(of: model.allTransactions.count) { _, _ in recount() }
+        .sheet(item: $detail) { FishDetailView(fish: $0, night: night) }
     }
 
-    /// 手上的飼料，孵化之後數字滾下去；下面一句怎麼拿。
+    /// 見過幾種，下面一句怎麼來。
     private var summary: some View {
-        VStack(alignment: .leading, spacing: Gap.item) {
-            AmountText(text: Words.AquariumDex.feed(state.feed), value: state.feed, font: Typo.title2.font)
+        let met: Int = Fish.all.filter { state.hasMet($0) }.count
+        return VStack(alignment: .leading, spacing: Gap.item) {
+            Text(Words.AquariumDex.total(met))
+                .font(Typo.title2.font.monospacedDigit())
+                .foregroundStyle(Theme.primaryText)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("dexFeed")
-            Text(Words.AquariumDex.feedHint(AquariumParams.standard.feedPerDay))
+                .accessibilityIdentifier("dexTotal")
+            Text(Words.AquariumDex.hint(homeAt: AquariumParams.standard.homeAt))
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    /// 一種缸：標題、遇到幾種，下面一張卡放格子。
-    private func section(_ tank: Fish.Tank) -> some View {
+    /// 記帳小魚 67 種格子多，自己一頁。
+    private var smallFishRow: some View {
+        NavigationLink {
+            SmallFishPage()
+        } label: {
+            HStack(spacing: Gap.item) {
+                Text(Words.SmallFish.title)
+                    .font(Typo.headline.font)
+                    .foregroundStyle(Theme.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Gap.item)
+                Image(systemName: "chevron.right")
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(Words.SmallFish.title)
+        .accessibilityIdentifier("dexSmallFish")
+    }
+
+    /// 一種缸：標題、見過幾種，下面一張卡放格子。
+    private func section(_ tank: Fish.Tank, night: Night) -> some View {
         let items = Fish.of(tank)
         let met = items.filter { state.hasMet($0) }.count
         return VStack(alignment: .leading, spacing: Gap.item) {
@@ -75,7 +96,7 @@ struct FishDexView: View {
             }
             LazyVGrid(columns: columns, spacing: Gap.cardPad) {
                 ForEach(items) { fish in
-                    cell(fish)
+                    cell(fish, night: night)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -83,13 +104,13 @@ struct FishDexView: View {
         }
     }
 
-    /// 一格：魚、名字、一行小字（數到哪、遇到了、可以孵化）。
-    private func cell(_ fish: Fish) -> some View {
+    /// 一格：魚、名字、一行小字（來過幾次、住下來了、線索幾條）。
+    private func cell(_ fish: Fish, night: Night) -> some View {
         let look = DexLook(fish, in: state)
-        let canHatch = AquariumRules.hatchProblem(fish, state: state) == nil
-        let progress = AquariumRules.progress(of: fish, in: snapshot)
-        let spoken = Words.AquariumDex.spoken(
-            fish, isMet: look != .unmet, isHatched: look == .hatched, canHatch: canHatch, progress: progress
+        let note: String = self.note(fish, look: look, night: night)
+        let hasMet: Bool = look != .unmet
+        let spoken: String = Words.AquariumDex.spoken(
+            fish, note: note == Words.AquariumDex.notMet ? "" : note, hasMet: hasMet
         )
         return Button {
             detail = fish
@@ -98,10 +119,14 @@ struct FishDexView: View {
                 DexFishArt(fish: fish, look: look)
                 Text(Words.AquariumDex.name(fish))
                     .font(Typo.footnote.font)
-                    .foregroundStyle(look == .unmet ? Theme.secondaryText : Theme.primaryText)
+                    .foregroundStyle(hasMet ? Theme.primaryText : Theme.secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                DexCellNote(fish: fish, look: look, canHatch: canHatch, progress: progress)
+                Text(note)
+                    .font(Typo.caption.font.monospacedDigit())
+                    .foregroundStyle(look == .home ? Theme.accentStrong : Theme.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: Metric.touch, alignment: .top)
             .contentShape(Rectangle())
@@ -113,37 +138,33 @@ struct FishDexView: View {
         .accessibilityIdentifier("fish_\(fish.id)")
     }
 
-    /// 最下面的訪客簿。第二段只有標題和一句說明，留下來的訪客第三段畫在 VisitorBook 裡。
-    private var visitors: some View {
-        VStack(alignment: .leading, spacing: Gap.item) {
-            Text(Words.AquariumDex.visitorTitle)
-                .font(Typo.title3.font)
-                .foregroundStyle(Theme.primaryText)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("dexVisitorTitle")
-            Text(Words.AquariumDex.visitorHint)
-                .font(Typo.footnote.font)
-                .foregroundStyle(Theme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            VisitorBook()
+    private func note(_ fish: Fish, look: DexLook, night: Night) -> String {
+        switch look {
+        case .home:
+            return Words.AquariumDex.livesHere
+        case .met:
+            return Words.AquariumDex.times(state.times(fish))
+        case .unmet:
+            // 一條都還沒補的只寫還沒來過，補了才寫幾條。
+            let hidden: Int = night.wishes(of: fish).filter { !$0.isOpen }.count
+            let known: Int = state.clues[fish.id]?.count ?? 0
+            guard hidden > 0, known > 0 else { return Words.AquariumDex.notMet }
+            return Words.AquariumDex.clues(min(known, hidden), of: hidden)
         }
     }
+}
 
-    /// 把全部帳本的資料數一遍。資料讀不出來時不算，免得把壞掉的數字當真。
-    /// 數完順手把剛做到條件的記成遇到（水族館頁進來時通常已經記過，這裡再對一次，圖鑑才不會還是剪影）。
-    /// 水族館還沒開始的話 AquariumRules.refresh 什麼都不動。
-    private func recount() {
-        guard !model.loadFailed else { return }
-        let day = model.today
-        let counted = AquariumSnapshot(
-            transactions: model.allTransactions, budgets: model.allBudgets, fixed: model.allFixed,
-            reconciliations: model.allReconciliations, goals: model.allGoals, state: model.aquarium,
-            book: model.book, today: day, days: model.days, own: model.myTransactions
-        )
-        snapshot = counted
-        // 沒存成就照舊，下次進來再記；這裡不跳提示。
-        _ = model.updateAquarium { next in
-            _ = AquariumRules.refresh(&next, snapshot: counted, on: day)
+/// 記帳小魚自己一頁，從圖鑑推進來。
+struct SmallFishPage: View {
+    var body: some View {
+        ScrollView {
+            SmallFishSection()
+                .padding(Gap.screenMargin)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background(Theme.background.ignoresSafeArea())
+        .navigationTitle(Words.SmallFish.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
     }
 }

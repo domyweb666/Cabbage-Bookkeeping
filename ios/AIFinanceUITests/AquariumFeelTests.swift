@@ -5,7 +5,7 @@ import XCTest
 /// 水族館關著時的手感在 FeelTests（不帶 -aquarium），兩邊各自一份。helper 照 FeelTests 抄。
 ///
 /// 數字從 FinanceCore 的 DemoData 來，今天固定 11/25：
-/// - byCategory：居住 9,000 剛好用完（好擠）、飲食 6,000 花了 6,670（滿出來了）、交通 6,000 花了 5,450（好擠）、
+/// - byCategory：居住 9,000 剛好用完（水淺了）、飲食 6,000 花了 6,670（退潮了）、交通 6,000 花了 5,450（水淺了）、
 ///   購物 2,000 花了 800。沒訂總預算，加起來 23,000，這個月共花 23,090。
 /// - steady：只訂了總預算 24,000，還能花 910，所以只有「這個月」一缸。
 /// - fresh：一缸預算都沒訂。
@@ -93,7 +93,7 @@ final class AquariumFeelTests: XCTestCase {
         for name in ["居住", "飲食", "交通", "購物"] {
             XCTAssertTrue(wait("homeTanks", contains: name), "\(name)有訂預算，要有一缸")
         }
-        XCTAssertTrue(wait("homeTanks", contains: "滿出來了"))
+        XCTAssertTrue(wait("homeTanks", contains: "退潮了"))
         XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,090"))
         settledShot("255-主畫面小魚缸")
 
@@ -121,32 +121,32 @@ final class AquariumFeelTests: XCTestCase {
         XCTAssertTrue(any("homeTanks").exists, "刪完小魚缸還在")
     }
 
-    // MARK: - 那一缸變擠
+    // MARK: - 那一缸退潮
 
-    /// 購物還剩 1,200，記 1,300 就滿出來了。
+    /// 購物還剩 1,200，記 1,300 就退潮了。
     func testTankTurnsOver() {
         launch(demo: "byCategory")
-        XCTAssertTrue(wait("homeTanks", contains: "購物，花了預算的 40%"))
+        XCTAssertTrue(wait("homeTanks", contains: "購物，預算剩 60%"))
         openEntry()
         press("1", "3", "00")
         app.buttons["category_購物"].tap()
         saveEntry()
-        XCTAssertTrue(wait("homeTanks", contains: "購物，花了預算的 105%，滿出來了"))
+        XCTAssertTrue(wait("homeTanks", contains: "購物，預算剩 0%，退潮了"))
         XCTAssertTrue(row("購物", "NT$1,300").waitForExistence(timeout: 10))
-        settledShot("258-小魚缸-滿出來了")
+        settledShot("258-小魚缸-退潮了")
     }
 
     /// 只訂了總預算：一缸「這個月」。超出時總額卡照樣講超出多少。
     func testWholeMonthTank() {
         launch(demo: "steady")
         XCTAssertTrue(wait("homeTanks", contains: "這個月"))
-        XCTAssertTrue(wait("homeTanks", contains: "好擠"))
+        XCTAssertTrue(wait("homeTanks", contains: "水淺了"))
         openEntry()
         press("1", "00", "0")
         app.buttons["category_飲食"].tap()
         saveEntry()
         XCTAssertTrue(wait("monthTotal", contains: "超出 NT$90"))
-        XCTAssertTrue(wait("homeTanks", contains: "滿出來了"))
+        XCTAssertTrue(wait("homeTanks", contains: "退潮了"))
         XCTAssertTrue(app.buttons["homeBudgetEdit"].isHittable, "「改預算」照樣按得到")
         settledShot("259-小魚缸-只訂總預算")
     }

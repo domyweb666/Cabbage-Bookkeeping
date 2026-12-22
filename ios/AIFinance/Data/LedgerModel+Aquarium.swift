@@ -1,7 +1,7 @@
 import FinanceCore
 import Foundation
 
-// 白菜水族館第二段（多米 2026-12-20）：日常缸、遇到魚和飼料、打開固定缸和儲蓄深海、調缸。
+// 白菜水族館第二段（多米 2026-12-20）：日常缸、打開固定缸和儲蓄深海、調缸。晚上放飼料在 LedgerModel+AquariumNight.swift。
 // 規則都在 FinanceCore 的 Aquarium 開頭那幾個檔，這裡只負責把資料交進去、把結果存起來。
 // 進度的存檔走 updateAquarium（LedgerModel+Reconcile.swift），什麼時候算由 AquariumCenter 決定。
 
@@ -72,12 +72,10 @@ extension LedgerModel {
         Tanks.isAvailable(tank, fixed: allFixed, goals: allGoals)
     }
 
-    /// 把全部帳本的資料數一遍。要掃全部紀錄，不要在畫面重畫時叫。
+    /// 儲蓄深海現在多深。要掃全部紀錄，不要在畫面重畫時叫。
     func countAquarium() -> AquariumSnapshot {
         AquariumSnapshot(
-            transactions: allTransactions, budgets: allBudgets, fixed: allFixed,
-            reconciliations: allReconciliations, goals: allGoals, state: aquarium,
-            book: book, today: today, days: days, own: myTransactions
+            transactions: allTransactions, reconciliations: allReconciliations, goals: allGoals, state: aquarium
         )
     }
 
@@ -91,15 +89,21 @@ extension LedgerModel {
         }
     }
 
-    /// 照剛數好的數字更新進度：最深的深度、新遇到的魚、今天的飼料。
+    /// 更新進度：最深的深度、上次有飼料那晚誰來過、今天的飼料。順序不能換，先算完昨晚才給今天的。
     /// 同一份資料再叫幾次都一樣，沒有變就不會存。沒存成下次再算。
     func tickAquarium(_ counted: AquariumSnapshot) {
         guard GameLayer.isOn, aquarium.hasStarted else { return }
         let day = today
         let rows = myTransactions
         let calendar = days
+        let night: String? = AquariumNight.due(aquarium, today: day)
+        let nightTanks: [TankStatus] = night.map { tanks(on: $0) } ?? []
         _ = updateAquarium { state in
-            _ = AquariumRules.refresh(&state, snapshot: counted, on: day)
+            AquariumRules.updateDeepest(&state, percent: counted.deepest)
+            if let night {
+                let last = Night(day: night, tanks: nightTanks, state: state)
+                AquariumNight.settle(&state, night: last)
+            }
             _ = AquariumRules.feed(&state, today: day, transactions: rows, days: calendar)
         }
     }

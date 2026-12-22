@@ -37,6 +37,8 @@ public struct AquariumDemo: Sendable {
 
         var next = AquariumState()
         next.startedOn = lastMonth
+        // 拿過舊玩法的飼料，水位說明才會出現。
+        next.feedEarned = 40
         next.pearlsEarned = 130
         next.pearlsSpent = 45
         next.lastFedDay = days.adding(days: -1, to: today)

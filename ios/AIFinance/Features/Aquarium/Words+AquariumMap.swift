@@ -1,7 +1,7 @@
 import FinanceCore
 
 // 水族館地圖頁、點缸的小卡、缸內頁的字（多米 2026-12-22）。
-// 缸的名字、好擠、滿出來了都沿用 Words+Aquarium.swift 的，不另外取。
+// 缸的名字、水淺了、退潮了都沿用 Words+Aquarium.swift 的，不另外取。
 
 extension Words.Aquarium {
     /// 缸下面那一行：「還能花 1,200」；花超過了寫「超出 670」。

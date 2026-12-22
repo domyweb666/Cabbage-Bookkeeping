@@ -12,11 +12,11 @@ extension Theme.Part {
     static let pixelTurns = 24
     /// 轉身圖幾列（擺尾的兩個樣子）。
     static let pixelRows = 2
-    /// 孵出來的魚、訪客的轉身圖一格幾顆像素。
+    /// 住下來的魚的轉身圖一格幾顆像素。
     static let pixelCell = 32
     /// 記帳小魚的轉身圖一格幾顆像素。
     static let pixelCellSmall = 16
-    /// 孵出來的魚往兩邊各游多遠。
+    /// 住下來的魚往兩邊各游多遠。
     static let tankReach: CGFloat = 14
     /// 記帳的小魚往兩邊各游多遠。大的魚離缸邊近，會再縮（TankView 的 room）。
     static let tankSmallReach: CGFloat = 9

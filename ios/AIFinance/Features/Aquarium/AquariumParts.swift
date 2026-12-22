@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-// 水族館頁的零件：要用珍珠打開的缸的說明和按鈕、一排孵出來的魚、次要按鈕的樣子。
+// 水族館頁的零件：要用珍珠打開的缸的說明和按鈕、一排住下來的魚、次要按鈕的樣子。
 // 地圖上的缸、礁石、入口在 AquariumMapParts.swift（2026-12-22 從卡片清單改成地圖，舊的三張卡拿掉了）。
 
 /// 要用珍珠打開的缸現在是哪一種樣子。
@@ -83,7 +83,7 @@ private struct TankOpenLabel: View {
     }
 }
 
-/// 卡片上一排孵出來的魚。一條都沒有就不佔位置。
+/// 卡片上一排住下來的魚。一條都沒有就不佔位置。
 struct ResidentRow: View {
     let residents: [Fish]
 
@@ -124,7 +124,7 @@ struct AquariumSideLabel: View {
     }
 }
 
-/// 第三段的卡片放這裡：上個月的月結、這個月的訪客。地圖頁把它排在海的最下面。
+/// 第三段的卡片放這裡：上個月的月結。地圖頁把它排在海的最下面。
 /// 外面不要用條件包住：月結完卡片會不見，包住的話正在看結果的月結視窗會跟著被收掉。
 struct AquariumExtras: View {
     var body: some View {

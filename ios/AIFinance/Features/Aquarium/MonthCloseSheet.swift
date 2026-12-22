@@ -2,8 +2,8 @@ import FinanceCore
 import SwiftUI
 import UIKit
 
-/// 月結（白菜水族館第三段，多米 2026-12-20）：過完的那個月每一缸花了多少、預算多少、有沒有滿出來，
-/// 那個月的訪客留下來沒有。按「把這個月的魚放回大海」拿珍珠，視窗留著換成結果，按「好」才收。
+/// 月結（白菜水族館第三段，多米 2026-12-20）：過完的那個月每一缸花了多少、預算多少、有沒有花超過。
+/// 按「把這個月的魚放回大海」拿珍珠，視窗留著換成結果，按「好」才收。
 /// 看的是目前這本帳的缸；月結全 app 一個月一次。紀錄都不動。
 struct MonthCloseSheet: View {
     @Environment(LedgerModel.self) private var model
@@ -58,9 +58,6 @@ struct MonthCloseSheet: View {
             VStack(alignment: .leading, spacing: Gap.section) {
                 heading
                 tankPart
-                if let outcome = model.visitorOutcome(month: month) {
-                    MonthVisitorRow(outcome: outcome)
-                }
             }
             .padding(.horizontal, Gap.screenMargin)
             .padding(.vertical, Gap.group)
@@ -154,15 +151,13 @@ struct MonthCloseSheet: View {
             saveFailed = true
             return
         }
-        // 月結只改水族館的進度，AquariumCenter 不會自己發現，叫它再算一次（月結才遇得到的魚）。
-        AquariumCenter.shared.check()
         UIAccessibility.post(notification: .announcement, argument: Words.AquariumMonth.released)
         // 減少動態時也只是淡入淡出，換個曲線。
         withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) { earned = pearls }
     }
 }
 
-/// 回顧裡的一缸：名字、花了多少和預算，下面一條水位和有沒有滿出來。滿出來用淡橘。
+/// 回顧裡的一缸：名字、花了多少和預算，下面一條水位和有沒有花超過。花超過用淡橘。
 private struct MonthTankRow: View {
     let tank: TankStatus
 
@@ -206,30 +201,5 @@ private struct MonthTankRow: View {
         Text(Words.AquariumMonth.amounts(tank))
             .font(Typo.body.font.monospacedDigit())
             .foregroundStyle(Theme.primaryText)
-    }
-}
-
-/// 那個月的訪客：留下來了，或這次游走了。
-private struct MonthVisitorRow: View {
-    let outcome: MonthVisitorOutcome
-
-    var body: some View {
-        HStack(spacing: Gap.group) {
-            VisitorArt(kind: outcome.kind, size: Theme.Part.visitorArtSmall)
-            VStack(alignment: .leading, spacing: Gap.tight) {
-                Text(Words.AquariumMonth.outcomeTitle(outcome))
-                    .font(Typo.headline.font)
-                    .foregroundStyle(Theme.primaryText)
-                Text(Words.AquariumMonth.outcomeNote(outcome))
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(Theme.secondaryText)
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("monthCloseVisitor")
     }
 }

@@ -9,7 +9,7 @@ import XCTest
 /// helper 照 ReconcileTests 抄（那邊是 private），改那邊不影響這裡。
 ///
 /// 數字（示範資料 byCategory，今天固定 11/25）：
-/// - 居住 9,000／9,000（剛好用完，好擠）、交通 5,450／6,000（好擠）、飲食 6,670／6,000（滿出來了）、購物 800／2,000。
+/// - 居住 9,000／9,000（剛好用完，水淺了）、交通 5,450／6,000（水淺了）、飲食 6,670／6,000（退潮了）、購物 800／2,000。
 /// - 調缸預設從購物移到飲食；購物還能移 1,200，一半是 600：購物 2,000 → 1,400、飲食 6,000 → 6,600。
 /// - 沒有固定支出、沒有在存錢，所以固定缸和儲蓄深海都還不能開。
 final class AquariumTests: XCTestCase {
@@ -152,7 +152,7 @@ final class AquariumTests: XCTestCase {
 
     // MARK: - 選單、水族館頁
 
-    /// 選單有水族館；地圖上四缸、固定缸、儲蓄深海、海面上兩個入口、底部兩顆都在；看過之後選單的小紅點收掉。
+    /// 選單有水族館；地圖上四缸、固定缸、儲蓄深海、海面上兩個入口、底部兩顆都在；第一天選單沒有小紅點。
     func testPageHasEverything() {
         launch()
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
@@ -163,16 +163,16 @@ final class AquariumTests: XCTestCase {
 
         XCTAssertTrue(wait("aquariumStatus", contains: "這週還沒對帳"))
         XCTAssertTrue(wait("aquariumStatus", contains: "珍珠 0"))
-        XCTAssertTrue(wait("aquariumFeed", contains: "飼料"))
+        XCTAssertTrue(wait("aquariumFeed", contains: "今晚的飼料放在"))
         XCTAssertTrue(app.navigationBars["11 月的水族館"].exists, "標題寫這個月")
         XCTAssertTrue(wait("tank_居住", contains: "居住缸"))
-        XCTAssertTrue(wait("tank_居住", contains: "好擠"), "剛好用完是好擠")
-        XCTAssertTrue(wait("tank_交通", contains: "好擠"))
+        XCTAssertTrue(wait("tank_居住", contains: "水淺了"), "剛好用完是水淺了")
+        XCTAssertTrue(wait("tank_交通", contains: "水淺了"))
         XCTAssertTrue(wait("tank_飲食", contains: "花了 6,670"))
         XCTAssertTrue(wait("tank_飲食", contains: "預算 6,000"))
-        XCTAssertTrue(wait("tank_飲食", contains: "滿出來了"))
+        XCTAssertTrue(wait("tank_飲食", contains: "退潮了"))
         XCTAssertTrue(wait("tank_購物", contains: "花了 800"))
-        XCTAssertFalse(any("tank_購物").label.contains("擠"), "還有位子就沒有小標")
+        XCTAssertFalse(any("tank_購物").label.contains("水淺"), "還有位子就沒有小標")
         XCTAssertTrue(app.buttons["aquariumEntry"].isHittable, "底部有記一筆")
         // 入口在海面上：小船是造景、燈塔是圖鑑，一進來就按得到。
         XCTAssertTrue(any("aquariumDecor").isHittable, "有造景入口")
@@ -188,7 +188,7 @@ final class AquariumTests: XCTestCase {
         settledShot("222-水族館-下半")
 
         showMenu()
-        XCTAssertFalse(app.buttons["menu_水族館"].label.contains("有新遇到的魚"), "進去看過，小紅點就收掉")
+        XCTAssertFalse(app.buttons["menu_水族館"].label.contains("昨晚有魚來過"), "今天才開始，還沒有過完一晚")
     }
 
     /// 不帶 -aquarium（跟設定頁關掉一樣）選單沒有水族館。
@@ -230,17 +230,17 @@ final class AquariumTests: XCTestCase {
 
     // MARK: - 調缸
 
-    /// 預設從最空的購物移到滿出來的飲食，移完水族館頁的兩缸數字都變了；再打開寫調過 1 次，滑桿拉得動。
+    /// 預設從水最多的購物移到花超過的飲食，移完水族館頁的兩缸數字都變了；再打開寫調過 1 次，滑桿拉得動。
     func testMoveBudget() {
         launch()
         openAquarium()
         openMove()
-        XCTAssertTrue(wait("moveFrom", contains: "購物缸"), "預設從最空的")
-        XCTAssertTrue(wait("moveTo", contains: "飲食缸"), "預設移到最擠的")
+        XCTAssertTrue(wait("moveFrom", contains: "購物缸"), "預設從水最多的")
+        XCTAssertTrue(wait("moveTo", contains: "飲食缸"), "預設移到水最少的")
         XCTAssertTrue(wait("moveAmount", contains: "NT$600"))
         XCTAssertTrue(wait("moveFromFigure", contains: "1,400"))
         XCTAssertTrue(wait("moveToFigure", contains: "6,600"))
-        XCTAssertTrue(wait("moveResult", contains: "移完飲食缸變成 101%"))
+        XCTAssertTrue(wait("moveResult", contains: "移完飲食缸還是退潮"))
         XCTAssertTrue(wait("moveResult", contains: "還剩 5 天"))
         XCTAssertTrue(wait("moveTip", contains: "調缸不會讓總預算變多"))
         settledShot("225-調缸")
@@ -309,7 +309,7 @@ final class AquariumTests: XCTestCase {
     func testInDark() {
         launch(extra: ["-forceDark"])
         openAquarium()
-        XCTAssertTrue(wait("tank_飲食", contains: "滿出來了"))
+        XCTAssertTrue(wait("tank_飲食", contains: "退潮了"))
         settledShot("230-深色-水族館")
         openMove()
         settledShot("231-深色-調缸")
@@ -332,7 +332,7 @@ final class AquariumTests: XCTestCase {
 
     // MARK: - 點缸的小卡、缸內頁
 
-    /// 點一座缸升起小卡：名字、還能花多少；「進去看」推進缸內頁；滿出來的缸寫超出多少，「調缸」打開調缸。
+    /// 點一座缸升起小卡：名字、還能花多少；「進去看」推進缸內頁；花超過的缸寫超出多少，「調缸」打開調缸。
     func testPeekAndInside() {
         launch()
         openAquarium()
@@ -357,7 +357,7 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "退回水族館頁")
 
         openPeek("飲食")
-        XCTAssertTrue(wait("tankPeekLeft", contains: "超出 670"), "滿出來的缸寫超出多少")
+        XCTAssertTrue(wait("tankPeekLeft", contains: "超出 670"), "花超過的缸寫超出多少")
         app.buttons["tankPeekMove"].tap()
         XCTAssertTrue(any("moveIntro").waitForExistence(timeout: 30), "小卡上按調缸要打開調缸")
         app.buttons["moveCancel"].tap()
@@ -413,13 +413,13 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(disappears(any("tankFishCard")), "按關閉要收起來")
         XCTAssertTrue(any("tankFishHint").waitForExistence(timeout: 10))
 
-        // 點缸裡空的地方也收起來。購物缸的水只到四成，最上面那一段沒有魚。
+        // 點缸裡空的地方也收起來。購物缸的水剩六成，最上面那一段沒有魚。
         tapFish(0)
         any("tankInside").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         XCTAssertTrue(disappears(any("tankFishCard")), "點空的地方要收起來")
     }
 
-    /// 深色。飲食缸滿出來了，缸裡 12 條擠在一起：最新的一筆是今天的午餐 190；點別條，卡換成那一筆。
+    /// 深色。飲食缸退潮了，12 條擠在缸底：最新的一筆是今天的午餐 190；點別條，卡換成那一筆。
     func testTapFishInsideInDark() {
         launch(extra: ["-forceDark"])
         openAquarium()
@@ -450,7 +450,7 @@ final class AquariumTests: XCTestCase {
     }
 
     /// 魚照金額畫大小：房租那條比購物 800 的那條寬。
-    /// 快花完的缸（居住剛好用完）空的那截太矮，還能花改寫成貼著缸頂的一小條；房租那一條是特大的。
+    /// 快花完的缸（居住剛好用完）只剩缸底一灘水；房租那一條是特大的。
     func testFishSizeFollowsAmount() {
         launch()
         openAquarium()

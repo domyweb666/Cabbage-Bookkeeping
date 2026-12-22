@@ -32,7 +32,7 @@ struct AppConfig {
     /// 水族館（遊戲層：魚缸、飼料、珍珠）准不准出現。畫面測試（資料放記憶體、或帶 -wipeStore）預設不准，
     /// 別的測試的畫面和截圖才不會多出魚缸；要看帶 -aquarium。准了之後還要看設定頁的開關（GameLayer）。
     let aquarium: Bool
-    /// 水族館玩了一個多月的樣子（-aquariumPlayed，要配 -demo 和 -aquarium）：月結、孵化、買造景、深度才走得到。
+    /// 水族館玩了一個多月的樣子（-aquariumPlayed，要配 -demo 和 -aquarium）：月結、早上揭曉、買造景、深度才走得到。
     let aquariumPlayed: Bool
     /// 畫面測試要不要有稀有色的記帳小魚（-rareFish）。畫面測試（資料放記憶體、或帶 -wipeStore）預設沒有，
     /// 別的測試才不會偶爾多跳一張小卡；帶了才有，而且照日期、分類、金額算，每次跑都一樣（SmallFishRules.isRare）。
