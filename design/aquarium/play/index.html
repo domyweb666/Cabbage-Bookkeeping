@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>白菜水族館試玩</title>
+<meta name="claude:search" content="白菜水族館的網頁試玩版，像素風的記帳收集遊戲。點今天的花費、把飼料放進一個缸，隔天早上看哪種魚來了。四個魚缸的水位是各類預算剩下的錢，另有圖鑑和造景。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#0b3b4f;--mid:#125a70;--foam:#e9f7f4;--soft:#a9d3d6;--coral:#ff7d5e;--ink:#082b3a;--sand:#f0d9a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--foam);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+main{max-width:1080px;margin:auto;padding:16px;display:grid;gap:16px 28px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+h1{font-size:32px;line-height:1.05;margin:0;flex:1 1 auto}
+h2{font-size:20px;line-height:1.3;margin:0 0 8px}
+p{margin:0}
+nav{display:flex;gap:8px}
+nav button,.quiet{background:var(--mid);border-radius:10px;padding:0 14px}
+#tanks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tank{display:block;text-align:start;background:var(--mid);border-radius:12px;overflow:hidden;border:3px solid var(--mid)}
+.tank[aria-pressed=true]{border-color:var(--sand)}
+.tank canvas{display:block;width:100%;image-rendering:pixelated}
+.tank div{padding:6px 10px 8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}
+.tank b{font-weight:700}.over{color:#ffb39f}
+#offers{display:grid;gap:8px}
+.offer{display:flex;align-items:center;gap:12px;background:var(--mid);border-radius:10px;padding:0 14px;min-height:48px;text-align:start}
+.offer span:first-child{flex:1}.offer small{font-size:14px;color:var(--soft)}
+.offer[aria-pressed=true]{background:var(--foam);color:var(--ink)}.offer[aria-pressed=true] small{color:#35606e}
+.main{background:var(--coral);color:#2a0d05;font-weight:700;font-size:18px;border-radius:12px;width:100%;min-height:54px;padding:0 16px}
+#go{position:sticky;bottom:0;background:var(--deep);padding:12px 0}
+#note{color:var(--soft);font-size:15px;margin-bottom:8px}
+#check{width:100%;margin-top:8px;background:var(--sand);color:var(--ink);border-radius:10px;font-weight:500}
+h2:focus{outline:0}
+[hidden]{display:none!important}
+dialog{width:min(680px,calc(100% - 24px));max-height:88dvh;overflow:auto;border:0;border-radius:16px;background:var(--foam);color:var(--ink);padding:20px}
+dialog::backdrop{background:rgba(4,24,33,.72)}
+dialog .quiet{background:#c9e6e4;width:100%;margin-top:16px}
+#reveal{width:min(380px,calc(100% - 24px));text-align:center}
+#reveal canvas{width:192px;height:192px;image-rendering:pixelated}
+#reveal h2{font-size:32px;line-height:1.1;margin:4px 0}
+.hint{background:#d5ece9;border-radius:10px;padding:10px 12px;margin:14px 0;text-align:start}
+#book{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+#book article{background:#d5ece9;border-radius:12px;padding:10px 12px}
+#book canvas{display:block;width:64px;height:64px;image-rendering:pixelated}
+#book ul{margin:4px 0 0;padding:0;list-style:none;font-size:14px}
+.pips{font-size:14px;color:#35606e}
+.decor{display:grid;grid-template-columns:48px 1fr;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid #b7d8d5}
+.decor canvas{width:48px;height:48px;image-rendering:pixelated}
+.spots{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.spots button{background:#c9e6e4;border-radius:8px}.spots button[aria-pressed=true]{background:var(--ink);color:var(--foam)}.spots button:disabled{opacity:.45;cursor:default}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}header{grid-column:1/-1}#go{position:static}}
+</style></head><body>
+<main>
+<header><h1 id="date">第 1 天</h1><nav><button id="openBook">圖鑑</button><button id="openDecor">造景</button><button id="openHelp">說明</button></nav></header>
+<section id="tanks" aria-label="四個魚缸"></section>
+<section><div id="day"><h2>今天花了什麼？有花的點起來</h2><div id="offers"></div><button id="check" hidden>跟錢包對帳，拿 5 顆珍珠</button></div>
+<div id="go"><p id="note" aria-live="polite"></p><button class="main" id="next"></button></div></section>
+</main>
+<dialog id="reveal" aria-labelledby="rName"><canvas id="rFish" width="32" height="32"></canvas><h2 id="rName"></h2><p id="rText"></p><p class="hint" id="rHint"></p><button class="main" id="rOk">好</button></dialog>
+<dialog id="bookBox" aria-labelledby="bookTitle"><h2 id="bookTitle" tabindex="-1" autofocus></h2><div id="book"></div><button class="quiet" data-close>關閉</button></dialog>
+<dialog id="decorBox" aria-labelledby="decorTitle"><h2 id="decorTitle" tabindex="-1" autofocus></h2><p>有些魚只在喜歡的東西旁邊出現。買了之後可以隨時換缸。</p><div id="shop"></div><button class="quiet" data-close>關閉</button></dialog>
+<dialog id="endBox" aria-labelledby="endTitle"><h2 id="endTitle"></h2><p id="endText"></p><p class="hint" id="endLeft"></p><button class="main" id="nextMonth">開始下個月</button></dialog>
+<dialog id="helpBox" aria-labelledby="helpTitle"><h2 id="helpTitle">怎麼玩</h2><p>缸裡的水是這個月還剩的錢。花了錢，水就降一點。</p><p>晚上飼料會自動放進水最多的缸，也可以點別的缸換過去。隔天早上看誰來吃。</p><p>誰會來，看哪一缸、剩多少水、擺了什麼。來三次就會住下來。</p><p class="hint">這是試玩版，花費和預算都是編的。進度只存在這個瀏覽器。</p><button class="quiet" id="reset">從頭開始</button><button class="quiet" data-close>關閉</button></dialog>
+<script src="rules.js"></script>
+<script>{
+const R=Rules,$=i=>document.getElementById(i),KEY="baicai-aquarium-play-1",still=matchMedia("(prefers-reduced-motion:reduce)");
+const ORDER=[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>"D"+String(n).padStart(2,"0")).concat("F02","F03","V01","V02","V03");
+const SMALL_Y=ORDER.length*64,DECOR_Y=SMALL_Y+128,W=150,H=96,SAND=10;
+const fish=id=>R.FISH.find(f=>f.id===id),tankName=t=>R.TANKS.find(x=>x.id===t).name,decorName=d=>R.DECOR.find(x=>x.id===d).name;
+const sheet=new Image(),swim=new Map();let g=R.newGame(),result=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(g))}catch{}};
+const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+
+// 影子：把圖畫到暫存畫布再整片塗色
+const tmp=document.createElement("canvas");tmp.width=tmp.height=32;const tc=tmp.getContext("2d");
+function big(c,id,dir,flap,x,y,size,shade){
+  const sy=ORDER.indexOf(id)*64+flap*32;c.imageSmoothingEnabled=false;
+  if(!shade){c.drawImage(sheet,dir*32,sy,32,32,x,y,size,size);return}
+  tc.globalCompositeOperation="source-over";tc.clearRect(0,0,32,32);tc.drawImage(sheet,dir*32,sy,32,32,0,0,32,32);
+  tc.globalCompositeOperation="source-in";tc.fillStyle=shade;tc.fillRect(0,0,32,32);c.drawImage(tmp,x,y,size,size);
+}
+function decor(c,d,x,y,size){c.imageSmoothingEnabled=false;c.drawImage(sheet,R.DECOR.findIndex(k=>k.id===d)*32,DECOR_Y,32,32,x,y,size,size)}
+function clue(f,key){
+  if(key==="tank")return`只去${tankName(f.tank)}缸`;
+  if(key==="water")return f.min?`水要剩 ${f.min}% 以上`:`水剩不到 ${f.max}% 才來`;
+  if(key==="decor")return`喜歡${decorName(f.decor)}`;
+  return`${f.day} 號以後才來`;
+}
+const sizeOf=a=>a>=5000?40:a>=1000?32:a>=200?24:16;
+
+// 每條魚自己的位置。轉身時一格一格轉過去
+function mover(key,size){
+  let m=swim.get(key);
+  if(!m){m={x:Math.random()*(W-size),y:Math.random(),dir:Math.random()<.5?0:12,goal:0,v:.12+Math.random()*.16,p:Math.random()*9};m.goal=m.dir;swim.set(key,m)}
+  return m;
+}
+function step(m,size){
+  if(m.dir!==m.goal){m.wait=(m.wait||0)+1;if(m.wait%5===0)m.dir=(m.dir+1)%24;return}
+  m.x+=m.dir===0?m.v:-m.v;
+  if(m.x>W-size)m.goal=12;else if(m.x<0)m.goal=0;
+}
+let tick=0;
+function drawTank(t){
+  const c=$("c-"+t.id).getContext("2d"),pct=R.water(g,t.id),depth=Math.max(18,Math.round(pct/100*(H-SAND-6))),top=H-SAND-depth;
+  c.fillStyle="#cfe9e6";c.fillRect(0,0,W,H);
+  c.fillStyle="#3fa3b4";c.fillRect(0,top,W,depth);c.fillStyle="#358fa3";c.fillRect(0,top+Math.round(depth*.55),W,depth);
+  c.fillStyle="#d9f6f2";for(let x=0;x<W;x+=6)c.fillRect(x,top+((Math.floor(x/6)+Math.floor(tick/24))%2),6,2);
+  c.fillStyle="#f0d9a0";c.fillRect(0,H-SAND,W,SAND);c.fillStyle="#d9bb78";for(let x=3;x<W;x+=13)c.fillRect(x,H-SAND+3+(x%4),3,1);
+  Object.keys(g.decor).filter(d=>g.decor[d]===t.id).forEach((d,i)=>decor(c,d,8+i*36,H-SAND-28,32));
+  const flap=m=>Math.floor((tick+m.p*8)/16)%2,yOf=(m,size)=>{const lo=top+2,hi=H-SAND-size+4;return Math.round(hi<=lo?hi:lo+m.y*(hi-lo))};
+  g.rows.filter(r=>r.tank===t.id).slice(-8).forEach(r=>{
+    const s=sizeOf(r.amount),m=mover("s"+r.day+r.name+r.tank,s);if(!still.matches)step(m,s);
+    c.drawImage(sheet,m.dir*16,SMALL_Y+R.TANKS.indexOf(t)*32+flap(m)*16,16,16,Math.round(m.x),yOf(m,s),s,s)});
+  R.FISH.filter(f=>g.seen[f.id]&&g.seen[f.id].times>=R.HOME_AT&&g.seen[f.id].tank===t.id).forEach(f=>{
+    const m=mover(f.id,32);if(f.id==="F02"||f.id==="F03")m.y=1;if(!still.matches)step(m,32);big(c,f.id,m.dir,flap(m),Math.round(m.x),yOf(m,32),32)});
+  if(g.stage==="morning"&&g.guest.tank===t.id&&g.guest.id){
+    const m=mover("shadow",48);if(!still.matches)step(m,48);big(c,g.guest.id,m.dir,flap(m),Math.round(m.x),H-SAND-46,48,"#0b3b4f")}
+  if(g.stage==="day"&&(g.bait||R.autoBait(g))===t.id){c.fillStyle="#8a4b2d";[[70,0],[76,3],[82,1],[73,5],[79,6]].forEach(([x,y])=>c.fillRect(x,top+4+y+(Math.floor(tick/20)%2),2,2))}
+}
+function frame(){tick++;R.TANKS.forEach(drawTank);
+  if($("reveal").open&&result&&result.id){const c=$("rFish").getContext("2d");c.clearRect(0,0,32,32);big(c,result.id,still.matches?0:Math.floor(tick/8)%24,Math.floor(tick/16)%2,0,0,32)}
+  requestAnimationFrame(frame)}
+
+$("tanks").append(...R.TANKS.map(t=>{const b=make("button","tank");b.id="t-"+t.id;const c=make("canvas");c.id="c-"+t.id;c.width=W;c.height=H;
+  const d=make("div");d.append(make("b","",t.name),make("span"));b.append(c,d);
+  b.onclick=()=>{if(g.stage==="morning"){if(g.guest.tank===t.id)showGuest();return}if(g.stage!=="day")return;g.bait=(g.bait||R.autoBait(g))===t.id?null:t.id;draw()};return b}));
+
+function draw(){
+  save();const day=g.stage==="day",bait=g.bait||R.autoBait(g);
+  $("date").textContent=g.stage==="morning"?`第 ${g.day} 天過完，早上了`:`第 ${g.day} 天`;
+  $("openBook").textContent=`圖鑑 ${Object.keys(g.seen).length}/${R.FISH.length}`;$("openDecor").textContent=`造景 ${g.pearls} 珍珠`;
+  R.TANKS.forEach(t=>{const b=$("t-"+t.id),l=R.left(g,t.id),s=b.querySelector("span");b.setAttribute("aria-pressed",String(day?bait===t.id:!!g.guest&&g.stage==="morning"&&g.guest.tank===t.id));
+    s.textContent=l<0?`超支 ${(-l).toLocaleString()}`:`剩 ${l.toLocaleString()}`;s.className=l<0?"over":""});
+  $("day").hidden=!day;
+  $("offers").replaceChildren(...(day?R.offers(g).map(o=>{const b=make("button","offer"),on=g.picked.includes(o.i);b.setAttribute("aria-pressed",String(on));
+    const n=make("span","",o.name+" ");n.append(make("small","",tankName(o.tank)));b.append(n,make("span","",o.amount+" 元"));
+    b.onclick=()=>{on?R.undo(g,o.i):R.spend(g,o.i);draw();$("offers").children[o.i].focus()};return b}):[]));
+  $("check").hidden=!R.isSunday(g)||g.checked;
+  if(day){$("note").textContent=g.bait?`飼料放在${tankName(bait)}缸。`:`飼料會放進${tankName(bait)}缸，那裡水最多。想換就點別的缸。`;$("next").textContent="過一晚"}
+  else if(g.stage==="morning"){$("note").textContent=`${tankName(g.guest.tank)}缸有影子在動。`;$("next").textContent="看看是誰"}
+  else{$("note").textContent="這個月過完了。";$("next").textContent="看這個月的結果"}
+}
+function showGuest(){
+  result=R.reveal(g);if(!result)return;swim.delete("shadow");
+  const f=result.id&&fish(result.id),n=R.HOME_AT-result.times;
+  $("rFish").hidden=!f;$("rName").textContent=f?f.name:"沒有魚來";
+  $("rText").textContent=!f?"換個缸試試。":result.isNew?"第一次來，記進圖鑑了。":n>0?`第 ${result.times} 次來，再 ${n} 次就會住下來。`:n===0?`牠決定住在${tankName(result.tank)}缸了。`:`第 ${result.times} 次來，回${tankName(result.tank)}缸住。`;
+  const h=result.hint;$("rHint").hidden=!h;if(h)$("rHint").textContent=`圖鑑多一條線索：有一種還沒見過的魚，${clue(fish(h.id),h.key)}。`;
+  draw();$("reveal").showModal();
+}
+function showEnd(){
+  const now=g.log.slice(-R.DAYS),news=now.filter(l=>l.isNew).length,left=R.TANKS.reduce((s,t)=>s+R.left(g,t.id),0);
+  $("endTitle").textContent=`第 ${g.month} 個月過完了`;$("endText").textContent=`新遇到 ${news} 種魚，圖鑑 ${Object.keys(g.seen).length}/${R.FISH.length}。拿到 10 顆珍珠。`;
+  $("endLeft").textContent=left>=0?`這個月剩 ${left.toLocaleString()} 元。下個月水會重新加滿，魚和造景都留著。`:`這個月超支 ${(-left).toLocaleString()} 元。下個月水會重新加滿，魚和造景都留著。`;
+  $("endBox").showModal();
+}
+$("next").onclick=()=>{if(g.stage==="day"){R.sleep(g);draw()}else if(g.stage==="morning")showGuest();else showEnd()};
+$("rOk").onclick=()=>$("reveal").close();
+$("reveal").addEventListener("close",()=>{result=null;if(g.stage==="end")showEnd()});
+$("nextMonth").onclick=()=>{R.nextMonth(g);swim.clear();$("endBox").close();draw()};
+$("check").onclick=()=>{R.check(g);draw();$("note").textContent="對好了，拿到 5 顆珍珠。"};
+$("openBook").onclick=()=>{
+  $("bookTitle").textContent=`見過 ${Object.keys(g.seen).length} 種，共 ${R.FISH.length} 種`;
+  $("book").replaceChildren(...R.FISH.map(f=>{const a=make("article"),c=make("canvas"),s=g.seen[f.id];c.width=c.height=32;big(c.getContext("2d"),f.id,0,0,0,0,32,s?null:"#7fb0b4");
+    const ul=make("ul");R.conditions(f).forEach(k=>ul.append(make("li","",s||(g.clues[f.id]||[]).includes(k.key)?clue(f,k.key):"還有一個條件不知道")));if(!ul.children.length)ul.append(make("li","","哪裡都去"));
+    a.append(c,make("b","",s?f.name:"還沒見過"),make("div","pips",s?(s.times>=R.HOME_AT?`住在${tankName(s.tank)}缸`:`來過 ${s.times} 次`):""),ul);return a}));
+  $("bookBox").showModal()};
+function drawShop(){
+  $("decorTitle").textContent=`造景，你有 ${g.pearls} 顆珍珠`;
+  $("shop").replaceChildren(...R.DECOR.map(d=>{const row=make("div","decor"),c=make("canvas"),own=d.id in g.decor;c.width=c.height=32;decor(c.getContext("2d"),d.id,0,0,32);
+    const sp=make("div","spots");R.TANKS.forEach(t=>{const b=make("button","",t.name);b.setAttribute("aria-pressed",String(g.decor[d.id]===t.id));b.setAttribute("aria-label",`${d.name}放在${t.name}缸`);b.disabled=!own&&g.pearls<d.cost;b.onclick=()=>{R.place(g,d.id,t.id);draw();drawShop()};sp.append(b)});
+    row.append(c,make("span","",own?`${d.name}，已經有了`:`${d.name}，${d.cost} 顆珍珠${g.pearls<d.cost?"，還不夠":"，選一缸就買"}`),sp);return row}))}
+$("openDecor").onclick=()=>{drawShop();$("decorBox").showModal()};
+$("openHelp").onclick=()=>$("helpBox").showModal();
+$("reset").onclick=e=>{if(e.target.dataset.sure){g=R.newGame();swim.clear();delete e.target.dataset.sure;e.target.textContent="從頭開始";$("helpBox").close();draw()}else{e.target.dataset.sure=1;e.target.textContent="進度會清掉，再按一次確定"}};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({g}));
+function start(d){let old=d&&d.g;if(!old)try{old=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(old&&old.v===1)g=old;else $("helpBox").showModal();
+  draw();sheet.onload=()=>requestAnimationFrame(frame);sheet.src="sprites.png"}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}</script></body></html>
