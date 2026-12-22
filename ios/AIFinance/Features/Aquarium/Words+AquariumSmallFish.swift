@@ -10,12 +10,14 @@ import FinanceCore
 // |---|---|---|
 // | 每記一筆支出缸裡多的那一條 | 記帳小魚 | 小魚苗、魚寶寶 |
 // | 第一次記某個分類、看到那一種小魚 | 遇到 | 解鎖、獲得、收集到 |
+// | 同一類記得多，那一種魚變大 | 長大（小、中、大） | 升級、進化、等級 |
+// | 偶爾出現、顏色不一樣的那一條 | 稀有色 | 閃光、異色、SSR |
 
 extension Words {
     enum SmallFish {
         /// 圖鑑那一區的標題。
         static let title = "記帳小魚"
-        static let hint = "每個支出分類有一種小魚，記過那一類就會遇到。"
+        static let hint = "每個支出分類有一種小魚，記過那一類就會遇到。同一類記得越多，魚越大。"
 
         /// 一共幾種。
         static var total: Int { names.count }
@@ -39,9 +41,11 @@ extension Words {
         /// 還沒遇到的那一格下面的小字：「記一筆宵夜」。
         static func howTo(_ category: String) -> String { "記一筆\(category)" }
 
-        /// 遇到的一格給讀螢幕念的：「金魚，遇到了，飲食」。
-        static func spokenMet(_ fish: String, category: String) -> String {
-            "\(fish)，\(AquariumDex.metTag)，\(category)"
+        /// 遇到的一格給讀螢幕念的：「金魚，遇到了，飲食，中，再 12 筆長大」；遇過稀有色再多一句。
+        static func spokenMet(_ fish: String, category: String, count: Int, hasRare: Bool) -> String {
+            var parts: [String] = [fish, AquariumDex.metTag, category, sizeName(count), growth(count)]
+            if hasRare { parts.append(rareMetTag) }
+            return parts.joined(separator: "，")
         }
 
         /// 還沒遇到的一格給讀螢幕念的：「還沒遇到，記一筆宵夜會遇到」。
@@ -56,6 +60,45 @@ extension Words {
 
         /// 「第一次記娛樂」
         static func firstTime(_ category: String) -> String { "第一次記\(category)" }
+
+        // 長大（同一類累積記了幾筆，門檻在 SmallFishRules）。
+
+        /// 現在多大：「小」「中」「大」。
+        static func sizeName(_ count: Int) -> String {
+            switch SmallFishRules.size(count: count) {
+            case .small: return "小"
+            case .medium: return "中"
+            case .large: return "大"
+            }
+        }
+
+        /// 離下一階還差幾筆：「再 12 筆長大」；最大的寫「長到最大了」。
+        static func growth(_ count: Int) -> String {
+            guard let more = SmallFishRules.toNext(count: count) else { return "長到最大了" }
+            return "再 \(more) 筆長大"
+        }
+
+        /// 缸內頁資訊卡上的那一行：「中．再 12 筆長大」。
+        static func sizeLine(_ count: Int) -> String { "\(sizeName(count))．\(growth(count))" }
+
+        // 稀有色（每一筆有二十分之一的機會，機率在 SmallFishRules）。
+
+        /// 資訊卡、小卡上的小標。
+        static let rareTag = "稀有色"
+
+        /// 圖鑑的格子給讀螢幕念的那一句。
+        static let rareMetTag = "遇過稀有色"
+
+        /// 那一區標題右邊第二行：「稀有色 1／67」。
+        static func rareScore(_ met: Int) -> String { "\(rareTag) \(met)／\(total)" }
+
+        /// 「遇到稀有色的斑馬鰍」
+        static func rareMetTitle(_ fish: String) -> String { "遇到\(rareTag)的\(fish)" }
+
+        /// 小卡上的小字：「記日用時，大約每 20 條有一條是這個顏色」
+        static func rareNote(_ category: String) -> String {
+            "記\(category)時，大約每 \(SmallFishRules.rareOneIn) 條有一條是這個顏色"
+        }
 
         /// 分類編號 → 魚名。
         private static let names: [Int: String] = [

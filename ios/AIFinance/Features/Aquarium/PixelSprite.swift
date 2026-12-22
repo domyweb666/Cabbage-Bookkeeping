@@ -18,8 +18,10 @@ extension Theme.Part {
     static let pixelCellSmall = 16
     /// 孵出來的魚往兩邊各游多遠。
     static let tankReach: CGFloat = 14
-    /// 記帳的小魚往兩邊各游多遠。
+    /// 記帳的小魚往兩邊各游多遠。長大的魚離缸邊近，會再縮（TankView 的 room）。
     static let tankSmallReach: CGFloat = 9
+    /// 記帳的小魚離缸邊至少多遠：缸的外框（mapTankFrame）蓋住的那一圈。
+    static let tankFishEdge: CGFloat = 4
 }
 
 extension Motion {

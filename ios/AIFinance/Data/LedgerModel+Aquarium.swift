@@ -54,10 +54,11 @@ extension LedgerModel {
         return Array(newest.prefix(max(0, status.fishCount)))
     }
 
-    /// 一條記帳小魚給讀螢幕念的：魚名、分類、金額、日期。
+    /// 一條記帳小魚給讀螢幕念的：魚名、分類、金額、日期；稀有色的最前面多一句。
     func fishSpoken(_ row: Txn) -> String {
         Words.Aquarium.fishSpoken(
-            category: book.category(of: row), amount: row.amount, day: title(for: row.occurredOn)
+            category: book.category(of: row), amount: row.amount, day: title(for: row.occurredOn),
+            isRare: SmallFishRules.isRare(row)
         )
     }
 

@@ -10,7 +10,8 @@ extension Theme.Part {
     /// 資訊卡上的記帳小魚。一格 16 顆像素，畫 3 倍。
     static let tankCardSmallFish: CGFloat = 48
     /// 缸下面留給資訊卡的高。還沒點魚時也留著，點了缸才不會跳一下。
-    static let tankCardMin: CGFloat = 112
+    /// 沒有備註的卡：上下留白 32、魚名 22、分類日期 18、多大 18、金額 22、三個間隔 12，共 124。
+    static let tankCardMin: CGFloat = 128
 }
 
 extension Motion {

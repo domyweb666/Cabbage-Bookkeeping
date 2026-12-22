@@ -8,6 +8,7 @@ import SwiftUI
 /// animated：魚要不要慢慢左右游。減少動態時一律不游。
 /// entries、touch、onFish 只有缸內頁會給（點魚）：entries 是每條記帳小魚對到的那一筆帳，第 i 條就是第 i 筆；
 /// onFish 有給，魚才點得到，點了會轉一圈；touch 是一條魚點得到的範圍多大（缸被放大時外面要先除掉倍數）。
+/// 記帳小魚會長大、偶爾是稀有色（SmallFishGrowth.swift）：同一類累積記得多的畫大一點，游的範圍跟著縮，不會游出缸外。
 struct TankView: View {
     let status: TankStatus
     let residents: [Fish]
@@ -41,17 +42,47 @@ struct TankView: View {
 
     private var tint: Color { Theme.tint(status.category?.tint ?? .other) }
 
-    /// 缸裡每一條記帳小魚是哪一種。一類一缸的整缸同一種；「這個月」那一缸照這個月各類記了幾筆混著放。
-    /// 裡面的 nil、或整個是空的，就用共用的小魚。
-    /// 缸內頁有給每條魚對到的帳，就照那一筆的分類挑，點到的魚和帳才對得上。
-    private var school: [String?] {
+    /// 記帳小魚最大畫到幾倍：缸內頁（魚點得到）照實畫，其他地方的缸小，壓在 1.5 倍。
+    private var scaleCap: CGFloat {
+        onFish == nil ? SmallFishRules.mapScaleCap : SmallFishRules.Size.large.scale
+    }
+
+    /// 缸裡每一條記帳小魚是哪一種、多大。空的就用共用的小魚。
+    /// 缸內頁有給每條魚對到的帳，就照那一筆挑，點到的魚和帳才對得上。
+    /// 一類一缸的在地圖上也照那幾筆帳排（跟缸內頁同一個順序），哪一條是稀有色兩邊才一樣。
+    /// 「這個月」那一缸在地圖上照這個月各類記了幾筆混著放，不分哪一筆，所以地圖上那一缸不畫稀有色，進缸內頁才看得到。
+    private var school: [TankSmallFish] {
         if !entries.isEmpty {
-            return entries.map { (row: Txn) -> String? in AquariumArtMode.species(of: model.category(of: row)) }
+            return entries.map { (row: Txn) -> TankSmallFish in entryFish(row) }
         }
         if let category = status.category {
-            return [AquariumArtMode.species(of: category)]
+            let rows: [Txn] = model.tankEntries(of: status)
+            if rows.isEmpty { return [smallFish(category, isRare: false)] }
+            return rows.map { (row: Txn) -> TankSmallFish in smallFish(category, isRare: SmallFishRules.isRare(row)) }
         }
-        return model.monthSchool(limit: status.fishCount).map { AquariumArtMode.species(of: $0) }
+        return model.monthSchool(limit: status.fishCount).map { (category: TxCategory) -> TankSmallFish in
+            smallFish(category, isRare: false)
+        }
+    }
+
+    /// 一筆帳的那一條魚。
+    private func entryFish(_ row: Txn) -> TankSmallFish {
+        smallFish(model.category(of: row), isRare: SmallFishRules.isRare(row))
+    }
+
+    /// 這個分類的記帳小魚怎麼畫：哪一張轉身圖（稀有色有圖才換，沒有就用一般的）、照累積記了幾筆畫多大。
+    /// 自己加的分類沒有編號，不會長大。
+    private func smallFish(_ category: TxCategory, isRare: Bool) -> TankSmallFish {
+        var sheet: String? = AquariumArtMode.species(of: category)
+        if isRare, let plain = sheet, let rare = AquariumArtMode.rareSheet(of: plain) {
+            sheet = rare
+        }
+        var count: Int = 0
+        if let number = category.number {
+            count = SmallFishDex.shared.count(number)
+        }
+        let scale: CGFloat = min(SmallFishRules.size(count: count).scale, scaleCap)
+        return TankSmallFish(sheet: sheet, scale: scale)
     }
 
     /// 每條點得到的記帳小魚給讀螢幕（和畫面測試）念的那一句。
@@ -60,14 +91,16 @@ struct TankView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
+        // 先在這裡算好再交進去：每一類記了幾筆（SmallFishDex）晚一點才數好的時候，這一缸才會跟著重畫。
+        let fish: [TankSmallFish] = school
+        return GeometryReader { geo in
             ZStack {
                 Theme.tankAir
                 TankWater(level: level, height: geo.size.height)
                     .animation(reduceMotion ? nil : Motion.change, value: status.fillPercent)
                 TankFloor(decor: decor, size: geo.size)
                 TankSwimmers(
-                    count: status.fishCount, tint: tint, species: school,
+                    count: status.fishCount, tint: tint, school: fish,
                     residents: residents, size: geo.size,
                     depth: swimDepth(in: geo.size.height), swims: swims,
                     labels: entryLabels, touch: touch, onFish: onFish
@@ -130,8 +163,9 @@ private struct TankFloor: View {
 private struct TankSwimmers: View {
     let count: Int
     let tint: Color
-    /// 每一條記帳小魚是哪一種（各分類自己的全彩轉身圖），不夠長就從頭輪。nil 或空的就用共用的灰階小魚，乘上分類的顏色。
-    let species: [String?]
+    /// 每一條記帳小魚是哪一種（各分類自己的全彩轉身圖）、畫多大，不夠長就從頭輪。
+    /// 沒有圖、或整個是空的，就用共用的灰階小魚，乘上分類的顏色，畫 1 倍。
+    let school: [TankSmallFish]
     let residents: [Fish]
     let size: CGSize
     /// 魚待的地方從缸底往上多高。
@@ -249,18 +283,24 @@ private struct TankSwimmers: View {
     }
 
     /// 記一筆一條的小魚。像素圖是灰階的，乘上分類的顏色。
+    /// 長大的畫大一點（1.5、2 倍）：位置往缸裡收、游的範圍跟著縮，魚不會游出缸外。
     @ViewBuilder
-    private func smallFish(_ index: Int, at point: CGPoint, now: TimeInterval?, clock: Date?) -> some View {
-        let own: String? = species.isEmpty ? nil : species[index % species.count]
+    private func smallFish(_ index: Int, at spot: CGPoint, now: TimeInterval?, clock: Date?) -> some View {
+        let look: TankSmallFish? = school.isEmpty ? nil : school[index % school.count]
+        let own: String? = look?.sheet
+        let scale: CGFloat = look?.scale ?? 1
         let sheet: String = own ?? AquariumArtMode.smallSheet
+        let width: CGFloat = Theme.Part.tankFishWidth * scale
+        let point: CGPoint = kept(spot, width: width, height: Theme.Part.tankFishHeight * scale)
         let touching = TankFishTouch(
             fish: .entry(index), label: index < labels.count ? labels[index] : "",
-            size: max(touch, Theme.Part.tankFishWidth), action: action(isOn: index < labels.count)
+            size: max(touch, width), action: action(isOn: index < labels.count)
         )
         if pixel, let frames = PixelSheet.frames(sheet, cell: Theme.Part.pixelCellSmall) {
-            let pose = SwimPose(now: now, index: index, reach: Theme.Part.tankSmallReach)
+            let reach: CGFloat = room(at: point.x, width: width, wanted: Theme.Part.tankSmallReach)
+            let pose = SwimPose(now: now, index: index, reach: reach)
             let facing: Int = turn(pose.turn, of: .entry(index), at: clock)
-            PixelFrame(image: frames[pose.row][facing], size: Theme.Part.tankFishWidth)
+            PixelFrame(image: frames[pose.row][facing], size: width)
                 // 各分類自己的魚已經有顏色；共用的灰階小魚才乘上分類的顏色。
                 .colorMultiply(own == nil ? tint : Color.white)
                 .modifier(touching)
@@ -269,13 +309,32 @@ private struct TankSwimmers: View {
         } else {
             Capsule()
                 .fill(tint)
-                .frame(width: Theme.Part.tankFishWidth, height: Theme.Part.tankFishHeight)
+                .frame(width: width, height: Theme.Part.tankFishHeight * scale)
                 .modifier(touching)
                 .offset(x: drift(index))
                 // 只管左右游那一段；position 放在外面，版面變的時候不會跟著慢慢飄過去。
                 .animation(swimming(index), value: drifting)
                 .position(point)
         }
+    }
+
+    /// 把一條魚的位置收進缸裡：左右留半條魚加缸的外框，上下留半條魚（魚身的高），不會被缸邊切掉。
+    /// 缸比魚還小的時候放中間（左右）、貼著缸底（上下）。
+    private func kept(_ spot: CGPoint, width: CGFloat, height: CGFloat) -> CGPoint {
+        let side: CGFloat = width / 2 + Theme.Part.tankFishEdge
+        let x: CGFloat = size.width > side * 2 ? min(max(spot.x, side), size.width - side) : size.width / 2
+        let top: CGFloat = size.height - depth + height / 2
+        let bottom: CGFloat = size.height - height / 2
+        let y: CGFloat = top < bottom ? min(max(spot.y, top), bottom) : bottom
+        return CGPoint(x: x, y: y)
+    }
+
+    /// 這一條魚往兩邊最多能游多遠：照原本要游的距離，但不超過牠離缸邊（外框裡面）剩下的距離。
+    private func room(at x: CGFloat, width: CGFloat, wanted: CGFloat) -> CGFloat {
+        let side: CGFloat = width / 2 + Theme.Part.tankFishEdge
+        let left: CGFloat = x - side
+        let right: CGFloat = size.width - side - x
+        return max(0, min(wanted, left, right))
     }
 
     /// 孵出來的魚。有轉身圖就游到邊上會掉頭；沒有就照舊左右晃。排在小魚後面算，才不會跟小魚同時掉頭。
@@ -346,6 +405,12 @@ enum AquariumArtMode {
         "吃喝": 1, "交通": 2, "購物": 3, "住家": 5, "玩樂": 6,
         "身體": 7, "學習與工作": 8, "家人與人情": 11, "錢": 12
     ]
+
+    /// 這張記帳小魚轉身圖的稀有色版（名字後面接 -Rare）。Assets 裡還沒有那張圖就回 nil，用一般的。
+    static func rareSheet(of sheet: String) -> String? {
+        let name: String = sheet + SmallFishRules.rareSuffix
+        return PixelSheet.frames(name, cell: Theme.Part.pixelCellSmall) != nil ? name : nil
+    }
 
     static func sheet(of fish: Fish) -> String { "FishSheet-" + fish.id }
 }

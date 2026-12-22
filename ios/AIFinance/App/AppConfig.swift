@@ -34,6 +34,10 @@ struct AppConfig {
     let aquarium: Bool
     /// 水族館玩了一個多月的樣子（-aquariumPlayed，要配 -demo 和 -aquarium）：月結、孵化、買造景、深度才走得到。
     let aquariumPlayed: Bool
+    /// 畫面測試要不要有稀有色的記帳小魚（-rareFish）。畫面測試（資料放記憶體、或帶 -wipeStore）預設沒有，
+    /// 別的測試才不會偶爾多跳一張小卡；帶了才有，而且照日期、分類、金額算，每次跑都一樣（SmallFishRules.isRare）。
+    /// 正式版不看這個，一律照那一筆的 id 算。
+    let rareFish: Bool
 
     static let current: AppConfig = {
         #if DEBUG
@@ -64,7 +68,8 @@ struct AppConfig {
             lastOpenedVersion: value(after: "-lastOpenedVersion"),
             aquarium: (!inMemory && !arguments.contains("-wipeStore"))
                 || arguments.contains("-aquarium"),
-            aquariumPlayed: demo != nil && arguments.contains("-aquariumPlayed")
+            aquariumPlayed: demo != nil && arguments.contains("-aquariumPlayed"),
+            rareFish: arguments.contains("-rareFish")
         )
     }()
 }

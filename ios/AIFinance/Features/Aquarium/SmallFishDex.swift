@@ -54,12 +54,22 @@ enum SmallFishCatalog {
     }
 }
 
-/// 遇到過哪幾種記帳小魚（多米 2026-12-22）。
+/// 等著跳小卡的那一種：第一次遇到，或第一次遇到牠的稀有色。
+struct SmallFishNews: Equatable {
+    /// 分類編號。
+    let number: Int
+    /// true 是第一次遇到稀有色。
+    let isRare: Bool
+}
+
+/// 遇到過哪幾種記帳小魚、哪幾種遇過稀有色、每一種累積記了幾筆（多米 2026-12-22）。
 /// 「遇到」＝這本 app 全部帳本裡，記過至少一筆那個分類的支出（固定支出自動記的也算）。遇到了就留著，之後刪掉那筆也不收回。
+/// 稀有色也一樣：記過的那一類裡有一筆是稀有色（SmallFishRules.isRare）就算遇過，留著不收回。
+/// 幾筆是現在還在的支出（刪掉的不算），魚多大照這個數字（SmallFishRules.size）。
 ///
 /// 什麼時候算：做法照 AquariumCenter，主畫面出來算一次，之後紀錄變了才再算，不在畫面重畫時掃全部紀錄。
-/// 存在 UserDefaults 的只有分類編號：看過提示的那幾個，和「第一次算過了沒」。
-/// 第一次算（剛更新到有這個功能的版本）：已經遇到的全部直接記成看過，不跳小卡。
+/// 存在 UserDefaults 的只有分類編號：看過提示的那幾個、看過稀有色提示的那幾個，和兩個「第一次算過了沒」。
+/// 第一次算（剛更新到有這個功能的版本）：已經遇到的全部直接記成看過，不跳小卡。稀有色另外記一次「第一次」。
 /// 畫面測試資料只放記憶體時（AppConfig.inMemory）不碰 UserDefaults，只記在記憶體，關掉就忘（照 InvoiceLog 的做法）。
 @MainActor
 @Observable
@@ -69,19 +79,43 @@ final class SmallFishDex {
     private enum Key {
         static let seen = "baicai.aquarium.smallFish.seen"
         static let checked = "baicai.aquarium.smallFish.checked"
+        static let rareSeen = "baicai.aquarium.smallFish.rareSeen"
+        static let rareChecked = "baicai.aquarium.smallFish.rareChecked"
+    }
+
+    /// 全部紀錄掃一遍數到的東西。
+    private struct Scan {
+        /// 記過的（分類編號）。
+        var found: Set<Int> = []
+        /// 每一種現在有幾筆。
+        var counts: [Int: Int] = [:]
+        /// 每一種最後一筆「自己動手記的」是什麼時候記的。固定支出自動記的也算遇到，但不跳小卡。
+        var manual: [Int: Date] = [:]
+        /// 有稀有色的（分類編號）。
+        var rare: Set<Int> = []
+        /// 每一種最後一筆「自己動手記的稀有色」是什麼時候記的。
+        var manualRare: [Int: Date] = [:]
     }
 
     /// 遇到過的（分類編號）。圖鑑讀這個。
     private(set) var met: Set<Int> = []
+    /// 遇過稀有色的（分類編號）。圖鑑讀這個。
+    private(set) var rareMet: Set<Int> = []
+    /// 每一種累積記了幾筆（分類編號 → 筆數）。魚多大看這個。
+    private(set) var counts: [Int: Int] = [:]
     /// 等著跳小卡的那一種。一次只留一種，新的會蓋掉舊的。
-    private(set) var pending: Int?
+    private(set) var pending: SmallFishNews?
     /// 有新的要跳就加一。小卡看這個數字變了才動。
     private(set) var pendingSerial: Int = 0
 
     /// 看過提示的（分類編號）。遇到的每一種最後都會進來，所以也是「曾經遇到過」的紀錄。
     @ObservationIgnored private var seen: Set<Int> = []
+    /// 看過稀有色提示的（分類編號）。
+    @ObservationIgnored private var rareSeen: Set<Int> = []
     /// 第一次算過了沒。
     @ObservationIgnored private var checked: Bool = false
+    /// 稀有色第一次算過了沒。
+    @ObservationIgnored private var rareChecked: Bool = false
     @ObservationIgnored private weak var model: LedgerModel?
     @ObservationIgnored private var watching: Bool = false
     /// nil 就是只放記憶體（畫面測試）。不會變的值，本來就不被觀察。
@@ -94,13 +128,24 @@ final class SmallFishDex {
             let saved: [Int] = store.array(forKey: Key.seen) as? [Int] ?? []
             seen = Set(saved)
             checked = store.bool(forKey: Key.checked)
+            let savedRare: [Int] = store.array(forKey: Key.rareSeen) as? [Int] ?? []
+            rareSeen = Set(savedRare)
+            rareChecked = store.bool(forKey: Key.rareChecked)
         }
         met = seen
+        rareMet = rareSeen
     }
 
     var metCount: Int { met.count }
 
+    var rareCount: Int { rareMet.count }
+
     func hasMet(_ number: Int) -> Bool { met.contains(number) }
+
+    func hasMetRare(_ number: Int) -> Bool { rareMet.contains(number) }
+
+    /// 這一種累積記了幾筆。
+    func count(_ number: Int) -> Int { counts[number] ?? 0 }
 
     // MARK: - 什麼時候算
 
@@ -126,21 +171,15 @@ final class SmallFishDex {
         }
     }
 
-    /// 算一次：全部紀錄掃一遍，新遇到的記起來；自己動手記的、水族館又開著，就排一張小卡。
+    /// 算一次：全部紀錄掃一遍，新遇到的、新遇到稀有色的記起來，每一種幾筆也更新；
+    /// 自己動手記的、水族館又開著，就排一張小卡。
     /// 資料讀不出來時不算，免得把壞掉的資料當真。
     func check() {
         guard let model, !model.loadFailed else { return }
-        // 每一種最後一筆「自己動手記的」是什麼時候記的。固定支出自動記的也算遇到，但不跳小卡。
-        var found: Set<Int> = []
-        var manual: [Int: Date] = [:]
-        for row in model.allTransactions {
-            guard let number = SmallFishCatalog.number(of: row) else { continue }
-            found.insert(number)
-            guard row.fixed == nil else { continue }
-            if let last = manual[number], last >= row.createdAt { continue }
-            manual[number] = row.createdAt
-        }
-        let newly: Set<Int> = found.subtracting(seen)
+        let scan: Scan = Self.scan(model.allTransactions)
+        if scan.counts != counts { counts = scan.counts }
+
+        let newly: Set<Int> = scan.found.subtracting(seen)
         let firstTime: Bool = !checked
         if firstTime {
             checked = true
@@ -151,38 +190,104 @@ final class SmallFishDex {
             defaults?.set(Array(seen).sorted(), forKey: Key.seen)
         }
         if seen != met { met = seen }
-        // 第一次算：以前就記過的一次全收，不跳小卡。水族館關著也不跳，圖鑑照樣記著。
-        guard !newly.isEmpty, !firstTime, GameLayer.isOn else { return }
-        // 一次只跳一張：好幾種一起新遇到，挑最後記的那一種。
-        var latest: Int?
-        var latestAt: Date?
-        for number in newly.sorted() {
-            guard let at = manual[number] else { continue }
-            if let best = latestAt, best >= at { continue }
-            latest = number
-            latestAt = at
+
+        let newlyRare: Set<Int> = scan.rare.subtracting(rareSeen)
+        let rareFirstTime: Bool = !rareChecked
+        if rareFirstTime {
+            rareChecked = true
+            defaults?.set(true, forKey: Key.rareChecked)
         }
-        guard let latest else { return }
-        pending = latest
+        if !newlyRare.isEmpty {
+            rareSeen.formUnion(newlyRare)
+            defaults?.set(Array(rareSeen).sorted(), forKey: Key.rareSeen)
+        }
+        if rareSeen != rareMet { rareMet = rareSeen }
+
+        // 水族館關著不跳，圖鑑照樣記著。
+        guard GameLayer.isOn else { return }
+        // 第一次算：以前就記過的一次全收，不跳小卡。稀有色也是。
+        let plain: SmallFishLatest? = firstTime ? nil : Self.latest(of: newly, in: scan.manual)
+        let rare: SmallFishLatest? = rareFirstTime ? nil : Self.latest(of: newlyRare, in: scan.manualRare)
+        guard let news = Self.pick(plain: plain, rare: rare) else { return }
+        pending = news
         pendingSerial += 1
+    }
+
+    /// 全部紀錄掃一遍。
+    private static func scan(_ rows: [Txn]) -> Scan {
+        var scan = Scan()
+        for row in rows {
+            guard let number = SmallFishCatalog.number(of: row) else { continue }
+            let isRare: Bool = SmallFishRules.isRare(row)
+            let isManual: Bool = row.fixed == nil
+            scan.found.insert(number)
+            scan.counts[number] = (scan.counts[number] ?? 0) + 1
+            if isRare { scan.rare.insert(number) }
+            if isManual { scan.manual[number] = later(scan.manual[number], row.createdAt) }
+            if isManual, isRare { scan.manualRare[number] = later(scan.manualRare[number], row.createdAt) }
+        }
+        return scan
+    }
+
+    /// 兩個時間裡比較晚的那個。
+    private static func later(_ old: Date?, _ new: Date) -> Date {
+        guard let old, old >= new else { return new }
+        return old
+    }
+
+    /// 一次只跳一張：好幾種一起新遇到，挑最後記的那一種。沒有一種是自己動手記的就回 nil。
+    private static func latest(of numbers: Set<Int>, in manual: [Int: Date]) -> SmallFishLatest? {
+        var best: SmallFishLatest?
+        for number in numbers.sorted() {
+            guard let at = manual[number] else { continue }
+            if let best, best.at >= at { continue }
+            best = SmallFishLatest(number: number, at: at)
+        }
+        return best
+    }
+
+    /// 第一次遇到和第一次遇到稀有色都有：挑比較晚記的；同一筆（一樣晚）就說稀有色那一張。
+    private static func pick(plain: SmallFishLatest?, rare: SmallFishLatest?) -> SmallFishNews? {
+        if let rare {
+            if let plain, plain.at > rare.at {
+                return SmallFishNews(number: plain.number, isRare: false)
+            }
+            return SmallFishNews(number: rare.number, isRare: true)
+        }
+        if let plain {
+            return SmallFishNews(number: plain.number, isRare: false)
+        }
+        return nil
     }
 
     // MARK: - 小卡
 
     /// 小卡要出來了：把等著的拿走。
-    func takePending() -> Int? {
-        let number: Int? = pending
+    func takePending() -> SmallFishNews? {
+        let news: SmallFishNews? = pending
         pending = nil
-        return number
+        return news
     }
 
-    /// 清除所有資料（Preferences.forget）：遇到的、看過的都清掉，不跳小卡。
+    /// 清除所有資料（Preferences.forget）：遇到的、看過的、稀有色都清掉，不跳小卡。
     func forget() {
         defaults?.removeObject(forKey: Key.seen)
         defaults?.removeObject(forKey: Key.checked)
+        defaults?.removeObject(forKey: Key.rareSeen)
+        defaults?.removeObject(forKey: Key.rareChecked)
         seen = []
         checked = false
         met = []
+        rareSeen = []
+        rareChecked = false
+        rareMet = []
+        counts = [:]
         pending = nil
     }
+}
+
+/// 某一種最後一筆自己動手記的是什麼時候。
+private struct SmallFishLatest {
+    let number: Int
+    let at: Date
 }

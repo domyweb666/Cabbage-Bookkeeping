@@ -3,6 +3,7 @@ import XCTest
 /// 水族館頁、調缸、選單入口（白菜水族館第二段，多米 2026-12-20）。截圖編號 220 到 234。
 /// 2026-12-22 水族館頁改成地圖（往下潛的海）：入口在海面上、缸點了升起小卡、「進去看」是缸內頁，截圖 275 到 278。
 /// 2026-12-22 缸內頁的魚點得到：點一條記帳小魚，缸下面出現那一筆的資訊卡，截圖 279 到 280（281、282 留著沒用）。
+/// 2026-12-22 記帳小魚會長大、偶爾是稀有色：資訊卡多一行多大，稀有色的多一個小標，截圖 290（287 到 289 在 AquariumDexTests）。
 /// 圖鑑、造景兩頁裡面的東西在 AquariumDexTests，這裡只看入口在不在。
 /// 魚游的動畫在畫面測試裡關掉（資料放記憶體時不游），要看游的樣子用真機。
 /// helper 照 ReconcileTests 抄（那邊是 private），改那邊不影響這裡。
@@ -401,6 +402,8 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(wait("tankFishCard", contains: "購物"))
         XCTAssertTrue(wait("tankFishCard", contains: "800 元"))
         XCTAssertTrue(wait("tankFishCard", contains: "11 月 12 日"))
+        XCTAssertTrue(wait("tankFishCard", contains: "小．再 6 筆長大"), "購物累積記了 4 筆，還是小的")
+        XCTAssertFalse(any("tankFishCard").label.contains("稀有色"), "沒帶 -rareFish，畫面測試裡沒有稀有色")
         XCTAssertFalse(any("tankFishHint").exists, "卡出來了，提示那一句收掉")
         XCTAssertTrue(any("tankInside").exists, "缸還在，沒被卡蓋掉")
         settledShot("279-缸內頁-點小魚")
@@ -430,6 +433,20 @@ final class AquariumTests: XCTestCase {
         any("tankFish_1").tap()
         XCTAssertTrue(wait("tankFishCard", contains: "160 元"), "點別條，卡換成那一筆")
         XCTAssertTrue(wait("tankFishCard", contains: "昨天"))
+    }
+
+    /// 稀有色（帶 -rareFish 才有，照日期、分類、金額算）：購物缸那一筆（11/12，800）剛好是稀有色。
+    /// 魚念得出是稀有色，點了資訊卡上也寫；卡上一樣有多大那一行。
+    func testTapRareFishInside() {
+        launch(extra: ["-rareFish"])
+        openAquarium()
+        openInside("購物")
+        XCTAssertTrue(any("tankFish_0").label.contains("稀有色"), "稀有色的小魚念得出來")
+        tapFish(0)
+        XCTAssertTrue(wait("tankFishCard", contains: "稀有色"), "資訊卡標稀有色")
+        XCTAssertTrue(wait("tankFishCard", contains: "800 元"))
+        XCTAssertTrue(wait("tankFishCard", contains: "小．再 6 筆長大"))
+        settledShot("290-缸內頁-點稀有色小魚")
     }
 
     func testPeekInLargeText() {

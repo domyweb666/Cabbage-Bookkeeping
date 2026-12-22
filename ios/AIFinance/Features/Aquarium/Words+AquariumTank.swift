@@ -18,11 +18,16 @@ extension Words.Aquarium {
 
     /// 一條記帳小魚給讀螢幕念的：「茶金，咖啡，120 元，12 月 3 日 週四」。沒有魚名就從分類開始。
     /// day 給已經寫成字的日期（今天、昨天、12 月 3 日 週四）。
-    static func fishSpoken(category: TxCategory, amount: Int, day: String, note: String = "") -> String {
+    /// 稀有色的在最前面多一句「稀有色」；size 有給（資訊卡）就在最後多一句多大。
+    static func fishSpoken(
+        category: TxCategory, amount: Int, day: String, note: String = "", isRare: Bool = false, size: String = ""
+    ) -> String {
         var parts: [String] = []
+        if isRare { parts.append(Words.SmallFish.rareTag) }
         if let name = fishName(category) { parts.append(name) }
         parts += [category.name, fishAmount(amount), day]
         if !note.isEmpty { parts.append(note) }
+        if !size.isEmpty { parts.append(size) }
         return parts.joined(separator: "，")
     }
 
