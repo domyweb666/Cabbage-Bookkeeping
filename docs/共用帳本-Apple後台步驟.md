@@ -1,6 +1,6 @@
 # 共用帳本：Apple 後台要開的東西
 
-程式已經寫好，現在是關著的。下面第一段做完跟我說，我把開關打開、出一版 TestFlight，再用兩支 iPhone 試。
+程式寫好了，開關在 work/shared-ledger-1222 打開了，還沒出版。你把第一段和第二段做完跟我說，我再出一版 TestFlight，用兩支 iPhone 試。
 
 ## 一、你做，約 10 分鐘
 
@@ -15,7 +15,7 @@
 4. 往下找 **Push Notifications**，勾起來。憑證不用設，App 只用它收 iCloud 的無聲通知。
 5. 按 Save。跳出說描述檔會失效，按確認。描述檔每次出版會重新申請，不用你處理。
 
-## 二、資料欄位，發布前請你看一次
+## 二、你做，建資料欄位再發布，約 5 分鐘
 
 一本共用帳本是主人 iCloud 裡的一區。裡面每一樣東西（一筆紀錄、一個預算）存成一列，欄位只有三個：
 
@@ -25,9 +25,20 @@
 | `editedAt` | Date/Time | 最後改的時間，兩邊都改過時用來判斷聽誰的 |
 | `payload` | Bytes | 內容，整包放一起 |
 
-這種資料的名字叫 `Item`。發布到正式環境後欄位只能加、不能刪。內容整包放在 `payload`，之後 App 多記一種東西，後台不用跟著改。
+這種資料的名字叫 `Item`。發布到正式環境後就刪不掉，欄位只能再加。內容整包放在 `payload`，之後 App 多記一種東西，後台不用跟著改。
 
-這一步等第一段做完我再帶你按，在 [CloudKit Console](https://icloud.developer.apple.com/)。
+TestFlight 只連正式環境，這裡沒發布的話，邀請會失敗。
+
+1. 打開 [CloudKit Console](https://icloud.developer.apple.com/)，進 CloudKit Database，上面的容器選 `iCloud.org.domyweb.baicai`。剛建好可能要等幾分鐘才看得到。
+2. 確認上面寫的是 Development。左邊 Schema 底下點 **Record Types**，按加號，名字填 `Item`（I 大寫），按 **Create Record Type**。
+3. 在 **Record Fields** 旁邊按 **Add**，加三個欄位，名字照抄，大小寫要一樣：
+   - `kind`，型別 String
+   - `editedAt`，型別 Date/Time
+   - `payload`，型別 Bytes。選單裡有 Encrypted 開頭的，不要選那種
+4. 按 **Save Changes**，再對一次三個名字和型別。
+5. 左邊點 **Deploy Schema Changes**，清單裡應該只有 `Item` 和這三個欄位，按 **Deploy**。清單有別的東西就先停，截圖給我。
+
+索引（Indexes）不用加。
 
 ## 三、還沒確定的一件事
 
@@ -47,8 +58,10 @@
 6. 甲移出乙：乙的那本消失。再邀一次，舊的紀錄要回得來。
 7. 甲按「不再一起記」：乙的消失，甲的還在。
 
-## 五、打開功能時我要改的
+## 五、打開功能時改了什麼
 
-- `ios/project.yml`：`BaicaiCloudSharing` 改 `true`，加 `CKSharingSupported`、`UIBackgroundModes`，`entitlements` 那三項拿掉註解。
-- `docs/PRIVACY_POLICY.md`：現在寫「金額、分類、備註不會離開手機」，要補上共用的那一本會存進主人的 iCloud。App 裡的隱私說明已經寫好，開關打開就會換。
-- App Store 的隱私標籤重新對一次。
+- `ios/project.yml`：`BaicaiCloudSharing`、`CKSharingSupported`、`UIBackgroundModes`，加上 entitlements 的 iCloud 和推播。
+- `ios/ci/ExportOptions.plist`：指定連正式環境的 iCloud。
+- `ios/ci/`：出版前會檢查 App ID 有沒有勾 iCloud 和推播、有沒有選到容器，漏了就停下來說漏哪個。
+- `docs/PRIVACY_POLICY.md`：補了共用帳本那一段。
+- 還沒做：App Store 的隱私標籤重新對一次。

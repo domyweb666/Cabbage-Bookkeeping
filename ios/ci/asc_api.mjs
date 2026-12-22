@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 
 export const BUNDLE_ID = "org.domyweb.baicai";
 export const APP_GROUP = "group.org.domyweb.baicai";
+export const ICLOUD_CONTAINER = "iCloud.org.domyweb.baicai";
 // 要簽章的兩個 target。描述檔名跟 project.yml 的 PROVISIONING_PROFILE_SPECIFIER、ExportOptions.plist 要一字不差
 export const TARGETS = [
   { bundleId: BUNDLE_ID, profileName: "Baicai CI App Store" },
@@ -93,6 +94,19 @@ export async function findBundleId(call, identifier) {
       `App ID ${identifier} 還沒勾 App Groups。到 developer.apple.com → Identifiers → 點它 → 勾 App Groups → ` +
         `Configure 選 ${APP_GROUP} → Save。`,
     );
+  }
+  // 共用帳本只有 App 要，小工具不用
+  if (identifier === BUNDLE_ID) {
+    const missing = [
+      ["ICLOUD", "iCloud"],
+      ["PUSH_NOTIFICATIONS", "Push Notifications"],
+    ].filter(([type]) => !capabilities.data.some((item) => item.attributes.capabilityType === type));
+    if (missing.length > 0) {
+      throw new Error(
+        `App ID ${identifier} 還沒勾 ${missing.map(([, name]) => name).join("、")}。` +
+          "照 docs/共用帳本-Apple後台步驟.md 第一段勾好再重跑。",
+      );
+    }
   }
   return bundleId;
 }
