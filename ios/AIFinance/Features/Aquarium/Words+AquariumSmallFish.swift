@@ -42,7 +42,7 @@ extension Words {
 
         /// 遇到的一格給讀螢幕念的：「金魚，遇到了，飲食，記過 18 筆」；遇過稀有色再多一句。
         static func spokenMet(_ fish: String, category: String, count: Int, hasRare: Bool) -> String {
-            var parts: [String] = [fish, AquariumDex.metTag, category, countLine(count)]
+            var parts: [String] = [fish, "遇到了", category, countLine(count)]
             if hasRare { parts.append(rareMetTag) }
             return parts.joined(separator: "，")
         }
