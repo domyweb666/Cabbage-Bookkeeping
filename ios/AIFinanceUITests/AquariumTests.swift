@@ -67,6 +67,7 @@ final class AquariumTests: XCTestCase {
         for _ in 0..<12 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
             app.swipeUp(velocity: .slow)
         }
+        app.pullOutFromStatus(element)
         XCTAssertTrue(element.exists, "捲到底還是找不到")
     }
 
