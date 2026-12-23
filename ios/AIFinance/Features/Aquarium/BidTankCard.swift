@@ -23,20 +23,29 @@ struct BidTankCard: View {
         }
     }
 
-    /// 資料不夠時只留一行小字；沒有字可寫就整塊不出現。
+    /// 資料不夠，或這週沒喊、缸裡也還沒有魚，只留一行小字，不擺空缸把下面往下推；沒有字可寫就整塊不出現。
     @ViewBuilder
     private func content(_ stage: WeeklyBidStage) -> some View {
         if case .unavailable = stage {
             if let short = model.bidWeeksShort {
-                weeksShort(short)
+                note(Words.Bid.weeksShort(short), id: "bidWeeksShort")
             }
         } else if let detail = Words.Bid.tankDetail(stage) {
-            tank(stage, detail: detail)
+            if case .nothing = stage, residents.isEmpty {
+                note(detail, id: "bidNextWeek")
+            } else {
+                tank(stage, detail: detail)
+            }
         }
     }
 
-    private func weeksShort(_ count: Int) -> some View {
-        Text(Words.Bid.weeksShort(count))
+    /// 守住過的魚，住在這週的缸裡。
+    private var residents: [String] {
+        model.bidCatches.filter { $0.hasMet }.map { $0.id }
+    }
+
+    private func note(_ text: String, id: String) -> some View {
+        Text(text)
             .font(Typo.footnote.font.monospacedDigit())
             .foregroundStyle(Theme.primaryText)
             .fixedSize(horizontal: false, vertical: true)
@@ -44,7 +53,7 @@ struct BidTankCard: View {
             .padding(.vertical, Gap.tight)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("bidWeeksShort")
+            .accessibilityIdentifier(id)
     }
 
     // MARK: - 缸和牌子
@@ -72,7 +81,7 @@ struct BidTankCard: View {
 
     private func glass(_ now: WeeklyBidProgress?) -> some View {
         BidTankGlass(
-            residents: model.bidCatches.filter { $0.hasMet }.map { $0.id },
+            residents: residents,
             shadow: now.map { $0.bid.group.fish($0.bid.level) },
             waterPercent: now?.waterPercent ?? 100
         )
