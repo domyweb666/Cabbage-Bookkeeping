@@ -107,8 +107,8 @@ struct MuseumView: View {
             hud(state)
                 .padding(.top, safe.top)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudBottom = $0 }
+                // 不對讀屏藏起來：藏過再放出來，系統給讀屏的按鈕位置會跑掉。讀屏按了就先收視窗再做。
                 .allowsHitTesting(!showsPanel)
-                .accessibilityHidden(showsPanel)
             dock(state)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
                 .overlay(alignment: .top) { awayTickets }
@@ -160,7 +160,7 @@ struct MuseumView: View {
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
             state: state, hall: hall, isCollecting: burst != nil, onBack: { afterPanel { dismiss() } },
-            onDex: { afterPanel(openDex) }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
+            onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
     }
 

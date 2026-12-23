@@ -53,6 +53,7 @@ extension MuseumView {
     /// 換館。搬家、選招牌時可以換到別館再選；還沒開的館沒有缸位，選到就算取消。
     func select(_ next: Int, _ state: MuseumState) {
         guard next != hall else { return }
+        closePanel()
         Haptics.selected()
         if next >= state.halls { mode = nil }
         burst = nil
@@ -99,6 +100,7 @@ extension MuseumView {
     func afterPanel(_ action: @escaping () -> Void) {
         guard isPanelUp else { return action() }
         queued = action
+        closePanel()
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             runQueued()
@@ -115,19 +117,6 @@ extension MuseumView {
         guard !showsPanel, let action = queued else { return }
         queued = nil
         action()
-    }
-
-    /// 開圖鑑。手機很卡的時候系統還是可能吃掉那一下，開關卻停在「開著」；人還在這一頁又按了，就關掉重開。
-    func openDex() {
-        guard showsDex else {
-            showsDex = true
-            return
-        }
-        showsDex = false
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
-            showsDex = true
-        }
     }
 
     /// 換招牌：這一館沒有客人想看的，就換到有的那一館。
