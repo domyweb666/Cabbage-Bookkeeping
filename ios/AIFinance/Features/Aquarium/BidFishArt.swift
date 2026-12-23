@@ -104,19 +104,25 @@ struct BidFishArt: View {
     }
 
     /// 這一刻離原位多遠、朝哪一格、尾巴擺到哪。
-    private func place(at now: TimeInterval) -> (x: CGFloat, turn: Int, row: Int) {
+    private struct Spot {
+        var x: CGFloat = 0
+        var turn = 0
+        var row = 0
+    }
+
+    private func place(at now: TimeInterval) -> Spot {
         let row: Int = Int(now * Motion.swimWag) % Theme.Part.pixelRows
         switch move {
         case .still:
-            return (0, 0, 0)
+            return Spot()
         case .wag:
-            return (0, 0, row)
+            return Spot(row: row)
         case .spin:
             let turns: Double = Double(Theme.Part.pixelTurns)
-            return (0, Int(now / Motion.bidSpin * turns) % Theme.Part.pixelTurns, row)
+            return Spot(turn: Int(now / Motion.bidSpin * turns) % Theme.Part.pixelTurns, row: row)
         case .swim(let reach):
             let pose = SwimPose(now: now, index: 0, reach: reach, pace: max(1, Double(reach) / Motion.bidSwimReach))
-            return (pose.x, pose.turn, pose.row)
+            return Spot(x: pose.x, turn: pose.turn, row: pose.row)
         }
     }
 }

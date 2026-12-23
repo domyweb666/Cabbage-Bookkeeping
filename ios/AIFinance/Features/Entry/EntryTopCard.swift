@@ -35,9 +35,13 @@ struct EntryTopCard: View {
         VStack(spacing: 0) {
             amountRow
                 .overlay { savedNotice }
-            if let bidLeft { bidLine(bidLeft) }
-            RowDivider()
-                .padding(.horizontal, Gap.cardPad)
+            // 有喊價那一行時，色帶自己就把上下隔開了，不再疊一條線。
+            if let bidLeft {
+                bidLine(bidLeft)
+            } else {
+                RowDivider()
+                    .padding(.horizontal, Gap.cardPad)
+            }
             noteRow
         }
         .background(Theme.card)

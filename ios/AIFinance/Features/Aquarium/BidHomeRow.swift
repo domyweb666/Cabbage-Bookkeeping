@@ -5,8 +5,9 @@ import SwiftUI
 // 沒訂預算、小魚缸沒出現時也在；沒有要顯示的時候整張卡不出現，不留空白。
 
 extension Theme.Part {
-    /// 左邊放魚影的框。大的魚 64，圖的邊邊是空的，稍微超出框不會碰到字。
-    static let bidRowFish: CGFloat = 56
+    /// 左邊放魚影的框。寬照大魚的 64，才不會超出卡片左緣、貼到字；高 56 就夠，魚都是橫的。
+    static let bidRowFishWidth: CGFloat = 64
+    static let bidRowFishHeight: CGFloat = 56
 }
 
 /// 主畫面放那一行的位置，要不要出現、點了去哪都在這裡決定。
@@ -117,7 +118,7 @@ struct BidHomeRow: View {
 
     private var shadow: some View {
         BidFishArt(id: row.fishId, shade: Theme.fishShadow)
-            .frame(width: Theme.Part.bidRowFish, height: Theme.Part.bidRowFish)
+            .frame(width: Theme.Part.bidRowFishWidth, height: Theme.Part.bidRowFishHeight)
     }
 
     private func words(_ ledger: String?) -> some View {
