@@ -49,6 +49,25 @@ final class Museum3DTests: XCTestCase {
         }
     }
 
+    /// 沒貼圖的平面（沙地、玻璃、海）四個點都要是白的。貼圖座標也放在顏色那一格，拿錯會畫成紅綠漸層。
+    func testPlainPlanesAreWhite() throws {
+        let pack = try XCTUnwrap(Museum3DPack(data: Self.file()))
+        let bytes = [UInt8](pack.blob)
+        var checked = 0
+        for (name, parts) in pack.model.groups {
+            for part in parts where [.lit, .flat, .sea].contains(part.kind) {
+                let mesh = pack.model.meshes[part.mesh]
+                guard mesh.vn == 4 else { continue }
+                checked += 1
+                for vertex in 0..<4 {
+                    let start = mesh.v + vertex * 16 + 12
+                    XCTAssertEqual(Array(bytes[start..<(start + 3)]), [255, 255, 255], name)
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 100)
+    }
+
     /// 三角形的編號沒有超出自己那份點。
     func testIndicesStayInside() throws {
         let pack = try XCTUnwrap(Museum3DPack(data: Self.file()))

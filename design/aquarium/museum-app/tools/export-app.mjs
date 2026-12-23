@@ -60,7 +60,7 @@ async function collect() {
   const flat = (g) => { const a = g.attributes.position; if (a.count !== 4) return null; g.computeBoundingBox(); const s = g.boundingBox.getSize(new T.Vector3()); return s.z < 1e-6 ? ["xy", s.x, s.y, 1] : ["xz", s.x, 1, s.z]; };
   function meshOf(x, uv, water, tag) {
     const g = x.geometry; let u = flat(g); if (water) { const p = g.parameters; u = ["box", p.width, p.height, p.depth]; }
-    if (u) { const [k, ...s] = u; units[k] ??= store([thin(k === "box" ? new T.BoxGeometry(1, 1, 1) : k === "xy" ? new T.PlaneGeometry(1, 1) : new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), { uv: k !== "box" })], "平面"); return [units[k], s]; }
+    if (u) { const [k, ...s] = u; units[k + uv] ??= store([thin(k === "box" ? new T.BoxGeometry(1, 1, 1) : k === "xy" ? new T.PlaneGeometry(1, 1) : new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), { uv })], "平面"); return [units[k + uv], s]; } // 沒貼圖的平面不能帶座標：座標放在顏色那一格，會變成紅綠漸層
     if (!ids.has(g)) { const s = new T.Vector3().setFromMatrixScale(x.matrixWorld); ids.set(g, store([thin(g, { scale: Math.max(s.x, s.y, s.z), uv })], tag)); }
     return [ids.get(g), null];
   }

@@ -42,17 +42,16 @@ struct MuseumScoreCard: View {
 
     private var figure: some View {
         VStack(alignment: .leading, spacing: Gap.tight) {
-            MuseumSplit {
-                Text(Words.MuseumHall.popularity)
-            } trailing: {
-                Text(Words.MuseumHall.sells(score.popularity)).monospacedDigit()
-            }
-            .font(Typo.subheadline.font)
-            .foregroundStyle(Theme.secondaryText)
+            Text(Words.MuseumHall.popularity)
             AmountText(
                 text: "\(score.popularity)", value: score.popularity, font: Typo.largeTitle.font
             )
+            Text(Words.MuseumHall.sells(score.popularity))
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .font(Typo.subheadline.font)
+        .foregroundStyle(Theme.secondaryText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             Words.MuseumHall.spokenPopularity(score.popularity) + "，" + Words.MuseumHall.sells(score.popularity)

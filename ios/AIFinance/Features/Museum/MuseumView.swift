@@ -39,6 +39,10 @@ struct MuseumView: View {
     /// 視窗收掉的時候內容還要留著，所以開沒開另外記。
     @State var panel = Panel.tank(0)
     @State var showsPanel = false
+    /// 視窗還在畫面上，包含正在往下收的那一下。
+    @State var isPanelUp = false
+    /// 等視窗收完才做的事。
+    @State var queued: (() -> Void)?
     @State var look: Int?
     @State var showsDex = false
     /// 今天在這一頁收了幾張。
@@ -67,7 +71,10 @@ struct MuseumView: View {
         .background(Theme.hallSea.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $showsDex) { MuseumDexView() }
-        .sheet(isPresented: $showsPanel) { panelSheet(state) }
+        .sheet(isPresented: $showsPanel, onDismiss: panelDismissed) { panelSheet(state) }
+        .onChange(of: showsPanel) { _, isUp in
+            if isUp { isPanelUp = true }
+        }
         .onAppear { enter() }
         .onChange(of: model.today) {
             collected = 0
@@ -152,8 +159,8 @@ struct MuseumView: View {
 
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
-            state: state, hall: hall, isCollecting: burst != nil, onBack: { dismiss() }, onDex: { showsDex = true },
-            onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
+            state: state, hall: hall, isCollecting: burst != nil, onBack: { afterPanel { dismiss() } },
+            onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
     }
 
@@ -167,7 +174,7 @@ struct MuseumView: View {
                 MuseumDock(
                     state: state, guest: model.museumGuest, hasRecorded: hasRecorded(state),
                     hasMissed: hasMissed(state), collected: collected, onStar: { chooseStar(state) },
-                    onCollect: collect, onEntry: onEntry
+                    onCollect: collect, onEntry: { afterPanel(onEntry) }
                 )
             }
         }

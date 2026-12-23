@@ -95,6 +95,28 @@ extension MuseumView {
 
     func closePanel() { showsPanel = false }
 
+    /// 視窗還在往下收的時候推新的一頁，系統會吃掉那一下，之後再按也沒反應。先記著，收完再做。
+    func afterPanel(_ action: @escaping () -> Void) {
+        guard isPanelUp else { return action() }
+        queued = action
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            runQueued()
+        }
+    }
+
+    func panelDismissed() {
+        guard !showsPanel else { return }
+        runQueued()
+    }
+
+    private func runQueued() {
+        isPanelUp = showsPanel
+        guard !showsPanel, let action = queued else { return }
+        queued = nil
+        action()
+    }
+
     /// 換招牌：這一館沒有客人想看的，就換到有的那一館。
     func chooseStar(_ state: MuseumState) {
         let guest = model.museumGuest

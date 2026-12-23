@@ -37,6 +37,8 @@ extension LedgerModel {
     @discardableResult
     func takeMuseumGains() -> [MuseumGain] {
         guard MuseumLayer.isOn, !loadFailed else { return [] }
+        // 半夜前打開記一筆、過了半夜才按記下：先換日，這筆才算進今天。
+        refreshToday()
         let day = today
         let calendar = days
         let categories = book
