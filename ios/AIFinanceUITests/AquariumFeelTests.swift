@@ -2,6 +2,7 @@ import XCTest
 
 /// 主畫面的小魚缸，和手感表「遊戲層開著」那一欄（白菜水族館，多米 2026-12-20）。截圖編號 255 到 262。
 /// 動畫和震動畫面測試驗不到，這裡驗的是結果：動畫沒有擋到正事、該在的東西都在、數字都對。
+/// 2026-12-23 魚缸換成 3D 轉盤，比以前高很多，明細往下推，要看某一筆先捲上來。換缸在 HomeTankRingTests。
 /// 水族館關著時的手感在 FeelTests（不帶 -aquarium），兩邊各自一份。helper 照 FeelTests 抄。
 ///
 /// 數字從 FinanceCore 的 DemoData 來，今天固定 11/25：
@@ -84,6 +85,24 @@ final class AquariumFeelTests: XCTestCase {
         XCTAssertTrue(app.buttons["monthTitle"].waitForExistence(timeout: 10), "收起來後回到明細")
     }
 
+    /// 魚缸很高，明細第一筆可能在提示條或「記一筆」後面，先往上捲到看得到。
+    private func bringUp(_ element: XCUIElement) {
+        for _ in 0..<6 where !element.exists || element.frame.maxY > bottomBarTop { app.swipeUp(velocity: .slow) }
+    }
+
+    /// 底部浮著的東西最上緣。提示條的字外面還有一圈底，多留一點。
+    private var bottomBarTop: CGFloat {
+        let toast = any("toastText")
+        let top = app.buttons["entryButton"].frame.minY
+        return (toast.exists ? min(top, toast.frame.minY) : top) - 24
+    }
+
+    /// 捲回最上面，總額卡和魚缸都看得到。
+    private func backToTop() {
+        let total = any("monthTotal")
+        for _ in 0..<6 where !(total.exists && total.isHittable) { app.swipeDown(velocity: .fast) }
+    }
+
     // MARK: - 魚游進來、游走
 
     /// 四缸都在；記一筆飲食，缸和那一列都在；左滑刪掉，那一列不見，缸還在。
@@ -104,19 +123,23 @@ final class AquariumFeelTests: XCTestCase {
         XCTAssertTrue(food.isSelected, "點一下就選好")
         settledShot("256-記一筆-亮出缸的顏色")
         saveEntry()
+        bringUp(row("飲食", "NT$377"))
         XCTAssertTrue(row("飲食", "NT$377").waitForExistence(timeout: 10), "剛記的那一筆要在清單裡")
+        backToTop()
         XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,467"))
         XCTAssertTrue(any("homeTanks").exists, "記完小魚缸還在")
         XCTAssertTrue(app.buttons["undoButton"].firstMatch.waitForExistence(timeout: 10), "記下後照樣可以復原")
         settledShot("257-小魚缸-記下之後")
 
         let added = row("飲食", "NT$377")
+        bringUp(added)
         added.swipeLeft()
         // 滑得不夠遠只會露出「刪除」，那就再點它；滑到底就直接刪了。
         let delete = app.buttons["刪除"].firstMatch
         if delete.waitForExistence(timeout: 3) { delete.tap() }
         XCTAssertTrue(wait("toastText", contains: "已刪除「飲食」"), "刪掉當下就有提示")
         XCTAssertTrue(disappears(row("飲食", "NT$377")), "那一列揉完要不見")
+        backToTop()
         XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,090"))
         XCTAssertTrue(any("homeTanks").exists, "刪完小魚缸還在")
     }
@@ -132,7 +155,9 @@ final class AquariumFeelTests: XCTestCase {
         app.buttons["category_購物"].tap()
         saveEntry()
         XCTAssertTrue(wait("homeTanks", contains: "購物，預算剩 0%，退潮了"))
+        bringUp(row("購物", "NT$1,300"))
         XCTAssertTrue(row("購物", "NT$1,300").waitForExistence(timeout: 10))
+        backToTop()
         settledShot("258-小魚缸-退潮了")
     }
 
@@ -181,18 +206,18 @@ final class AquariumFeelTests: XCTestCase {
         settledShot("261-深色-主畫面小魚缸")
     }
 
-    /// 大字時改成一排兩缸，左右都沒有跑出畫面。
+    /// 大字時魚缸左右滿版，沒有跑出畫面。
     func testTanksInLargeText() {
         launch(demo: "byCategory", extra: [
             "-aquarium", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
         ])
         let strip = any("homeTanks")
-        // 總額卡在大字時很高，小魚缸可能要往下捲一點才整條看得到。
+        // 總額卡在大字時很高，魚缸可能要往下捲一點才看得到。
         for _ in 0..<4 where !(strip.exists && strip.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(strip.waitForExistence(timeout: 30))
         let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThan(strip.frame.minX, window.minX)
-        XCTAssertLessThan(strip.frame.maxX, window.maxX)
+        XCTAssertGreaterThanOrEqual(strip.frame.minX, window.minX)
+        XCTAssertLessThanOrEqual(strip.frame.maxX, window.maxX)
         settledShot("262-大字-主畫面小魚缸")
     }
 }

@@ -5,7 +5,7 @@ import UIKit
 /// 主畫面（主畫面 B，多米 2026-12-15）：主畫面就是明細。
 /// 上面一條：左邊選單、中間月份（點了跳月曆查某一天）、右邊分析。下面是總額卡和每天的明細，
 /// 最下面浮著一顆「記一筆」，再下面是橫幅廣告。
-/// 兩本以上的帳多一顆換帳本；總額卡下面依序是喊價（BidHomeSlot）、小魚缸（HomeTanksStrip）、存錢，有才出現。
+/// 兩本以上的帳多一顆換帳本；總額卡下面依序是喊價（BidHomeSlot）、魚缸（HomeTankSlot）、存錢，有才出現。
 struct LedgerView: View {
     @Environment(LedgerModel.self) private var model
 
@@ -35,6 +35,8 @@ struct LedgerView: View {
     @State private var showSavings = false
     @State private var showDayLookup = false
     @State private var bidSheet: BidSheetKind?
+    /// 魚缸轉到哪一缸（TankStatus.id）。放在這裡，魚缸捲出清單再捲回來還是同一缸。
+    @State private var frontTank: String?
     /// 剛左滑刪掉、還在揉的那幾筆（刪之前的樣子）。資料當下就刪了、提示條也出來了；
     /// 清單多畫它們一下，揉完才拿掉（揉掉紙條，多米 2026-12-20 手感）。
     @State private var crumpling: [UUID: Txn] = [:]
@@ -53,12 +55,7 @@ struct LedgerView: View {
                         .card()
                         .padding(.horizontal, Gap.screenMargin)
                     BidHomeSlot(.page, sheet: $bidSheet, onAquarium: onAquarium)
-                    if !tanks.isEmpty {
-                        tanksStrip
-                            .card()
-                            .padding(.horizontal, Gap.screenMargin)
-                            .padding(.top, Gap.group)
-                    }
+                    tankSlot(.page)
                     if let progress = model.savings {
                         SavingsBar(progress: progress) { showSavings = true }
                             .card()
@@ -213,15 +210,7 @@ struct LedgerView: View {
                 )
             }
             BidHomeSlot(.list, sheet: $bidSheet, onAquarium: onAquarium)
-            if !tanks.isEmpty {
-                Section {
-                    tanksStrip
-                        .listRowInsets(
-                            EdgeInsets(top: Gap.group, leading: Gap.cardPad, bottom: Gap.group, trailing: Gap.cardPad)
-                        )
-                }
-                .listSectionSpacing(Gap.group)
-            }
+            tankSlot(.list)
             if let progress = model.savings {
                 Section {
                     SavingsBar(progress: progress) { showSavings = true }
@@ -280,11 +269,13 @@ struct LedgerView: View {
 // MARK: - 手感（多米 2026-12-20，零件在 LedgerFeel.swift）
 
 extension LedgerView {
-    /// 總額卡下面那一條要畫的缸。水族館關著、或一缸預算都沒訂，就是空的，那一條不出現。
+    /// 總額卡下面要畫的缸。水族館關著、或一缸預算都沒訂，就是空的，魚缸不出現。
     private var tanks: [TankStatus] { model.stripTanks(on: aquariumOn) }
 
-    private var tanksStrip: some View {
-        HomeTanksStrip(tanks: tanks, leaving: Array(crumpling.values), action: onAquarium)
+    private func tankSlot(_ place: HomeTankSlot.Place) -> some View {
+        HomeTankSlot(
+            place, tanks: tanks, leaving: Array(crumpling.values), front: $frontTank, action: onAquarium
+        )
     }
 
     /// 提示條是不是「剛記下一筆」那一則。是的話，總額卡上的數字等記一筆的視窗收掉才滾（掉進今天）。
