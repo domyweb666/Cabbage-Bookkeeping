@@ -1,13 +1,17 @@
 import SwiftUI
 import VeggieKit
 
-/// 付費頁。只從「邀請一起記」和設定頁打開，App 不會自己跳出來。
+/// 付費頁。只從「邀請一起記」、分析頁最下面的兩個入口和設定頁打開，App 不會自己跳出來。
 /// 由上往下：得到什麼、選每年或每月、訂閱鈕、怎麼扣款、不訂也能用、恢復和條款。
 struct FullVersionSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     /// 從「邀請一起記」來的：上面多一句為什麼，買完自己關掉，外面接著邀請。
     var isForInvite = false
+    /// 從長期趨勢、年度回顧來的：買完自己關掉，外面接著打開那一頁。
+    var isForLongView = false
+
+    private var closesWhenSubscribed: Bool { isForInvite || isForLongView }
 
     private var full: FullVersion { .shared }
 
@@ -40,11 +44,11 @@ struct FullVersionSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task {
-            if isForInvite, full.isSubscribed { dismiss() }
+            if closesWhenSubscribed, full.isSubscribed { dismiss() }
             await full.open()
         }
         .onChange(of: full.isSubscribed) { _, subscribed in
-            if subscribed, isForInvite { dismiss() }
+            if subscribed, closesWhenSubscribed { dismiss() }
         }
     }
 

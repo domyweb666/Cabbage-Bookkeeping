@@ -11,6 +11,13 @@ final class FullAccessTests: XCTestCase {
         XCTAssertFalse(FullAccess.needsPurchaseToInvite(.expired, isShared: true))
     }
 
+    func testLongViewNeedsSubscription() {
+        for status in [FullStatus.unknown, .free, .expired] {
+            XCTAssertTrue(FullAccess.needsPurchaseForLongView(status))
+        }
+        XCTAssertFalse(FullAccess.needsPurchaseForLongView(.subscribed))
+    }
+
     func testOnlyExpiredPausesOwnLedgers() {
         XCTAssertTrue(FullAccess.pausesOwnLedgers(.expired))
         XCTAssertFalse(FullAccess.pausesOwnLedgers(.unknown), "問不到照常同步")

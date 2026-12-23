@@ -27,6 +27,9 @@ public enum FullAccess {
         !isShared && status != .subscribed
     }
 
+    /// 看長期趨勢和年度回顧前要不要先訂閱。跟邀請一樣，確定訂閱中才直接進去。
+    public static func needsPurchaseForLongView(_ status: FullStatus) -> Bool { status != .subscribed }
+
     /// 自己開的共用帳本要不要先停。只有確定到期才停；沒訂過、問不到都照常同步。
     public static func pausesOwnLedgers(_ status: FullStatus) -> Bool { status == .expired }
 

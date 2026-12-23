@@ -14,6 +14,8 @@ public enum DemoData: String, CaseIterable, Sendable {
     case over
     /// 用了四個月，沒訂總預算，飲食、交通、居住、購物各訂一個（2026-12-15）。
     case byCategory
+    /// 記了一年多，看長期趨勢和年度回顧，要配 -today 2027-01-05（LongViewDemo.swift）。
+    case wholeYear
 
     public func transactions(today: String, days: Days) -> [Txn] {
         switch self {
@@ -23,6 +25,8 @@ public enum DemoData: String, CaseIterable, Sendable {
             return Self.history(today: today, days: days, skipping: nil)
         case .returning:
             return Self.history(today: today, days: days, skipping: 4...16)
+        case .wholeYear:
+            return Self.wholeYearRows(today: today, days: days)
         }
     }
 
@@ -30,7 +34,7 @@ public enum DemoData: String, CaseIterable, Sendable {
         let month = days.adding(months: -2, toMonthOf: today)
         let created = days.date(of: month) ?? Date()
         switch self {
-        case .fresh, .returning:
+        case .fresh, .returning, .wholeYear:
             return []
         case .steady:
             return [Budget(month: month, amount: 24000, createdAt: created)]
