@@ -27,7 +27,6 @@ final class FullVersion {
     @ObservationIgnored private var hasStarted = false
 
     var isOwned: Bool { status == .owned }
-    var showsAds: Bool { FullAccess.showsAds(status) }
 
     private init() {
         #if DEBUG

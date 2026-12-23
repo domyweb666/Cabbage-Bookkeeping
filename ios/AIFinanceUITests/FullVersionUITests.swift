@@ -190,15 +190,6 @@ final class FullVersionUITests: XCTestCase {
         shot("368-恢復購買-沒找到")
     }
 
-    /// 買了就沒有廣告的位置。沒買時廣告拿不拿得到看網路，那邊由 testAdBannerOnLedgerAndAnalysis 拍。
-    func testNoAdsWhenOwned() {
-        app.launchArguments += ["-fullVersion", "-showAds"]
-        app.launch()
-        XCTAssertTrue(app.buttons["menuButton"].waitForExistence(timeout: 60))
-        XCTAssertFalse(any("adBanner").waitForExistence(timeout: 15))
-        shot("369-買了沒有廣告")
-    }
-
     func testOfferDarkAndLargeText() {
         openOffer(["-forceDark", "-storeDemo", "failed", "-UIPreferredContentSizeCategoryName",
                    "UICTContentSizeCategoryAccessibilityL"])

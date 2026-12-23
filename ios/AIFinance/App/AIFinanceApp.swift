@@ -45,8 +45,8 @@ struct AIFinanceApp: App {
             UpdateNoticeSetup.center.setLastOpenedVersionForTesting(version)
         }
         if config.wipe { try? store.wipe() }
-        // 廣告 SDK 先在背景準備，主畫面、分析頁的橫幅比較快出來。
-        Ads.start()
+        // 問 Apple 買了完整版沒有，也開始聽家長同意、退款這些晚到的結果。
+        FullVersion.shared.start()
         // 紀錄多的時候解全部資料要一段時間，放背景讀，主執行緒先把畫面畫出來（效能清單第 4 項）。
         _boot = State(initialValue: .loading(store))
     }

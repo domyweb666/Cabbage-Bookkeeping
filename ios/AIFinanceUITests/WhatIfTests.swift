@@ -144,7 +144,7 @@ final class WhatIfTests: XCTestCase {
         let entry = app.buttons["whatIfEntry"]
         XCTAssertTrue(entry.waitForExistence(timeout: 30))
         scrollTo(entry)
-        // 那一列壓在螢幕最下面時，點下去可能點到底部的廣告或提示條（大字時遇過），
+        // 那一列壓在螢幕最下面時，點下去可能點到底部的提示條（大字時遇過），
         // 所以先捲到螢幕上面三分之二再點。
         let limit = app.windows.firstMatch.frame.height * 0.66
         for _ in 0..<4 where entry.frame.maxY > limit { app.swipeUp(velocity: .slow) }

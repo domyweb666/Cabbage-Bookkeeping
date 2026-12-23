@@ -2,12 +2,6 @@ import FinanceCore
 import XCTest
 
 final class FullAccessTests: XCTestCase {
-    func testAdsOnlyWhenSurelyFree() {
-        XCTAssertTrue(FullAccess.showsAds(.free))
-        XCTAssertFalse(FullAccess.showsAds(.owned))
-        XCTAssertFalse(FullAccess.showsAds(.unknown), "還沒問到先不放廣告")
-    }
-
     func testInviteNeedsPurchaseOnlyForNewShare() {
         XCTAssertTrue(FullAccess.needsPurchaseToInvite(.free, isShared: false))
         XCTAssertTrue(FullAccess.needsPurchaseToInvite(.unknown, isShared: false))

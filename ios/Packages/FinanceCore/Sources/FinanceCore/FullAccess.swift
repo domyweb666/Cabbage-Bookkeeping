@@ -9,9 +9,6 @@ public enum FullStatus: Sendable, Equatable {
 
 /// 哪些事要完整版。只看狀態，不碰 StoreKit，畫面只問這裡的結果。
 public enum FullAccess {
-    /// 確定沒買才放廣告。還沒問到先不放，買過的人開 App 才不會閃一下廣告。
-    public static func showsAds(_ status: FullStatus) -> Bool { status == .free }
-
     /// 主人按「邀請一起記」前要不要先買。已經共用的那本不用：退款之後照樣能移出人、再邀請。
     public static func needsPurchaseToInvite(_ status: FullStatus, isShared: Bool) -> Bool {
         !isShared && status != .owned

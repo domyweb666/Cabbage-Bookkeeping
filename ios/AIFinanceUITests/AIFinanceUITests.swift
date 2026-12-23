@@ -502,7 +502,7 @@ final class AIFinanceUITests: XCTestCase {
         app.swipeUp()
         shot("14-分析-下半")
 
-        // 捲到最底：最後一張卡要整個露出來，不被廣告位蓋住。
+        // 捲到最底：最後一張卡要整個露出來，不被底部蓋住。
         for _ in 0..<4 { app.swipeUp() }
         Thread.sleep(forTimeInterval: 1)
         shot("97-分析-捲到底")
@@ -991,24 +991,5 @@ final class AIFinanceUITests: XCTestCase {
         cancelEntry()
         openAnalysis()
         shot("27-大字-分析")
-    }
-
-    // MARK: - 廣告
-
-    /// 帶 -showAds 才放廣告（Debug 版是 Google 的測試廣告）。CI 的網路不一定拿得到，拿不到就只拍沒有廣告的樣子，不算失敗。
-    func testAdBannerOnLedgerAndAnalysis() {
-        launch(demo: "steady", extra: ["-showAds"])
-        showLedger()
-        _ = any("adBanner").waitForExistence(timeout: 20)
-        Thread.sleep(forTimeInterval: 5)
-        shot("93-廣告-明細")
-        // 記一筆不放廣告。視窗蓋在明細上，底下明細的廣告還在畫面樹裡，所以用截圖看，不用 exists 判斷。
-        openEntry()
-        Thread.sleep(forTimeInterval: 3)
-        shot("95-廣告-記一筆沒有")
-        cancelEntry()
-        showTab("分析")
-        Thread.sleep(forTimeInterval: 8)
-        shot("94-廣告-分析")
     }
 }

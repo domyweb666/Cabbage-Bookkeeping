@@ -1,7 +1,7 @@
 name: 完整版快速檢查
 
 # 只給 work/full-version-1223 用，併 main 前刪掉。macos-26 的機器要排好幾小時，Intel 的比較快輪到。
-# 付費頁先跑，再跑其他和記帳；水族館那份在 ci.yml 跑過了。一次最多佔兩台機器。
+# 整輪畫面測試拆四份，一次最多佔三台機器。
 on:
   push:
     branches: [work/full-version-1223]
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-check-pay
+  group: full-check
   cancel-in-progress: true
 
 jobs:
@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 240
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         include:
           - part: 完整版
@@ -28,6 +28,29 @@ jobs:
             pick: >-
               -only-testing:AIFinanceUITests/FullVersionUITests
               -only-testing:AIFinanceUITests/SharedLedgerUITests
+          - part: 記帳
+            slug: entry
+            pick: >-
+              -only-testing:AIFinanceUITests/AIFinanceUITests
+          - part: 其他
+            slug: rest
+            pick: >-
+              -skip-testing:AIFinanceUITests/AIFinanceUITests
+              -skip-testing:AIFinanceUITests/AquariumDexTests
+              -skip-testing:AIFinanceUITests/AquariumFeelTests
+              -skip-testing:AIFinanceUITests/AquariumNightTests
+              -skip-testing:AIFinanceUITests/AquariumPlayedTests
+              -skip-testing:AIFinanceUITests/AquariumTests
+              -skip-testing:AIFinanceUITests/FullVersionUITests
+              -skip-testing:AIFinanceUITests/SharedLedgerUITests
+          - part: 水族館
+            slug: aquarium
+            pick: >-
+              -only-testing:AIFinanceUITests/AquariumDexTests
+              -only-testing:AIFinanceUITests/AquariumFeelTests
+              -only-testing:AIFinanceUITests/AquariumNightTests
+              -only-testing:AIFinanceUITests/AquariumPlayedTests
+              -only-testing:AIFinanceUITests/AquariumTests
     steps:
       - uses: actions/checkout@v4
 

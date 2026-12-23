@@ -4,7 +4,7 @@ import UIKit
 
 /// 主畫面（主畫面 B，多米 2026-12-15）：主畫面就是明細。
 /// 上面一條：左邊選單、中間月份（點了跳月曆查某一天）、右邊分析。下面是總額卡和每天的明細，
-/// 最下面浮著一顆「記一筆」，再下面是橫幅廣告。
+/// 最下面浮著一顆「記一筆」。
 /// 有兩本以上的帳時，上面那條下面多一顆換帳本；有在存錢時，總額卡下面多一條存錢。
 /// 水族館開著、這個月有訂預算時，總額卡下面再多一條小魚缸（HomeTanksStrip，多米 2026-12-20）。
 struct LedgerView: View {
@@ -71,20 +71,16 @@ struct LedgerView: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
-        // 最下面：提示條（刪一筆、改一筆後，含復原）、記一筆、橫幅廣告。
-        // 記一筆浮在廣告上面；後面一層往上淡出，清單捲到這裡看得出被蓋住，不會跟按鈕疊在一起。
+        // 最下面：提示條（刪一筆、改一筆後，含復原）、記一筆。
+        // 後面一層往上淡出，清單捲到這裡看得出被蓋住，不會跟按鈕疊在一起。
         // 清單會自己讓出這一塊的高度，最後一筆捲得到按鈕上面。
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Gap.group) {
-                VStack(spacing: Gap.group) {
-                    ToastSlot()
-                    EntryButton(action: onEntry)
-                }
-                .padding(.horizontal, Gap.screenMargin)
-                .padding(.top, Gap.group)
-                AdSlot()
+                ToastSlot()
+                EntryButton(action: onEntry)
             }
-            .padding(.bottom, Gap.group)
+            .padding(.horizontal, Gap.screenMargin)
+            .padding(.vertical, Gap.group)
             .background { EntryFade() }
         }
         .sheet(item: $editing) { EntrySheet(mode: .edit($0)) }

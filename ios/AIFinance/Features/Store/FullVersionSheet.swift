@@ -61,27 +61,18 @@ struct FullVersionSheet: View {
                 .foregroundStyle(Theme.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            // 圖示寬度不一樣，用格線排，兩行字才對得齊。
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Gap.group, verticalSpacing: Gap.group) {
-                line("person.2", Words.Store.share)
-                line("rectangle.slash", Words.Store.noAds)
+            HStack(alignment: .firstTextBaseline, spacing: Gap.group) {
+                Image(systemName: "person.2")
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+                Text(Words.Store.share)
+                    .foregroundStyle(Theme.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(Typo.body.font)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
-    }
-
-    private func line(_ icon: String, _ text: String) -> some View {
-        GridRow {
-            Image(systemName: icon)
-                .foregroundStyle(Theme.accent)
-                .gridColumnAlignment(.center)
-                .accessibilityHidden(true)
-            Text(text)
-                .foregroundStyle(Theme.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     private var actions: some View {
