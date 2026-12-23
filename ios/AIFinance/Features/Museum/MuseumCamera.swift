@@ -27,8 +27,8 @@ struct MuseumCamera: Equatable {
 
     /// 手指拖多少點。
     mutating func pan(_ dx: CGFloat, _ dy: CGFloat, halls: Int) {
-        let a = Float(dx) / zoom / 2.squareRoot()
-        let b = Float(dy) / zoom / Self.toward.y / 2.squareRoot()
+        let a = Float(dx) / zoom / Float(2).squareRoot()
+        let b = Float(dy) / zoom / Self.toward.y / Float(2).squareRoot()
         x = min(11, max(-8, x - a - b))
         z = min(6, max(-Float(halls) * Self.hallDepth - 5, z - b + a))
     }

@@ -17,7 +17,7 @@ struct MuseumSampleView: View {
     @State private var camera = MuseumCamera()
     @State private var hudBottom: CGFloat = 0
     @State private var dockHeight: CGFloat = 0
-    @State private var renderer = MuseumRenderer()
+    private static let shared = MuseumRenderer()
 
     private let isStill = ProcessInfo.processInfo.arguments.contains("-museumStill")
 
@@ -43,7 +43,7 @@ struct MuseumSampleView: View {
                     hall: hall, size: frame.size, top: frame.top, bottom: frame.bottom
                 )
                 ZStack(alignment: .top) {
-                    if let renderer {
+                    if let renderer = Self.shared {
                         MuseumCanvas(
                             renderer: renderer, camera: $camera, fit: home.zoom, isNight: scheme == .dark,
                             isMoving: !(isStill || reduceMotion)
