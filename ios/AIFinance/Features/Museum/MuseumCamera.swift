@@ -1,4 +1,5 @@
 import CoreGraphics
+import FinanceCore
 import simd
 
 /// 斜俯視的鏡頭，沒有遠近。數字照草稿 world.js 的 place、home、fit。
@@ -13,7 +14,9 @@ struct MuseumCamera: Equatable {
     static let right = simd_normalize(SIMD3<Float>(1, 0, -1))
     static let up = simd_normalize(simd_cross(toward, right))
     /// 一個館有多深。
-    static let hallDepth: Float = 11.4
+    static let hallDepth = Museum3DPlan.hallDepth
+    /// 最多幾館。
+    private static let mostHalls = 5
 
     private var target: SIMD3<Float> { SIMD3(x, 0.9, z) - Self.up * lift }
 
@@ -25,12 +28,18 @@ struct MuseumCamera: Equatable {
         )
     }
 
-    /// 手指拖多少點。
+    /// 主畫面的卡片：館占滿整張，標籤在別的地方。
+    static func card(hall: Int, size: CGSize) -> MuseumCamera {
+        MuseumCamera(x: -2.1, z: -Float(hall) * hallDepth - 2.2, zoom: Float(max(1, size.width / 13.5)), lift: 0)
+    }
+
+    /// 手指拖多少點。拖得到下一個還沒開的工地。
     mutating func pan(_ dx: CGFloat, _ dy: CGFloat, halls: Int) {
         let a = Float(dx) / zoom / Float(2).squareRoot()
         let b = Float(dy) / zoom / Self.toward.y / Float(2).squareRoot()
         x = min(11, max(-8, x - a - b))
-        z = min(6, max(-Float(halls) * Self.hallDepth - 5, z - b + a))
+        let last = Float(min(Self.mostHalls - 1, max(1, halls)))
+        z = min(6, max(-last * Self.hallDepth - 5, z - b + a))
     }
 
     /// 場景裡的一點在畫面上哪裡。
@@ -40,6 +49,13 @@ struct MuseumCamera: Equatable {
             x: size.width / 2 + CGFloat(simd_dot(from, Self.right) * zoom),
             y: size.height / 2 - CGFloat(simd_dot(from, Self.up) * zoom)
         )
+    }
+
+    /// 手指碰到的地方，從鏡頭往場景裡看的那條線從哪裡開始。方向是 -toward。
+    func start(of point: CGPoint, in size: CGSize) -> SIMD3<Float> {
+        let right = Float(point.x - size.width / 2) / zoom
+        let up = Float(size.height / 2 - point.y) / zoom
+        return target + Self.right * right + Self.up * up + Self.toward * 60
     }
 
     func matrix(size: CGSize) -> simd_float4x4 {

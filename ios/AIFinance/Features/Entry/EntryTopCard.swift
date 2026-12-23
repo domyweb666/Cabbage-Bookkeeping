@@ -4,7 +4,7 @@ import SwiftUI
 extension Theme.Part {
     /// 記一筆的內容比這個矮，喊價那一行就要跟別的地方借高度，數字鍵盤才不會被推出去。
     /// 算法：上緣 8＋白卡 106＋分類標題 44＋分類兩排加圓點 204＋日期 52＋鍵盤最矮 200 加上下 24＝638，
-    /// 再加喊價那一行 28 是 666，留一點給大一號的字。
+    /// 再加喊價那一行 28 是 666、水族館材料那一行 34 是 672，留一點給大一號的字。
     static let entrySnug: CGFloat = 680
 }
 
@@ -23,11 +23,13 @@ struct EntryTopCard: View {
     let onUndo: (Toast) -> Void
     /// 喊價那一組這週還剩多少（LedgerModel.bidLeft）。nil 不畫那一行。
     var bidLeft: Int?
-    /// 高度不夠：有喊價那一行時，別的地方擠一點，整張卡幾乎不長高。
+    /// 這一筆記下會拿到幾份水族館材料（LedgerModel.nextMuseumGain）。0 不畫那一行。跟喊價不會同時出現。
+    var materials = 0
+    /// 高度不夠：有喊價或材料那一行時，別的地方擠一點，整張卡幾乎不長高。
     var isSnug = false
 
     /// 真的有那一行、又沒位置，才擠。
-    private var isTight: Bool { isSnug && bidLeft != nil }
+    private var isTight: Bool { isSnug && (bidLeft != nil || materials > 0) }
 
     private var isTyping: Bool { noteFocused.wrappedValue }
 
@@ -35,9 +37,12 @@ struct EntryTopCard: View {
         VStack(spacing: 0) {
             amountRow
                 .overlay { savedNotice }
-            // 有喊價那一行時，色帶自己就把上下隔開了，不再疊一條線。
+            // 有喊價或材料那一行時，色帶自己就把上下隔開了，不再疊一條線。
             if let bidLeft {
                 bidLine(bidLeft)
+            } else if materials > 0 {
+                MuseumEntryLine(count: materials, category: category, isTight: isTight)
+                    .transition(.opacity)
             } else {
                 RowDivider()
                     .padding(.horizontal, Gap.cardPad)

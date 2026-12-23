@@ -9,6 +9,7 @@ final class AquariumNightTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast", "-today", "2026-11-25",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
             "-noAutoEntry", "-aquarium",

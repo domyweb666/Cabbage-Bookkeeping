@@ -1,0 +1,323 @@
+import Foundation
+
+/// 一缸：造景、玻璃和游來游去的魚。照草稿 world.js 的 stock、spot、swim，座標從缸底中間算。
+public final class Museum3DTank {
+    /// 這缸長什麼樣子。跟這個一樣就不用重組，只換魚。
+    struct Shape: Equatable {
+        let kind: MuseumKind
+        let level: Int
+        let isBack: Bool
+        let hasShip: Bool
+        let isFlipped: Bool
+    }
+
+    /// 一條魚。
+    struct Swimmer {
+        let id: String
+        let body: Museum3DModel.Body
+        let little: Museum3DModel.Little?
+        let ext: SIMD4<Float>
+        var dice: Museum3DDice
+        var at = SIMD3<Float>(0, 0, 0)
+        var to = SIMD3<Float>(0, 0, 0)
+        var angle: Float
+        var speed: Float = 0.3
+        var rise: Float = 0
+        var tilt: Float = 0
+        var age: Float = 0
+        var rest: Float = 0
+        /// 每條魚錯開一點。
+        let shift: Float
+        var phase: Float
+        var swing: Float = 0.45
+    }
+
+    /// 蓋好、變大時長出來要幾秒。
+    private static let growing: Float = 0.48
+    private static let floor: Float = 0.15
+    /// 剛擺好先在心裡游一下，停住的畫面才不會有魚插在石頭裡。
+    private static let warmUp = 60
+
+    let shape: Shape
+    let size: SIMD3<Float>
+    private let model: Museum3DModel
+    private let site: Int
+    private let decor: Museum3DModel.Bump?
+    private let ship: Museum3DModel.Bump?
+    private(set) var parts: [Museum3DItem] = []
+    private(set) var swimmers: [Swimmer] = []
+    private var hatched = 0
+    private var age = Museum3DTank.growing
+    private var time: Float = 0
+
+    static func shape(of tank: MuseumTank, site: Int) -> Shape {
+        // 同一種缸隔一個位置就左右翻過來，看起來才不會一模一樣。
+        Shape(
+            kind: tank.kind, level: Museum3DPlan.level(tank), isBack: Museum3DPlan.isBack(site),
+            hasShip: tank.hasShip, isFlipped: site % 4 >= 2
+        )
+    }
+
+    public init(_ tank: MuseumTank, site: Int, model: Museum3DModel) {
+        let shape = Self.shape(of: tank, site: site)
+        self.shape = shape
+        self.site = site
+        self.model = model
+        size = Museum3DPlan.sizes[shape.level]
+        let key = "\(shape.level)/\(shape.isBack ? "back" : "front")"
+        let tankKey = "tank/\(shape.kind.rawValue)/\(key)"
+        decor = model.bumps[tankKey]
+        ship = shape.hasShip ? model.bumps["ship/\(key)"] : nil
+        let mirror = Museum3DMatrix.grow(SIMD3(-1, 1, 1))
+        parts = (model.groups[tankKey] ?? []).map { part in
+            // 只有造景要翻，框和玻璃本來就對稱。
+            let flips = shape.isFlipped && part.kind == .lit && part.role != .trim
+            var item = Museum3DItem(part, at: flips ? mirror : .identity)
+            item.isFlipped = flips
+            return item
+        }
+        if shape.hasShip {
+            parts += (model.groups["ship/\(key)"] ?? []).map { Museum3DItem($0, at: .identity) }
+        }
+        stock(tank.fish)
+        for _ in 0..<Self.warmUp { swim(0.05) }
+    }
+
+    /// 重新長出來。
+    func grow() { age = 0 }
+    /// 不長了，直接是蓋好的樣子。
+    func settle() { age = Self.growing }
+
+    /// 現在多高，長的時候會彈一下。
+    var rise: Float {
+        guard age < Self.growing else { return 1 }
+        let a = age / Self.growing - 1
+        return max(0.02, 1 + 2.1 * a * a * a + 1.1 * a * a)
+    }
+
+    // MARK: 魚
+
+    /// 換成這幾條。本來就在的留在原來的地方，順序照存檔。
+    public func stock(_ ids: [String]) {
+        guard ids != swimmers.map(\.id) else { return }
+        var left = swimmers
+        var made: [Swimmer] = []
+        for id in ids {
+            if let index = left.firstIndex(where: { $0.id == id }) {
+                made.append(left.remove(at: index))
+            } else if let fish = hatch(id) {
+                made.append(fish)
+            }
+        }
+        swimmers = made
+    }
+
+    private func hatch(_ id: String) -> Swimmer? {
+        let little = model.little[id]
+        // 比這一版新的存檔可能有不認得的魚，不畫。
+        guard let body = model.fish[id] ?? little.flatMap({ model.bodies[$0.body] }) else { return nil }
+        hatched += 1
+        var dice = Museum3DDice(site * 131 + hatched * 977 + 7)
+        let tall = little?.tall ?? 1
+        let wide = little?.wide ?? 1
+        let ext: SIMD4<Float> = body.ext * SIMD4<Float>(1, wide, tall, tall)
+        let angle = dice.roll(0, 6.3), shift = dice.roll(0, 9), phase = dice.roll(0, 6.28)
+        var fish = Swimmer(
+            id: id, body: body, little: little, ext: ext, dice: dice, angle: angle, shift: shift, phase: phase
+        )
+        fish.at = goal(&fish, isFirst: true)
+        fish.to = goal(&fish, isFirst: false)
+        return fish
+    }
+
+    /// 缸底最高到哪裡。
+    private func top(_ x: Float, _ z: Float) -> Float {
+        func look(_ bump: Museum3DModel.Bump?, _ x: Float) -> Float {
+            guard let bump else { return Self.floor }
+            let column = min(bump.nx - 1, max(0, Int(((x + size.x / 2) / 0.12).rounded(.down))))
+            let row = min(bump.nz - 1, max(0, Int(((z + size.z / 2) / 0.12).rounded(.down))))
+            return bump.tops[row * bump.nx + column]
+        }
+        return max(look(decor, shape.isFlipped ? -x : x), look(ship, x))
+    }
+
+    /// 魚在這裡、朝這邊的時候，身體底下最高的東西。
+    private func under(_ fish: Swimmer, _ x: Float, _ z: Float, _ angle: Float) -> Float {
+        let dx = cos(angle) * fish.ext.x * 0.75, dz = sin(angle) * fish.ext.x * 0.75
+        return max(top(x, z), top(x + dx, z - dz), top(x - dx, z + dz))
+    }
+
+    private func ceiling(_ fish: Swimmer) -> Float { size.y - 0.16 - fish.ext.w }
+
+    /// 挑下一個要去的地方，路上不要撞到石頭。
+    private func goal(_ fish: inout Swimmer, isFirst: Bool) -> SIMD3<Float> {
+        let crawls = fish.body.crawls
+        let edge = (crawls ? fish.ext.x : min(fish.ext.x, size.z * 0.36)) + 0.05
+        let high = ceiling(fish)
+        var best = SIMD3<Float>(0, crawls ? 0.16 : high, 0)
+        var least = Float.infinity
+        for _ in 0..<16 where least > 0 {
+            let x = fish.dice.roll(edge - size.x / 2, size.x / 2 - edge)
+            let z = fish.dice.roll(edge - size.z / 2, size.z / 2 - edge)
+            let from = isFirst ? SIMD3(x, 0, z) : fish.at
+            let angle = atan2(from.z - z, x - from.x)
+            var last: Float = 0
+            var sum: Float = 0
+            for step in 0...5 {
+                let k = Float(step) / 5
+                let y = under(fish, from.x + (x - from.x) * k, from.z + (z - from.z) * k, angle)
+                let room = crawls ? 0.3 - y : high - fish.ext.z - y
+                if step > 1 || isFirst { sum += max(0, -room) }
+                last = y
+            }
+            if sum < least {
+                least = sum
+                let y = crawls ? 0.16 : fish.dice.roll(max(0.3, last + 0.05) + fish.ext.z, high)
+                best = SIMD3(x, crawls ? y : min(y, high), z)
+            }
+        }
+        return best
+    }
+
+    /// 過 dt 秒。
+    public func step(_ dt: Float) {
+        age = min(Self.growing, age + dt)
+        swim(dt)
+    }
+
+    private func swim(_ dt: Float) {
+        time += dt
+        for index in swimmers.indices {
+            var fish = swimmers[index]
+            head(&fish, dt)
+            if !fish.body.crawls { giveWay(&fish, index, dt) }
+            stayInside(&fish)
+            if !fish.body.crawls { dive(&fish, dt) }
+            beat(&fish, dt)
+            swimmers[index] = fish
+        }
+    }
+
+    /// 轉向、往前。
+    private func head(_ fish: inout Swimmer, _ dt: Float) {
+        let crawls = fish.body.crawls
+        let dx = fish.to.x - fish.at.x, dz = fish.to.z - fish.at.z
+        fish.age += dt
+        if (dx * dx + dz * dz).squareRoot() < 0.25 || fish.age > 14 {
+            fish.to = goal(&fish, isFirst: false)
+            fish.age = 0
+            fish.rest = fish.dice.roll(0, crawls ? 5 : 1.2)
+        }
+        fish.rest = max(0, fish.rest - dt)
+        let turn = museum3DTurn(from: fish.angle, to: atan2(-dz, dx))
+        fish.angle += turn * min(1, dt * 1.7)
+        var want: Float = crawls ? 0.07 : 0.38
+        if fish.rest > 0 { want *= 0.25 }
+        if abs(turn) > 1.2 { want *= 0.45 }
+        fish.speed += (want - fish.speed) * min(1, dt * 2)
+        fish.at.x += cos(fish.angle) * fish.speed * dt
+        fish.at.z -= sin(fish.angle) * fish.speed * dt
+    }
+
+    /// 靠太近就讓開。
+    private func giveWay(_ fish: inout Swimmer, _ index: Int, _ dt: Float) {
+        for other in swimmers.indices where other != index {
+            let away = fish.at - swimmers[other].at
+            let far = max(1e-3, (away * away).sum().squareRoot())
+            let near = (fish.ext.x + swimmers[other].ext.x) * 0.95
+            guard far < near else { continue }
+            let push: Float = (near - far) / near * dt * 0.8
+            fish.at += away * (push / far)
+        }
+    }
+
+    /// 頭尾、尾巴都算進去，離玻璃一點點就停。
+    private func stayInside(_ fish: inout Swimmer) {
+        let c = abs(cos(fish.angle)), s = abs(sin(fish.angle))
+        let long: Float = c * fish.ext.x + s * fish.ext.y + 0.07
+        let wide: Float = s * fish.ext.x + c * fish.ext.y + 0.07
+        let x = max(0, size.x / 2 - long)
+        let z = max(0, size.z / 2 - wide)
+        fish.at.x = min(x, max(-x, fish.at.x))
+        fish.at.z = min(z, max(-z, fish.at.z))
+    }
+
+    /// 上上下下，繞過石頭。
+    private func dive(_ fish: inout Swimmer, _ dt: Float) {
+        let aheadX: Float = fish.at.x + cos(fish.angle) * 0.3
+        let aheadZ: Float = fish.at.z - sin(fish.angle) * 0.3
+        let ground = max(under(fish, fish.at.x, fish.at.z, fish.angle), under(fish, aheadX, aheadZ, fish.angle))
+        let low = ground + 0.05 + fish.ext.z, high = ceiling(fish)
+        let gap = min(high, max(fish.to.y, low)) - fish.at.y
+        let want = max(-0.16, min(low > fish.at.y ? 0.45 : 0.16, gap * 0.9))
+        fish.rise += (want - fish.rise) * min(1, dt * 3)
+        fish.at.y = min(high, fish.at.y + fish.rise * dt)
+        fish.tilt = max(-0.3, min(0.3, fish.rise * 1.3))
+    }
+
+    /// 擺尾。creatures.js 的 swim。
+    private func beat(_ fish: inout Swimmer, _ dt: Float) {
+        fish.swing += (min(1, 0.35 + fish.speed * 1.6) - fish.swing) * min(1, dt * 5)
+        fish.phase += dt * (3.2 + 8 * fish.swing) * fish.body.rate
+    }
+
+    // MARK: 給人畫
+
+    func place(of fish: Swimmer) -> Museum3DMatrix {
+        var at = fish.at
+        if !fish.body.crawls { at.y += sin(time * 0.9 + fish.shift) * 0.03 }
+        let tall = fish.little?.tall ?? 1, wide = fish.little?.wide ?? 1
+        let size: SIMD3<Float> = SIMD3<Float>(1, tall, wide) * fish.body.scale
+        return Museum3DMatrix.move(at).then(.turn(y: fish.angle)).then(.turn(z: fish.tilt)).then(.grow(size))
+    }
+
+    /// 魚。順序跟 swimmers 一樣。
+    func fishItems(at place: Museum3DMatrix) -> [Museum3DItem] {
+        swimmers.map { fish in
+            var part = Museum3DModel.Part(mesh: fish.body.mesh)
+            var fin = SIMD4<Float>(0, 0, 0, 0), tip = fin
+            if let little = fish.little, model.fish[fish.id] == nil {
+                part.a = SIMD4(little.back.x, little.back.y, little.back.z, part.a.w)
+                part.b = SIMD4(little.belly.x, little.belly.y, little.belly.z, part.b.w)
+                fin = little.fin
+                tip = little.tip
+            }
+            var item = Museum3DItem(part, at: place * self.place(of: fish))
+            item.fin = fin
+            item.tip = tip
+            let much = fish.body.amp * (0.45 + 0.55 * fish.swing)
+            let slow = fish.phase * (fish.body.flaps || fish.body.crawls ? 1 : 0.6)
+            // 爬的停下來時腳幾乎不動。海星、海龜另外算。
+            var flap: Float = 1
+            if fish.id == "D04" { flap = 0.55 + 0.45 * fish.swing }
+            if fish.body.crawls, fish.id != "F03" { flap = 0.08 + 0.92 * fish.swing }
+            item.wave = SIMD4(
+                much * cos(fish.phase), much * sin(fish.phase), flap * sin(slow), flap * cos(slow)
+            )
+            return item
+        }
+    }
+
+    /// 一條魚的中間和一半多長，看魚頁拿來對鏡頭、算點到誰。
+    public struct Seen: Sendable {
+        /// 第幾條，跟存檔的順序一樣。
+        public let index: Int
+        public let at: SIMD3<Float>
+        public let reach: Float
+    }
+
+    /// 認不得的魚沒有畫，所以順序要對回存檔。
+    public func seen(_ ids: [String]) -> [Seen] {
+        var next = 0
+        return ids.enumerated().compactMap { index, id in
+            guard swimmers.indices.contains(next), swimmers[next].id == id else { return nil }
+            defer { next += 1 }
+            return Seen(index: index, at: swimmers[next].at, reach: swimmers[next].ext.x)
+        }
+    }
+
+    /// 看魚頁：缸放在正中間。白框那些不畫。
+    public func lookItems() -> [Museum3DItem] {
+        parts.filter { $0.part.role != .trim } + fishItems(at: .identity)
+    }
+}

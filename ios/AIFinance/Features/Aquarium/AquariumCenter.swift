@@ -19,8 +19,8 @@ final class AquariumCenter {
 
     private init() {}
 
-    /// 有魚來過、還沒看是誰。
-    var hasFresh: Bool { !(model?.aquarium.guests.isEmpty ?? true) }
+    /// 有魚來過、還沒看是誰。經營水族館沒有這件事。
+    var hasFresh: Bool { !MuseumLayer.isOn && !(model?.aquarium.guests.isEmpty ?? true) }
 
     // MARK: - 什麼時候算
 
@@ -52,8 +52,14 @@ final class AquariumCenter {
 
     /// 算一次：上次有飼料那晚誰來過、今天有記帳就有飼料、更新深度。
     /// 水族館關著、還沒開始、資料讀不出來都不算。
+    /// 經營水族館只做換存檔、換日、補今天的材料，沒開始過的人也從這裡開館。
     func check() {
-        guard GameLayer.isOn, let model, !model.loadFailed, model.aquarium.hasStarted else { return }
+        guard GameLayer.isOn, let model, !model.loadFailed else { return }
+        if MuseumLayer.isOn {
+            model.tickMuseum()
+            return
+        }
+        guard model.aquarium.hasStarted else { return }
         let counted = model.countAquarium()
         if counted != snapshot { snapshot = counted }
         model.tickAquarium(counted)

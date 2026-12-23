@@ -51,6 +51,8 @@ struct EntrySheet: View {
     @FocusState private var noteFocused: Bool
     /// 沒開系統鍵盤時內容區有多高。打備註時照這個高度排，版面才不會被鍵盤擠（pinnedContent）。
     @State private var layoutHeight: CGFloat?
+    /// 按下「記下」那一刻的材料份數。視窗正在收的時候照這個畫，才不會跳成下一筆的份數。
+    @State private var savedMaterials: Int?
 
     private static let contentID = "entryContent"
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
@@ -195,11 +197,12 @@ struct EntrySheet: View {
     /// 由上到下：白卡（金額、備註）、打備註時的建議、分類、日期和連續記帳、數字鍵盤。
     private var content: some View {
         let bidLeft: Int? = self.bidLeft
+        let materials: Int = self.materials
         return VStack(spacing: 0) {
             EntryTopCard(
                 category: model.book.find(categoryId), amount: pad.value, note: $note,
                 noteFocused: $noteFocused, justSaved: justSaved, onUndo: { model.undo($0) },
-                bidLeft: bidLeft, isSnug: isSnug
+                bidLeft: bidLeft, materials: materials, isSnug: isSnug
             )
             .padding(.horizontal, Gap.screenMargin)
             .padding(.top, Gap.item)
@@ -219,7 +222,8 @@ struct EntrySheet: View {
                 CategoryPager(
                     categories: model.book.choices(type, keeping: original?.categoryId),
                     selection: $categoryId,
-                    resetKey: "\(savedCount)-\(type)"
+                    resetKey: "\(savedCount)-\(type)",
+                    showsMaterials: materials > 0
                 )
                 .padding(.horizontal, Gap.screenMargin)
                 // 系統鍵盤蓋著一部分格子，一滑格子就收鍵盤。
@@ -235,12 +239,13 @@ struct EntrySheet: View {
             }
             Keypad(pad: $pad, canSave: canSave, onSave: save)
                 .padding(.horizontal, Gap.screenMargin)
-                .padding(.vertical, isSnug && bidLeft != nil ? Gap.item : Gap.group)
+                .padding(.vertical, isSnug && (bidLeft != nil || materials > 0) ? Gap.item : Gap.group)
                 // 先分給數字鍵盤（最高一鍵 60），剩下的才給中間的空白。
                 .layoutPriority(1)
         }
         .animation(reduceMotion ? nil : Motion.change, value: showsSuggestions)
         .animation(reduceMotion ? nil : Motion.change, value: bidLeft != nil)
+        .animation(reduceMotion ? nil : Motion.change, value: materials > 0)
     }
 
     /// 系統鍵盤不推版面，直接蓋住下半部（數字鍵盤、日期、一部分分類格）；備註欄在最上面，蓋不到。
@@ -357,9 +362,9 @@ struct EntrySheet: View {
                     if categoryId != category.id { Haptics.selected() }
                     categoryId = category.id
                 }
-                .accessibilityLabel(category.name)
                 .accessibilityAddTraits(category.id == categoryId ? .isSelected : [])
                 .accessibilityIdentifier("category_\(category.name)")
+                .modifier(MuseumCategoryBadge(category: category, shows: materials > 0))
             }
         }
         .padding(Gap.group)
@@ -406,9 +411,15 @@ struct EntrySheet: View {
     }
 }
 
-// MARK: - 每週喊價那一行
+// MARK: - 每週喊價、水族館材料那一行
 
 extension EntrySheet {
+    /// 記下這一筆會拿到幾份水族館材料。改一筆、今天拿滿了、水族館關著都是 0，那一行不出現。
+    private var materials: Int {
+        guard original == nil else { return 0 }
+        return savedMaterials ?? model.nextMuseumGain
+    }
+
     /// 記下這一筆之後，喊價的那一組這週還剩多少。跟喊價無關就是 nil。
     private var bidLeft: Int? {
         model.bidLeft(
@@ -457,8 +468,10 @@ extension EntrySheet {
 
     private func save() {
         guard let fields = form.fields else { return }
+        savedMaterials = materials
         let done = original.map { model.update($0, with: fields) } ?? model.add(fields, to: ledgerId)
         guard done else {
+            savedMaterials = nil
             saveFailed = true
             return
         }
@@ -477,6 +490,7 @@ extension EntrySheet {
     /// 連續記帳：留在這一頁，清成下一筆。日期和支出收入留著，其他清掉（規則在 EntryForm.next）。
     private func startNext() {
         let next = form.next()
+        savedMaterials = nil
         savedToast = model.toast?.id
         invoice = nil
         noteFocused = false

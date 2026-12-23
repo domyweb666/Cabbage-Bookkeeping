@@ -17,6 +17,7 @@ final class ReconcileTests: XCTestCase {
         app = XCUIApplication()
         // 水族館在畫面測試預設不出現，要看珍珠和設定頁的開關帶 -aquarium。
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast", "-today", "2026-11-25",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
             "-noAutoEntry",

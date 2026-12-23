@@ -8,6 +8,7 @@ final class WeeklyBidUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast", "-noAutoEntry",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
         ]

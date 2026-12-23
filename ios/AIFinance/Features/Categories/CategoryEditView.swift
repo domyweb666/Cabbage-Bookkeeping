@@ -18,7 +18,7 @@ struct CategoryEditView: View {
     private let target: CategoryTarget
     @State private var name: String
     @State private var icon: String
-    /// 每週喊價算在哪一組。nil 是不算。
+    /// 算在哪一類，拿那一類的水族館材料。nil 是都不是（拿自選材料）。
     @State private var bidGroup: WeeklyBidGroup?
     @AppStorage(GameLayer.storageKey) private var aquariumOn = true
     @State private var saveFailed = false
@@ -60,7 +60,7 @@ struct CategoryEditView: View {
 
     private var isCustom: Bool { categoryID.map { model.book.isCustom($0) } ?? false }
 
-    /// 內建分類本來就有組，不用選。收入不能喊價；水族館關著時也不出現。
+    /// 內建分類本來就有，不用選。收入固定拿自選材料；水族館關著時也不出現。
     private var showsBidGroup: Bool {
         GameLayer.shows(aquariumOn) && target.kind == .expense && (target.category == nil || isCustom)
     }
@@ -133,11 +133,11 @@ struct CategoryEditView: View {
         }
     }
 
-    /// 每週喊價時，記在這一類的錢算進哪一組。
+    /// 記在這一類時拿哪一種水族館材料。
     private var bidGroupSection: some View {
         Section {
-            Picker(Words.Bid.categoryGroup, selection: $bidGroup) {
-                Text(Words.Bid.categoryNone).tag(WeeklyBidGroup?.none)
+            Picker(Words.MuseumHome.categoryGroup, selection: $bidGroup) {
+                Text(Words.MuseumHome.categoryNone).tag(WeeklyBidGroup?.none)
                 ForEach(WeeklyBidGroup.allCases, id: \.self) { group in
                     Text(Words.Bid.name(group)).tag(WeeklyBidGroup?.some(group))
                 }
@@ -146,7 +146,7 @@ struct CategoryEditView: View {
             .font(Typo.body.font)
             .accessibilityIdentifier("categoryBidGroup")
         } footer: {
-            Text(Words.Bid.categoryNote)
+            Text(Words.MuseumHome.categoryNote)
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
         }

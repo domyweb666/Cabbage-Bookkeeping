@@ -27,9 +27,9 @@ extension Theme.Part {
 
 extension LedgerModel {
     /// 主畫面要畫的缸：這個月有訂預算的，最多四缸。
-    /// 水族館關著、一缸預算都沒訂，就是空的，那一條整個不出現，手感也照關掉的樣子。
+    /// 水族館關著、換成經營水族館了、一缸預算都沒訂，就是空的，那一條整個不出現，手感也照關掉的樣子。
     func stripTanks(on aquariumOn: Bool) -> [TankStatus] {
-        guard GameLayer.shows(aquariumOn), !loadFailed else { return [] }
+        guard GameLayer.shows(aquariumOn), !MuseumLayer.isOn, !loadFailed else { return [] }
         return Tanks.daily(report: report(month: today)).filter { $0.hasBudget }
     }
 

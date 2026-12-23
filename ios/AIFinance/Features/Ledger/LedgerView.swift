@@ -5,7 +5,8 @@ import UIKit
 /// 主畫面（主畫面 B，多米 2026-12-15）：主畫面就是明細。
 /// 上面一條：左邊選單、中間月份（點了跳月曆查某一天）、右邊分析。下面是總額卡和每天的明細，
 /// 最下面浮著一顆「記一筆」，再下面是橫幅廣告。
-/// 兩本以上的帳多一顆換帳本；總額卡下面依序是喊價（BidHomeSlot）、小魚缸（HomeTanksStrip）、存錢，有才出現。
+/// 兩本以上的帳多一顆換帳本；總額卡下面依序是水族館卡片和月結（MuseumHomeSlot）、存錢、「今天沒花錢」，有才出現。
+/// 喊價（BidHomeSlot）、小魚缸（HomeTanksStrip）是舊的水族館，帶 -oldAquarium 才有。
 struct LedgerView: View {
     @Environment(LedgerModel.self) private var model
 
@@ -35,6 +36,8 @@ struct LedgerView: View {
     @State private var showSavings = false
     @State private var showDayLookup = false
     @State private var bidSheet: BidSheetKind?
+    /// 正在月結哪個月。視窗掛在整頁上（museumHome），結完那一列不見了視窗還在。
+    @State private var closingMonth: MonthCloseTarget?
     /// 剛左滑刪掉、還在揉的那幾筆（刪之前的樣子）。資料當下就刪了、提示條也出來了；
     /// 清單多畫它們一下，揉完才拿掉（揉掉紙條，多米 2026-12-20 手感）。
     @State private var crumpling: [UUID: Txn] = [:]
@@ -49,23 +52,15 @@ struct LedgerView: View {
             } else {
                 // 最後一筆左滑刪掉時，等它揉完才換成空的樣子。
                 if model.isEmpty, crumpling.isEmpty {
-                    summary
-                        .card()
-                        .padding(.horizontal, Gap.screenMargin)
-                    BidHomeSlot(.page, sheet: $bidSheet, onAquarium: onAquarium)
-                    if !tanks.isEmpty {
-                        tanksStrip
-                            .card()
-                            .padding(.horizontal, Gap.screenMargin)
-                            .padding(.top, Gap.group)
+                    if MuseumLayer.shows(aquariumOn) {
+                        // 多了一張水族館卡片，小手機、字放大時一頁放不下，要能捲。
+                        ScrollView {
+                            VStack(spacing: 0) { emptyPage }
+                                .padding(.bottom, Gap.section)
+                        }
+                    } else {
+                        emptyPage
                     }
-                    if let progress = model.savings {
-                        SavingsBar(progress: progress) { showSavings = true }
-                            .card()
-                            .padding(.horizontal, Gap.screenMargin)
-                            .padding(.top, Gap.group)
-                    }
-                    EmptyMessage(title: Words.Ledger.emptyTitle, message: Words.Ledger.emptyMessage)
                 } else {
                     list
                 }
@@ -94,6 +89,35 @@ struct LedgerView: View {
         .sheet(isPresented: $showSavings) { savingsSheet }
         .sheet(isPresented: $showDayLookup) { DayLookupSheet() }
         .bidSheets($bidSheet)
+        .museumHome(closing: $closingMonth, onAquarium: onAquarium)
+    }
+
+    /// 一筆紀錄都沒有時，由上到下。
+    @ViewBuilder
+    private var emptyPage: some View {
+        summary
+            .card()
+            .padding(.horizontal, Gap.screenMargin)
+        BidHomeSlot(.page, sheet: $bidSheet, onAquarium: onAquarium)
+        if !tanks.isEmpty {
+            tanksStrip
+                .card()
+                .padding(.horizontal, Gap.screenMargin)
+                .padding(.top, Gap.group)
+        }
+        MuseumHomeSlot(place: .page, closing: $closingMonth, onAquarium: onAquarium)
+        if let progress = model.savings {
+            SavingsBar(progress: progress) { showSavings = true }
+                .card()
+                .padding(.horizontal, Gap.screenMargin)
+                .padding(.top, Gap.group)
+        }
+        MuseumNoSpendSlot(place: .page)
+        // 按過「今天沒花錢」就不再叫人記一筆（草稿 B）。
+        if !MuseumLayer.shows(aquariumOn) || model.museumNoSpend != .done {
+            EmptyMessage(title: Words.Ledger.emptyTitle, message: Words.Ledger.emptyMessage)
+                .padding(.top, MuseumLayer.shows(aquariumOn) ? Gap.section : 0)
+        }
     }
 
     /// 上面那條固定不捲，總額那張卡跟著清單捲。兩本以上時下面多一顆換帳本。
@@ -222,6 +246,7 @@ struct LedgerView: View {
                 }
                 .listSectionSpacing(Gap.group)
             }
+            MuseumHomeSlot(place: .list, closing: $closingMonth, onAquarium: onAquarium)
             if let progress = model.savings {
                 Section {
                     SavingsBar(progress: progress) { showSavings = true }
@@ -231,6 +256,7 @@ struct LedgerView: View {
                 }
                 .listSectionSpacing(Gap.group)
             }
+            MuseumNoSpendSlot(place: .list)
             ForEach(sections) { section in
                 Section {
                     ForEach(section.items) { item in

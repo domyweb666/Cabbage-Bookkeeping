@@ -1,7 +1,8 @@
 #if DEBUG
+import FinanceCore
 import SwiftUI
 
-/// 樣張：C 館，示範的第 33 天。只給多米看畫風，數字和字都是照草稿抄的，沒有接存檔。
+/// 樣張：C 館，示範的第 33 天（MuseumDemo.mid）。只給多米看畫風，上下兩張卡片的數字和字照草稿抄，沒有接存檔。
 /// 帶 -museumSample 0（淺海館）或 1（珊瑚館）打開，Debug 版才有。多加 -museumStill 停住不動。
 struct MuseumSampleView: View {
     /// 啟動參數有帶才是樣張。
@@ -17,7 +18,10 @@ struct MuseumSampleView: View {
     @State private var camera = MuseumCamera()
     @State private var hudBottom: CGFloat = 0
     @State private var dockHeight: CGFloat = 0
-    private static let shared = MuseumRenderer()
+    private static let state: MuseumState = {
+        let content = MuseumDemo.mid.content(today: MuseumDemo.today, days: Days.local)
+        return content.state.museum ?? MuseumState()
+    }()
 
     private let isStill = ProcessInfo.processInfo.arguments.contains("-museumStill")
 
@@ -43,12 +47,12 @@ struct MuseumSampleView: View {
                     hall: hall, size: frame.size, top: frame.top, bottom: frame.bottom
                 )
                 ZStack(alignment: .top) {
-                    if let renderer = Self.shared {
+                    if MuseumScene.isAvailable {
                         MuseumCanvas(
-                            renderer: renderer, camera: $camera, fit: home.zoom, isNight: scheme == .dark,
-                            isMoving: !(isStill || reduceMotion)
+                            state: Self.state, camera: $camera, fit: home.zoom, isNight: scheme == .dark,
+                            isMoving: !(isStill || reduceMotion), onTap: { _ in }
                         )
-                        labels(renderer, size: screen.size)
+                        labels(size: screen.size)
                     } else {
                         Text("這台裝置開不了立體畫面").frame(maxHeight: .infinity)
                     }
@@ -76,32 +80,33 @@ struct MuseumSampleView: View {
         var isStar = false
     }
 
-    private static let tags: [[Tag]] = [
-        [
-            Tag(text: "海藻林", popularity: 12), Tag(text: "岩礁", popularity: 6), Tag(text: "海藻林", popularity: 6),
-            Tag(text: "珊瑚礁", popularity: 6), Tag(text: "海藻林", popularity: 6), Tag(text: "岩礁", popularity: 5),
-        ],
-        [
-            Tag(text: "岩礁", popularity: 5, isStar: true), Tag(text: "海藻林", popularity: 5),
-            Tag(text: "蓋一缸"), Tag(text: "蓋一缸"), Tag(text: "蓋一缸"), Tag(text: "蓋一缸"),
-        ],
-    ]
+    private static let spots = MuseumScene.spots(state)
 
-    private func labels(_ renderer: MuseumRenderer, size: CGSize) -> some View {
-        let sites = renderer.pack.sites
+    /// 照缸位的編號排，跟 spots 一樣多。
+    private static let tags: [Tag] = {
+        let each = MuseumIncome.popularities(state)
+        return state.sites.enumerated().map { site, tank in
+            guard let tank else { return Tag(text: "蓋一缸") }
+            return Tag(text: Words.Museum.tank(tank.kind), popularity: each[site], isStar: site == state.star)
+        }
+    }()
+
+    private func labels(size: CGSize) -> some View {
+        let sites = Self.spots
+        let first = min(hall, Self.state.halls - 1) * 6
         return PinnedLayout {
             ForEach(0..<6, id: \.self) { index in
-                let site = sites[hall * 6 + index]
-                let tag = Self.tags[hall][index]
+                let site = sites[first + index]
+                let tag = Self.tags[first + index]
                 pill(tag)
                     .layoutValue(key: PinnedPoint.self, value: camera.place(
-                        site.tank
+                        site.hasTank
                             ? SIMD3(site.x + site.w * 0.22, 0, site.z + site.d / 2)
                             : SIMD3(site.x, 0.05, site.z),
                         in: size
                     ))
-                if index < 5, site.tank, sites[hall * 6 + index + 1].tank {
-                    let next = sites[hall * 6 + index + 1]
+                if index < 5, site.hasTank, sites[first + index + 1].hasTank {
+                    let next = sites[first + index + 1]
                     Text("+10%")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Color(domyLight: 0x24785C, domyDark: 0x4CC29B))

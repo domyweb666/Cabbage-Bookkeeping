@@ -44,6 +44,13 @@ struct AIFinanceApp: App {
             try? store.save(bids.transactions(today: today, days: days))
             try? store.save(bids.state(today: today, days: days))
         }
+        if let museum = config.museumDemo {
+            let content = museum.content(today: config.today ?? MuseumDemo.today, days: Days.local)
+            try? store.save(content.transactions)
+            try? store.save(content.budgets)
+            content.reconciliations.forEach { try? store.save($0, with: nil) }
+            try? store.save(content.state)
+        }
         // 畫面測試互不影響：設定從頭開始，要的話連手機上的資料庫也清掉。
         if config.inMemory || config.wipe { Preferences.forget() }
         // 畫面測試驗「更新後第一次打開」：假裝上次打開的是比較舊的版本。

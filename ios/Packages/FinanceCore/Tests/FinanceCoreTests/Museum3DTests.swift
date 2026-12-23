@@ -2,40 +2,82 @@
 import Foundation
 import XCTest
 
-/// 立體模型檔讀不讀得到、有沒有指到外面去。
+/// 立體模型檔讀不讀得到、零件齊不齊、有沒有指到外面去。
 final class Museum3DTests: XCTestCase {
-    private func file() throws -> Data {
+    static func file() throws -> Data {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<5 { root.deleteLastPathComponent() }
         return try Data(contentsOf: root.appendingPathComponent("AIFinance/Resources/Museum3D.bin"))
     }
 
-    func testPackIsWhole() throws {
-        let pack = try XCTUnwrap(Museum3DPack(data: file()))
-        XCTAssertFalse(pack.draws.isEmpty)
-        XCTAssertEqual(pack.sites.count, 12)
-        XCTAssertTrue(pack.draws.contains { $0.wave != nil }, "要有魚")
-        for kind in [Museum3DPack.Kind.sea, .water, .bed, .tile, .glare, .pool, .flat] {
-            XCTAssertTrue(pack.draws.contains { $0.kind == kind }, "少了 \(kind)")
+    static func model() throws -> Museum3DModel { try XCTUnwrap(Museum3DPack(data: file())).model }
+
+    func testEveryPartIsThere() throws {
+        let model = try Self.model()
+        for kind in MuseumKind.allCases {
+            for level in 0..<3 {
+                for row in ["back", "front"] {
+                    let key = "tank/\(kind.rawValue)/\(level)/\(row)"
+                    let parts = try XCTUnwrap(model.groups[key], key)
+                    XCTAssertEqual(parts.filter { $0.role == .glass }.count, 4, key)
+                    XCTAssertEqual(parts.filter { $0.kind == .water }.count, 1, key)
+                    XCTAssertEqual(parts.contains { $0.role == .cliff }, row == "back", key)
+                    XCTAssertTrue(parts.contains { $0.role == .trim && $0.kind == .lit }, key)
+                    XCTAssertNotNil(model.bumps[key], key)
+                    XCTAssertNotNil(model.groups["ship/\(level)/\(row)"])
+                    XCTAssertNotNil(model.bumps["ship/\(level)/\(row)"])
+                }
+            }
         }
-        for mesh in pack.meshes {
-            let top = pack.blob[mesh.i..<(mesh.i + mesh.n * 4)].withUnsafeBytes { raw in
-                (0..<mesh.n).map { raw.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self) }.max() ?? 0
+        for name in ["hall/0", "hall/1", "hall/2", "hall/3", "hall/4", "hall/site", "plot", "sign", "boat", "sea", "shore"] {
+            XCTAssertFalse(try XCTUnwrap(model.groups[name], name).isEmpty, name)
+        }
+        for guest in MuseumGuest.allCases { XCTAssertEqual(model.people[guest.rawValue]?.count, 12) }
+        XCTAssertEqual(model.people["staff"]?.count, 5)
+        XCTAssertEqual(model.stages.count, 3)
+        let used = Set(model.groups.values.joined().map(\.kind))
+        XCTAssertEqual(used, Set(Museum3DModel.Kind.allCases))
+    }
+
+    func testEveryFishHasABody() throws {
+        let model = try Self.model()
+        for fish in MuseumFish.all { XCTAssertNotNil(model.fish[fish.id], fish.id) }
+        XCTAssertEqual(MuseumFish.little.count, 67)
+        for fish in MuseumFish.little {
+            let look = try XCTUnwrap(model.little[fish.id], fish.id)
+            XCTAssertNotNil(model.bodies[look.body], fish.id)
+        }
+    }
+
+    /// 三角形的編號沒有超出自己那份點。
+    func testIndicesStayInside() throws {
+        let pack = try XCTUnwrap(Museum3DPack(data: Self.file()))
+        for mesh in pack.model.meshes {
+            let top = pack.blob.withUnsafeBytes { raw in
+                (0..<mesh.n).reduce(UInt16(0)) {
+                    max($0, raw.loadUnaligned(fromByteOffset: mesh.i + $1 * 2, as: UInt16.self))
+                }
             }
             XCTAssertLessThan(Int(top), mesh.vn)
         }
+        for room in [pack.model.dayRoom, pack.model.nightRoom] {
+            XCTAssertEqual(Array(pack.blob[room].prefix(4)), [0x89, 0x50, 0x4e, 0x47], "要是 PNG")
+        }
     }
 
-    /// 館要輕，手機才跑得順。
-    func testPackIsLight() throws {
-        let pack = try XCTUnwrap(Museum3DPack(data: file()))
-        XCTAssertLessThan(pack.draws.reduce(0) { $0 + pack.meshes[$1.mesh].n / 3 }, 250_000)
+    func testFileIsLight() throws {
+        XCTAssertLessThan(try Self.file().count, 12 * 1024 * 1024)
+        let model = try Self.model()
+        for (name, parts) in model.groups {
+            XCTAssertLessThan(parts.reduce(0) { $0 + model.meshes[$1.mesh].n / 3 }, 20_000, name)
+        }
     }
 
     func testBrokenFileIsRefused() throws {
-        let data = try file()
+        let data = try Self.file()
         XCTAssertNil(Museum3DPack(data: Data()))
         XCTAssertNil(Museum3DPack(data: data.prefix(data.count / 2)))
-        XCTAssertNil(Museum3DPack(data: Data("TNK1".utf8) + data.dropFirst(4)))
+        XCTAssertNil(Museum3DPack(data: data.dropLast()), "少一個位元組也不收")
+        XCTAssertNil(Museum3DPack(data: Data("MUS1".utf8) + data.dropFirst(4)))
     }
 }

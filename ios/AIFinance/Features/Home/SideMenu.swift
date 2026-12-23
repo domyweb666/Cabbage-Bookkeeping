@@ -271,9 +271,12 @@ private struct SideMenuPanel: View {
         }
     }
 
-    /// 右邊的小字。預算：還能花多少或超出多少，沒訂就不寫；對帳：這週對了沒，還沒對過不寫；成就：拿到幾個；存錢：存到哪。
+    /// 右邊的小字。水族館：手上幾張門票；預算：還能花多少或超出多少，沒訂就不寫；對帳：這週對了沒，還沒對過不寫；成就：拿到幾個；存錢：存到哪。
     private func detail(of item: MenuItem) -> String? {
         switch item {
+        case .aquarium:
+            guard MuseumLayer.shows(aquariumOn), !model.loadFailed else { return nil }
+            return Words.MuseumHome.menuTickets(model.museum.tickets)
         case .budget:
             guard !model.loadFailed, let status = model.home.budget else { return nil }
             return Words.Home.budgetValue(status)

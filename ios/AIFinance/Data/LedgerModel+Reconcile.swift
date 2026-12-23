@@ -15,9 +15,11 @@ struct ReconcileOutcome: Equatable {
     let difference: Int
     /// 補差額的那一筆。對上了、第一次是 nil。
     let adjustment: Txn?
-    /// 這次拿到幾顆珍珠。水族館關著、這一週拿過了都是 0。
+    /// 這次拿到幾顆珍珠。只有舊水族館（-oldAquarium）才有，其他都是 0。
     let pearls: Int
-    /// 對帳前、對帳後儲蓄深海到百分之幾。水族館關著、深海還沒打開、這本帳沒有進行中的存錢，兩個都是 nil。
+    /// 這次拿到幾份自選材料（經營水族館）。水族館關著、這一週拿過了、材料沒存成都是 0。
+    let materials: Int
+    /// 對帳前、對帳後儲蓄深海到百分之幾。經營水族館、水族館關著、深海還沒打開、這本帳沒有進行中的存錢，兩個都是 nil。
     let depthBefore: Int?
     let depthAfter: Int?
 }
@@ -46,7 +48,7 @@ extension LedgerModel {
     }
 
     /// 完成對帳：存一筆對帳紀錄；有差額就同時補一筆（少了記支出「其他」，多了記收入「其他收入」），兩個一次存。
-    /// 水族館開著就給這一週的珍珠。回傳這次的結果；沒存成回 nil，並跳出沒存成的提示。
+    /// 水族館開著就給這一週的自選材料。回傳這次的結果；沒存成回 nil，並跳出沒存成的提示。
     /// 震動在這裡：第一次只是記下餘額，用記好的那一下；之後差額歸零用「保險箱對上」的那一下。一個動作只震一次。
     func reconcile(actual: Int) -> ReconcileOutcome? {
         guard !loadFailed else {
@@ -78,8 +80,11 @@ extension LedgerModel {
         changed()
         publish()
         let depthAfter = savingsDepth
-        let pearls = creditReconcile(depth: depthAfter)
-        let showsDepth = GameLayer.isOn && aquarium.isOpen(.deep)
+        // 帳已經存好了，下面沒存成也不影響對帳。
+        let isMuseum = MuseumLayer.isOn
+        let materials = isMuseum ? creditMuseumReconcile() : 0
+        let pearls = isMuseum ? 0 : creditReconcile(depth: depthAfter)
+        let showsDepth = GameLayer.isOn && !isMuseum && aquarium.isOpen(.deep)
         if check.isFirst {
             Haptics.saved()
         } else {
@@ -87,7 +92,8 @@ extension LedgerModel {
             Sounds.vaultClick()
         }
         return ReconcileOutcome(
-            isFirst: check.isFirst, balance: actual, difference: check.difference, adjustment: row, pearls: pearls,
+            isFirst: check.isFirst, balance: actual, difference: check.difference, adjustment: row,
+            pearls: pearls, materials: materials,
             depthBefore: showsDepth ? depthBefore : nil, depthAfter: showsDepth ? depthAfter : nil
         )
     }
@@ -113,7 +119,7 @@ extension LedgerModel {
         savingsGoal.map { Depth.percent(goal: $0, transactions: transactions, reconciliations: reconciliations) }
     }
 
-    /// 對帳完成給珍珠：水族館開著才給，一週一次。回傳拿到幾顆。順手記下最深到過多少（depth 是對完之後的深度）。
+    /// 舊水族館對帳完成給珍珠：水族館開著才給，一週一次。回傳拿到幾顆。順手記下最深到過多少（depth 是對完之後的深度）。
     /// 水族館還沒開始的話，從這一天算開始（第二段的水族館頁做好之後，通常在那之前就開始了）。
     /// 珍珠沒存成不影響對帳，這次算沒拿到，這一週再對一次還拿得到。
     private func creditReconcile(depth: Int?) -> Int {

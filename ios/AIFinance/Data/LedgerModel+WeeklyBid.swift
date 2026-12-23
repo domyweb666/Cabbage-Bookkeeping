@@ -54,7 +54,7 @@ struct WeeklyBidCatch: Identifiable, Hashable {
 extension LedgerModel {
     // MARK: - 現在的樣子
 
-    /// 現在是哪個階段。水族館關著、紀錄讀不出來都是 nothing。算過就留著，畫面重畫時不會重掃紀錄。
+    /// 現在是哪個階段。水族館關著、換成經營水族館了、紀錄讀不出來都是 nothing。算過就留著，畫面重畫時不會重掃紀錄。
     var bidStage: WeeklyBidStage {
         // 拿現成的時候不會讀到這些；先碰一下，資料變了畫面才會跟著重畫。
         _ = transactions
@@ -64,7 +64,7 @@ extension LedgerModel {
         _ = currentLedgerId
         let bids: WeeklyBidState = aquarium.bids
         let authors: [UUID: String] = SharedLedgers.shared.authors
-        guard GameLayer.isOn, !loadFailed else { return .nothing }
+        guard GameLayer.isOn, !MuseumLayer.isOn, !loadFailed else { return .nothing }
         if let saved = cachedBid, saved.bids == bids, saved.authors == authors { return saved.stage }
         let stage: WeeklyBidStage = WeeklyBidRules.stage(state: bids, bidInput)
         cachedBid = WeeklyBidCache(bids: bids, authors: authors, stage: stage)

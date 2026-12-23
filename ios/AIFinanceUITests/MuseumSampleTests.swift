@@ -6,7 +6,7 @@ final class MuseumSampleTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-memoryStore", "-noAutoEntry", "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
-            "-museumSample", "\(hall)",
+            "-museumSample", "\(hall)", "-today", "2026-12-23",
         ]
         if dark { app.launchArguments.append("-forceDark") }
         if still { app.launchArguments.append("-museumStill") }

@@ -9,6 +9,7 @@ final class AquariumPlayedTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
             "-noAutoEntry", "-demo", "byCategory", "-aquarium", "-aquariumPlayed",

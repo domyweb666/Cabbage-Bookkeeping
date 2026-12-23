@@ -9,6 +9,8 @@ struct CategoryPager: View {
     @Binding var selection: UUID?
     /// 換了就翻回第一頁：連續記帳清成下一筆、換支出收入。
     let resetKey: String
+    /// 現在記一筆拿得到水族館的材料：前面那幾格右下角掛材料圖示（MuseumCategoryBadge）。
+    var showsMaterials = false
 
     @Environment(LedgerModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,9 +75,9 @@ struct CategoryPager: View {
                     if selection != category.id { Haptics.selected() }
                     selection = category.id
                 }
-                .accessibilityLabel(category.name)
                 .accessibilityAddTraits(category.id == selection ? .isSelected : [])
                 .accessibilityIdentifier("category_\(category.name)")
+                .modifier(MuseumCategoryBadge(category: category, shows: showsMaterials))
             }
         }
         .padding(.horizontal, Gap.group)

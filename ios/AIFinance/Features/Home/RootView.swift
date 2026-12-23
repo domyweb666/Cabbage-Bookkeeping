@@ -60,7 +60,7 @@ struct RootView: View {
             ReconcileSheet(onRemember: { entryAfterReconcile = true })
         }
         .onAppear {
-            // 水族館：資料變了就算有沒有新遇到的魚、給飼料。關掉或還沒開始時什麼都不做。
+            // 水族館：資料變了就換日、補今天的材料。關掉時什麼都不做。
             AquariumCenter.shared.start(model)
             if AppConfig.current.autoEntry, !model.loadFailed { EntryRequest.shared.ask() }
             // 開 app 這一次不做動畫：冷啟動時畫面還在建，升起來的動畫一定掉格。
@@ -94,7 +94,12 @@ struct RootView: View {
     @ViewBuilder
     private func page(_ target: MenuRoute) -> some View {
         switch target {
-        case .aquarium: AquariumView(onRemember: openEntryNow)
+        case .aquarium:
+            if MuseumLayer.isOn {
+                MuseumView(onEntry: { EntryRequest.shared.ask() })
+            } else {
+                AquariumView(onRemember: openEntryNow)
+            }
         case .analysis: AnalysisView()
         case .achievements: AchievementsView()
         case .fixed: FixedListView()
