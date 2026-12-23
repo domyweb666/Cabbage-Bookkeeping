@@ -100,7 +100,7 @@ extension MuseumView {
         guard isPanelUp else { return action() }
         queued = action
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(3))
             runQueued()
         }
     }
@@ -115,6 +115,19 @@ extension MuseumView {
         guard !showsPanel, let action = queued else { return }
         queued = nil
         action()
+    }
+
+    /// 開圖鑑。手機很卡的時候系統還是可能吃掉那一下，開關卻停在「開著」；人還在這一頁又按了，就關掉重開。
+    func openDex() {
+        guard showsDex else {
+            showsDex = true
+            return
+        }
+        showsDex = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            showsDex = true
+        }
     }
 
     /// 換招牌：這一館沒有客人想看的，就換到有的那一館。

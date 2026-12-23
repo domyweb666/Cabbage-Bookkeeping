@@ -160,7 +160,7 @@ struct MuseumView: View {
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
             state: state, hall: hall, isCollecting: burst != nil, onBack: { afterPanel { dismiss() } },
-            onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
+            onDex: { afterPanel(openDex) }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
     }
 
