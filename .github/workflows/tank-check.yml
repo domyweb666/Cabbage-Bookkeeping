@@ -1,7 +1,7 @@
 name: 轉盤快速檢查
 
 # 只給 work/home-tank-3d-1223 用，併 main 前刪掉。macos-26 的機器要排好幾小時，Intel 的比較快輪到。
-# 只編譯、跑轉盤和水族館手感兩組畫面測試；完整的一輪還是看 ci.yml。
+# 跟 ci.yml 一樣的整輪畫面測試，多拆一份轉盤先跑；一次最多佔兩台機器，留給別的專案。
 on:
   push:
     branches: [work/home-tank-3d-1223]
@@ -15,8 +15,42 @@ concurrency:
 
 jobs:
   tank:
+    name: ${{ matrix.part }}
     runs-on: macos-15-intel
-    timeout-minutes: 100
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - part: 轉盤
+            slug: tank
+            pick: >-
+              -only-testing:AIFinanceUITests/HomeTankRingTests
+              -only-testing:AIFinanceUITests/AquariumFeelTests
+          - part: 水族館
+            slug: aquarium
+            pick: >-
+              -only-testing:AIFinanceUITests/AquariumDexTests
+              -only-testing:AIFinanceUITests/AquariumNightTests
+              -only-testing:AIFinanceUITests/AquariumPlayedTests
+              -only-testing:AIFinanceUITests/AquariumTests
+          - part: 記帳
+            slug: entry
+            pick: >-
+              -only-testing:AIFinanceUITests/AIFinanceUITests
+              -only-testing:AIFinanceUITests/WeeklyBidUITests
+          - part: 其他
+            slug: rest
+            pick: >-
+              -skip-testing:AIFinanceUITests/AIFinanceUITests
+              -skip-testing:AIFinanceUITests/WeeklyBidUITests
+              -skip-testing:AIFinanceUITests/AquariumDexTests
+              -skip-testing:AIFinanceUITests/AquariumFeelTests
+              -skip-testing:AIFinanceUITests/AquariumNightTests
+              -skip-testing:AIFinanceUITests/AquariumPlayedTests
+              -skip-testing:AIFinanceUITests/AquariumTests
+              -skip-testing:AIFinanceUITests/HomeTankRingTests
     steps:
       - uses: actions/checkout@v4
 
@@ -61,15 +95,14 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee build.log | grep -E "error:|BUILD|warning: .*Tank" | tail -200
 
-      - name: 轉盤的畫面測試
+      - name: 畫面測試
         run: |
           set -o pipefail
           cd ios
           xcodebuild test-without-building -project AIFinance.xcodeproj -scheme AIFinance \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
             -resultBundlePath build/ui.xcresult \
-            -only-testing:AIFinanceUITests/HomeTankRingTests \
-            -only-testing:AIFinanceUITests/AquariumFeelTests \
+            ${{ matrix.pick }} \
             2>&1 | tee test.log | grep -E "error:|Test Case|Testing failed|\*\* " | tail -300
 
       - name: 匯出截圖
@@ -84,7 +117,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tank-screenshots
+          name: tank-screenshots-${{ matrix.slug }}
           path: |
             ios/build/screenshots
             ios/build.log

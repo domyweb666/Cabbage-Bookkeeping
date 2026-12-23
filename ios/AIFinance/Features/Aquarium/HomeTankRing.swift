@@ -14,7 +14,7 @@ extension Theme.Part {
     /// 一筆紀錄都沒有的那一頁不能捲，矮的手機上魚缸最多縮到這麼矮。
     static let ringTankMin: CGFloat = 160
     /// 一缸最多幾條魚。
-    static let ringFishMax = 8
+    static let ringFishMax = 6
     /// 分類名一排放不下時，一排放幾個。
     static let ringNameColumns = 2
 }
@@ -353,9 +353,10 @@ private extension HomeTankRing {
         .eraseToAnyPublisher()
 
     /// 畫面測試時停住：一直動的畫面會讓測試等不到畫面靜止。
-    /// 每一支畫面測試都帶 -slowToast，存進手機的那幾支也有。
+    /// 每一支畫面測試都帶 -slowToast，存進手機的那幾支也有。專門看動態的那條另外帶 -movingTanks。
     static let isUITest: Bool = {
         #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-movingTanks") { return false }
         return AppConfig.current.inMemory || ProcessInfo.processInfo.arguments.contains("-slowToast")
         #else
         return false

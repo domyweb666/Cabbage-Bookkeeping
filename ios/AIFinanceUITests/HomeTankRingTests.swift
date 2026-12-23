@@ -1,7 +1,7 @@
 import XCTest
 
-/// 主畫面的 3D 轉盤魚缸（多米 2026-12-23）。截圖編號 340 到 348。
-/// 畫面測試裡魚缸停住不動，這裡驗的是換缸、點擊、捲動和底下的字；游得順不順、掉魚那一下要看真機。
+/// 主畫面的 3D 轉盤魚缸（多米 2026-12-23）。截圖編號 340 到 353。
+/// 畫面測試裡魚缸停住不動，這裡驗的是換缸、點擊、捲動和底下的字。只有 testTankMoves 讓它動，連拍幾張看動態；順不順要看真機。
 /// helper 照 AquariumFeelTests 抄（那邊是 private）。
 ///
 /// 數字從 FinanceCore 的 DemoData 來，今天固定 11/25：
@@ -152,6 +152,42 @@ final class HomeTankRingTests: XCTestCase {
         XCTAssertTrue(wait("homeTankNow", contains: "購物還能花 700"), "要轉到購物，金額也變了")
         XCTAssertTrue(isSelected(app.buttons["homeTank_購物"]))
         settledShot("344-轉盤魚缸-記一筆購物")
+    }
+
+    // MARK: - 會動
+
+    /// 魚真的在游：隔兩秒的魚缸畫面不一樣。再連拍轉缸和掉魚那兩下，給人看的。
+    func testTankMoves() {
+        launch(extra: ["-movingTanks"])
+        XCTAssertTrue(wait("homeTankNow", contains: "飲食"))
+        Thread.sleep(forTimeInterval: 2)
+        let before = any("homeTanks").screenshot().pngRepresentation
+        burst("349-會動-游", count: 1)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertNotEqual(before, any("homeTanks").screenshot().pngRepresentation, "魚要在游")
+        burst("350-會動-過兩秒", count: 1)
+
+        app.buttons["homeTank_交通"].tap()
+        burst("351-會動-轉缸", count: 4)
+
+        app.buttons["entryButton"].tap()
+        XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
+        for key in ["5", "00"] { app.buttons["key_\(key)"].tap() }
+        app.buttons["category_購物"].tap()
+        app.buttons["entrySave"].tap()
+        burst("352-會動-掉魚", count: 8)
+        XCTAssertTrue(wait("homeTankNow", contains: "購物還能花 700"))
+        settledShot("353-會動-掉完")
+    }
+
+    /// 不等畫面靜下來，連著拍。
+    private func burst(_ name: String, count: Int) {
+        for index in 1...count {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = count == 1 ? name : "\(name)-\(index)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
     }
 
     // MARK: - 只有一缸

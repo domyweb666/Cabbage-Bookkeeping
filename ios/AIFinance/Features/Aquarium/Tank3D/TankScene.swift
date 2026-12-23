@@ -86,7 +86,7 @@ private enum FishFeel {
     /// 加進來幾秒內都算「剛加的」，掉魚的事件晚一步到也對得上。
     static let freshTime: Float = 3
     /// 一缸最多幾條（跟 TankRingItem.fish 的上限一樣）。
-    static let most = 8
+    static let most = 6
 }
 
 /// 水花。
