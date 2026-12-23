@@ -1,0 +1,27 @@
+name: 經營水族館規則檢查
+
+# 只給 work/museum-rules-1223 用：只跑 Linux，不排蘋果機器。併 main 前刪掉。
+on:
+  push:
+    branches: [work/museum-rules-1223]
+
+concurrency:
+  group: museum-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: FinanceCore 測試與語法（Linux）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 語法檢查（只看寫法，不看型別）
+        run: find ios -name '*.swift' -not -path '*/.build/*' -print0 | xargs -0 swiftc -frontend -parse
+      - name: FinanceCore 單元測試
+        if: always()
+        working-directory: ios/Packages/FinanceCore
+        run: swift test

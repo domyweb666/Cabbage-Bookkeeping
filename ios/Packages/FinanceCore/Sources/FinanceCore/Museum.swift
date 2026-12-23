@@ -1,0 +1,272 @@
+import Foundation
+
+// 經營水族館的存檔（docs/經營水族館規劃-2026-12-23.md）。
+// 記帳拿材料，材料蓋缸，客人買票，門票買魚、擴建、開新館。花了多少錢沒有任何一條規則會用到。
+// Museum 開頭的檔不碰存檔的讀寫和畫面：
+//   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換。
+// 欄位在套件外只能讀，要改一律走規則，缸位的數目才不會跟館數對不上。
+
+/// 四種材料各有幾份。
+public struct MuseumMats: Codable, Hashable, Sendable {
+    public internal(set) var food: Int
+    public internal(set) var ride: Int
+    public internal(set) var fun: Int
+    public internal(set) var shop: Int
+
+    public init(food: Int = 0, ride: Int = 0, fun: Int = 0, shop: Int = 0) {
+        self.food = food
+        self.ride = ride
+        self.fun = fun
+        self.shop = shop
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case food, ride, fun, shop
+    }
+
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        food = box.amount(.food)
+        ride = box.amount(.ride)
+        fun = box.amount(.fun)
+        shop = box.amount(.shop)
+    }
+
+    public internal(set) subscript(kind: MuseumKind) -> Int {
+        get {
+            switch kind {
+            case .food: return food
+            case .ride: return ride
+            case .fun: return fun
+            case .shop: return shop
+            }
+        }
+        set {
+            switch kind {
+            case .food: food = newValue
+            case .ride: ride = newValue
+            case .fun: fun = newValue
+            case .shop: shop = newValue
+            }
+        }
+    }
+
+    public var total: Int { food + ride + fun + shop }
+}
+
+/// 一個魚缸。
+public struct MuseumTank: Codable, Hashable, Sendable {
+    public let kind: MuseumKind
+    /// 當初蓋在第幾館（0 是淺海館）。升級價看這個，搬家不變。
+    public let hall: Int
+    /// 升級過幾次，0 到 2。
+    public internal(set) var level: Int
+    /// 住在裡面的魚（MuseumFish.id），可以重複。
+    public internal(set) var fish: [String]
+    public internal(set) var hasShip: Bool
+    /// 還沒收的門票。
+    public internal(set) var due: Int
+
+    init(kind: MuseumKind, hall: Int, fish: [String] = []) {
+        self.kind = kind
+        self.hall = hall
+        level = 0
+        self.fish = fish
+        hasShip = false
+        due = 0
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, hall, level, fish, hasShip, due
+    }
+
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        let params = MuseumParams.standard
+        // 種類讀不懂時當海藻林：整缸丟掉的話，裡面的魚和升級也會不見。
+        kind = box.value(.kind) ?? .food
+        hall = min(box.amount(.hall), params.halls.count - 1)
+        level = min(box.amount(.level), params.capacity.count - 1)
+        fish = box.list(.fish) ?? []
+        hasShip = box.value(.hasShip) ?? false
+        due = box.amount(.due)
+    }
+}
+
+/// 還沒換日的那一天做了什麼。拿過材料或按過「今天沒花錢」才會有。
+public struct MuseumDay: Codable, Hashable, Sendable {
+    /// yyyy-MM-dd
+    public let day: String
+    /// 已經因為第幾筆發過材料。只增不減，刪掉再記也不會多發。
+    public internal(set) var credited: Int
+    /// 按過「今天沒花錢」。
+    public internal(set) var noSpend: Bool
+
+    init(day: String, credited: Int = 0, noSpend: Bool = false) {
+        self.day = day
+        self.credited = credited
+        self.noSpend = noSpend
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case day, credited, noSpend
+    }
+
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        day = try box.decode(String.self, forKey: .day)
+        credited = box.amount(.credited)
+        noSpend = box.value(.noSpend) ?? false
+    }
+
+    /// 這天算不算有記帳。
+    public var isRecorded: Bool { credited > 0 || noSpend }
+}
+
+/// 經營水族館的進度，全 app 一份。
+public struct MuseumState: Codable, Hashable, Sendable {
+    public static let currentSchema = 1
+
+    /// 開館那天（舊玩家是轉換那天）。頭兩天固定來校外教學。
+    public internal(set) var openedOn: String?
+    public internal(set) var mats: MuseumMats
+    /// 自選材料幾份，付的時候可以當任何一種。
+    public internal(set) var free: Int
+    public internal(set) var tickets: Int
+    /// 開了幾個館，1 到 5。
+    public internal(set) var halls: Int
+    /// 全部缸位，一館 6 個接著排，沒蓋的是 nil。數目一定等於 halls × 6。
+    public internal(set) var sites: [MuseumTank?]
+    /// 收起來的魚，可以重複。放回缸裡不用門票。
+    public internal(set) var store: [String]
+    /// 招牌缸在第幾個缸位。
+    public internal(set) var star: Int
+    /// 還沒換日的那一天。nil 是最近沒有等著結算的。
+    public internal(set) var today: MuseumDay?
+    /// 最後一個結算過的日子。這天和以前的都不再給，時鐘倒退也拿不到第二次。
+    public internal(set) var lastDay: String?
+    /// 最後一次拿對帳材料那一週的週一。
+    public internal(set) var lastReconcileWeek: String?
+    /// 拿過月結材料的月份（yyyy-MM）。
+    public internal(set) var closedMonths: [String]
+    /// 以前用珍珠買過的造景（Decor.id）。
+    public internal(set) var decor: [String]
+    /// 還可以免費放幾艘沉船。
+    public internal(set) var freeShips: Int
+    public internal(set) var schemaVersion: Int
+
+    /// 剛開館：第一缸和兩條小魚已經在裡面。
+    public init(openedOn day: String? = nil, params: MuseumParams = .standard) {
+        openedOn = day
+        mats = MuseumMats(food: params.startFood)
+        free = params.startFree
+        tickets = params.startTickets
+        halls = 1
+        sites = Array(repeating: nil, count: params.sitesPerHall)
+        sites[0] = MuseumTank(kind: .food, hall: 0, fish: ["D02", "D01"])
+        store = []
+        star = 0
+        today = nil
+        lastDay = nil
+        lastReconcileWeek = nil
+        closedMonths = []
+        decor = []
+        freeShips = 0
+        schemaVersion = Self.currentSchema
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case openedOn, mats, free, tickets, halls, sites, store, star, today, lastDay, lastReconcileWeek
+        case closedMonths, decor, freeShips, schemaVersion
+    }
+
+    /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        let params = MuseumParams.standard
+        let fresh = MuseumState()
+        openedOn = Self.validDay(box.value(.openedOn))
+        mats = box.value(.mats) ?? fresh.mats
+        free = box.amount(.free, fresh.free)
+        tickets = box.amount(.tickets, fresh.tickets)
+
+        // 館數和缸位要對得起來：館數壞了照缸位算，缸位少了補空的。
+        let loose: [LooseItem<MuseumTank>?]? = box.value(.sites)
+        var read: [MuseumTank?] = loose.map { items in items.map { $0?.value } } ?? fresh.sites
+        let size = params.sitesPerHall
+        let most = params.halls.count
+        read = Array(read.prefix(most * size))
+        let opened = min(most, max(box.amount(.halls, 1), 1, (read.count + size - 1) / size))
+        read += Array(repeating: nil, count: opened * size - read.count)
+        halls = opened
+        sites = read
+        let sign = box.amount(.star)
+        star = sign < read.count ? sign : 0
+
+        store = box.list(.store) ?? []
+        // 壞掉的日期如果留著，字串比大小可能永遠比今天大，之後就再也拿不到材料。
+        let current: MuseumDay? = box.value(.today)
+        today = Self.validDay(current?.day) == nil ? nil : current
+        lastDay = Self.validDay(box.value(.lastDay))
+        lastReconcileWeek = Self.validDay(box.value(.lastReconcileWeek))
+        closedMonths = box.list(.closedMonths) ?? []
+        decor = box.list(.decor) ?? []
+        freeShips = box.amount(.freeShips)
+        schemaVersion = box.value(.schemaVersion) ?? Self.currentSchema
+    }
+
+    private static func validDay(_ text: String?) -> String? {
+        guard let text, Days.taipei.date(of: text) != nil else { return nil }
+        return text
+    }
+}
+
+extension MuseumState {
+    /// 手上全部材料，含自選。
+    public var materials: Int { mats.total + free }
+
+    /// 這個缸位的缸。沒蓋、超出範圍都是 nil。
+    public func tank(at site: Int) -> MuseumTank? {
+        sites.indices.contains(site) ? sites[site] : nil
+    }
+
+    /// 還沒收的門票，全部加起來。
+    public var due: Int { sites.reduce(0) { $0 + ($1?.due ?? 0) } }
+}
+
+// MARK: - 容錯讀檔
+
+/// 陣列裡壞掉的那一個變成 nil，不拖累其他的。
+private struct LooseItem<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: Decoder) throws {
+        value = try? Value(from: decoder)
+    }
+}
+
+/// 存檔裡的數量最多這麼多。壞掉的超大數字再加一次就會溢位閃退。
+enum MuseumLimit {
+    static let amount = 1_000_000_000
+
+    static func clamp(_ number: Int) -> Int { min(amount, max(0, number)) }
+}
+
+private extension KeyedDecodingContainer {
+    /// 沒有這一欄、或讀不懂，都是 nil。
+    func value<Value: Decodable>(_ key: Key) -> Value? {
+        try? decodeIfPresent(Value.self, forKey: key)
+    }
+
+    /// 數量：負的夾到 0。
+    func amount(_ key: Key, _ fallback: Int = 0) -> Int {
+        let number: Int? = value(key)
+        return MuseumLimit.clamp(number ?? fallback)
+    }
+
+    /// 文字清單：壞掉的那幾個跳過。整欄讀不懂是 nil。
+    func list(_ key: Key) -> [String]? {
+        let items: [LooseItem<String>?]? = value(key)
+        return items?.compactMap { $0?.value }
+    }
+}
