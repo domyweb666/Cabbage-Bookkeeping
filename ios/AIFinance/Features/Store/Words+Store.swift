@@ -14,7 +14,7 @@ extension Words {
     enum Store {
         static let title = "完整版"
         static let share = "開共用帳本，邀另一半或室友一起記。他們不用訂閱。"
-        static let trends = "看一整年的錢怎麼花，每個月比上個月多還是少。"
+        static let trends = "看一整年的錢花在哪，最近哪一類變多。要先記滿六個月。"
         static let free = "沒訂閱也能照常記帳、養魚、匯出。"
         static let forInvite = "開共用帳本要完整版。"
         static let inviteNote = "開共用帳本要完整版，被邀請的人不用訂閱。"
