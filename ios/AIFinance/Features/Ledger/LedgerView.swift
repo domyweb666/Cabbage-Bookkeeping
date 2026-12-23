@@ -97,6 +97,14 @@ struct LedgerView: View {
             if model.hasManyLedgers, !model.loadFailed {
                 LedgerChip { showNewLedger = true }
                     .padding(.horizontal, Gap.screenMargin)
+                if SharedLedgers.shared.isPaused(model.currentLedgerId) {
+                    Text(Words.Shared.paused)
+                        .font(Typo.footnote.font)
+                        .foregroundStyle(Theme.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Gap.screenMargin)
+                        .accessibilityIdentifier("ledgerPaused")
+                }
             }
         }
         .padding(.bottom, Gap.group)

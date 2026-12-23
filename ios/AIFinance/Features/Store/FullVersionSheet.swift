@@ -2,6 +2,7 @@ import SwiftUI
 import VeggieKit
 
 /// 付費頁。只從「邀請一起記」和設定頁打開，App 不會自己跳出來。
+/// 由上往下：得到什麼、選每年或每月、訂閱鈕、怎麼扣款、不訂也能用、恢復和條款。
 struct FullVersionSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -13,23 +14,24 @@ struct FullVersionSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Gap.group) {
-                    if isForInvite, !full.isOwned { note(Words.Store.forInvite) }
-                    offer
-                    note(full.isOwned ? Words.Store.thanks : Words.Store.free)
+                VStack(alignment: .leading, spacing: Gap.section) {
+                    if isForInvite, !full.isSubscribed { note(Words.Store.forInvite) }
+                    benefits
+                    if !full.isSubscribed { purchase } else { messageLine }
+                    note(full.isSubscribed ? Words.Store.thanks : Words.Store.free)
                         .accessibilityIdentifier("fullNote")
+                    links
                 }
                 .padding(.horizontal, Gap.screenMargin)
-                .padding(.vertical, Gap.group)
+                .padding(.vertical, Gap.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle(Words.Store.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(full.isOwned ? Words.close : Words.Store.notNow) { dismiss() }
+                    Button(full.isSubscribed ? Words.close : Words.Store.notNow) { dismiss() }
                         .accessibilityIdentifier("fullClose")
                 }
             }
@@ -38,11 +40,11 @@ struct FullVersionSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task {
-            if isForInvite, full.isOwned { dismiss() }
+            if isForInvite, full.isSubscribed { dismiss() }
             await full.open()
         }
-        .onChange(of: full.isOwned) { _, owned in
-            if owned, isForInvite { dismiss() }
+        .onChange(of: full.isSubscribed) { _, subscribed in
+            if subscribed, isForInvite { dismiss() }
         }
     }
 
@@ -54,68 +56,103 @@ struct FullVersionSheet: View {
             .padding(.horizontal, Gap.tight)
     }
 
-    private var offer: some View {
+    // MARK: - 得到什麼
+
+    private var benefits: some View {
         VStack(alignment: .leading, spacing: Gap.group) {
-            Text(Words.Store.headline)
-                .font(Typo.title2.font)
-                .foregroundStyle(Theme.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            HStack(alignment: .firstTextBaseline, spacing: Gap.group) {
-                Image(systemName: "person.2")
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
-                Text(Words.Store.share)
-                    .foregroundStyle(Theme.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .font(Typo.body.font)
+            benefit("person.2", Words.Store.share)
+            benefit("chart.bar", Words.Store.trends)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
 
-    private var actions: some View {
-        VStack(spacing: Gap.group) {
-            if let message = full.message {
-                Text(message.text)
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(message.isProblem ? Theme.destructive : Theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("fullMessage")
-            }
-            if !full.isOwned { buyButton }
-            Button {
-                Task { await full.restore() }
-            } label: {
-                Text(VeggieText.restore)
-                    .font(Typo.body.font)
-                    .foregroundStyle(Theme.accent)
-                    .frame(minHeight: Metric.row)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.press)
-            .disabled(full.isBusy)
-            .accessibilityIdentifier("fullRestore")
+    private func benefit(_ icon: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Gap.group) {
+            Image(systemName: icon)
+                .foregroundStyle(Theme.accent)
+                .frame(minWidth: Metric.touch / 2)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(Theme.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, Gap.screenMargin)
-        .padding(.vertical, Gap.group)
-        .background(Theme.background)
+        .font(Typo.body.font)
+    }
+
+    // MARK: - 訂閱
+
+    private var purchase: some View {
+        VStack(alignment: .leading, spacing: Gap.group) {
+            ForEach(full.offers) { offer in planRow(offer) }
+            messageLine
+            buyButton
+            if let offer = full.offer {
+                note(Words.Store.charge(offer))
+                    .accessibilityIdentifier("fullCharge")
+            }
+        }
+    }
+
+    @ViewBuilder private var messageLine: some View {
+        if let message = full.message {
+            Text(message.text)
+                .font(Typo.subheadline.font)
+                .foregroundStyle(message.isProblem ? Theme.destructive : Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Gap.tight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("fullMessage")
+        }
+    }
+
+    /// 一種訂法一列：選了沒、每年或每月、價格。點了只是選，不會跳付款。
+    private func planRow(_ offer: FullOffer) -> some View {
+        let isPicked = offer == full.offer
+        return Button {
+            full.plan = offer.plan
+        } label: {
+            HStack(spacing: Gap.group) {
+                Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isPicked ? Theme.accent : Theme.tertiaryText)
+                    .accessibilityHidden(true)
+                Text(Words.Store.each(offer.plan))
+                Spacer(minLength: Gap.item)
+                Text(offer.price).monospacedDigit()
+            }
+            .font(Typo.body.font)
+            .foregroundStyle(Theme.primaryText)
+            .padding(.horizontal, Gap.cardPad)
+            .padding(.vertical, Gap.item)
+            .frame(maxWidth: .infinity, minHeight: Metric.button)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous))
+            .overlay {
+                if isPicked {
+                    RoundedRectangle(cornerRadius: Theme.keyRadius, style: .continuous)
+                        .strokeBorder(Theme.accent, lineWidth: Metric.hairline)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .disabled(full.isBusy)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityIdentifier(offer.plan == .yearly ? "fullPlanYearly" : "fullPlanMonthly")
     }
 
     /// 價格還沒讀到時，按下去是再讀一次，不會跳付款。
     private var buyButton: some View {
         Button {
             Task {
-                if full.price == nil { await full.loadPrice() } else { await full.buy() }
+                if full.offer == nil { await full.loadOffers() } else { await full.buy() }
             }
         } label: {
             Group {
-                if full.isBusy || full.isLoadingPrice {
+                if full.isBusy || full.isLoadingOffers {
                     ProgressView().tint(Theme.secondaryText)
                 } else {
-                    Text(full.price.map { Words.Store.buyButton($0) } ?? Words.Store.retry)
+                    Text(buyTitle)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: Metric.button)
@@ -123,7 +160,58 @@ struct FullVersionSheet: View {
             .clipShape(Capsule())
         }
         .buttonStyle(.press)
-        .disabled(full.isBusy || full.isLoadingPrice)
+        .disabled(full.isBusy || full.isLoadingOffers)
         .accessibilityIdentifier("fullBuy")
+    }
+
+    private var buyTitle: String {
+        guard let offer = full.offer else { return Words.Store.retry }
+        return offer.trial.map { Words.Store.tryButton($0) } ?? Words.Store.subscribe
+    }
+
+    // MARK: - 恢復和條款
+
+    /// 放得下排一列，大字時往下排。
+    private var links: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Gap.section) { linkItems }
+            VStack(alignment: .leading, spacing: 0) { linkItems }
+        }
+        .font(Typo.subheadline.font)
+        .foregroundStyle(Theme.accent)
+        .buttonStyle(.press)
+        .padding(.horizontal, Gap.tight)
+    }
+
+    @ViewBuilder private var linkItems: some View {
+        Button {
+            Task { await full.restore() }
+        } label: {
+            linkText(VeggieText.restore)
+        }
+        .disabled(full.isBusy)
+        .accessibilityIdentifier("fullRestore")
+        if let terms = StoreLinks.terms {
+            Link(destination: terms) { linkText(Words.Store.terms) }
+                .accessibilityIdentifier("fullTerms")
+        }
+        if let privacy = StoreLinks.privacy {
+            Link(destination: privacy) { linkText(VeggieText.privacy) }
+                .accessibilityIdentifier("fullPrivacy")
+        } else {
+            NavigationLink {
+                PrivacyView()
+            } label: {
+                linkText(VeggieText.privacy)
+            }
+            .accessibilityIdentifier("fullPrivacy")
+        }
+    }
+
+    private func linkText(_ text: String) -> some View {
+        Text(text)
+            .lineLimit(1)
+            .frame(minHeight: Metric.touch)
+            .contentShape(Rectangle())
     }
 }

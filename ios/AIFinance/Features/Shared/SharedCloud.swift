@@ -24,16 +24,32 @@ final class SharedCloud: CKSyncEngineDelegate {
     private var own: CKSyncEngine?
     private var joined: CKSyncEngine?
 
-    init(host: SharedLedgers) {
+    /// syncsOwn 是 false：主人的訂閱到期，或還沒問到。自己開的先不連，加入別人的照常。
+    init(host: SharedLedgers, syncsOwn: Bool) {
         self.host = host
-        own = CKSyncEngine(CKSyncEngine.Configuration(
-            database: container.privateCloudDatabase,
-            stateSerialization: Self.position(host.saved.ownEngine), delegate: self
-        ))
+        if syncsOwn { startOwn() }
         joined = CKSyncEngine(CKSyncEngine.Configuration(
             database: container.sharedCloudDatabase,
             stateSerialization: Self.position(host.saved.joinedEngine), delegate: self
         ))
+    }
+
+    /// 開始同步自己開的那幾本，從上次抓到的地方接下去。本來就開著回傳 false。
+    @discardableResult
+    func startOwn() -> Bool {
+        guard own == nil else { return false }
+        own = CKSyncEngine(CKSyncEngine.Configuration(
+            database: container.privateCloudDatabase,
+            stateSerialization: Self.position(host.saved.ownEngine), delegate: self
+        ))
+        return true
+    }
+
+    /// 停掉自己開的那幾本。還沒送的留在 SharedLedgerState.pending，接上時再排。
+    func stopOwn() {
+        guard let engine = own else { return }
+        own = nil
+        Task { await engine.cancelOperations() }
     }
 
     private nonisolated static func position(_ data: Data?) -> CKSyncEngine.State.Serialization? {
@@ -64,12 +80,32 @@ final class SharedCloud: CKSyncEngineDelegate {
     /// 主人刪掉整個資料區；成員把它從自己這邊拿掉，等於離開。
     func remove(_ ledger: UUID, _ place: SharedInfo.Place) {
         let zone = Self.zone(ledger, owner: place.zoneOwner)
-        engine(isOwner: place.isOwner)?.state.add(pendingDatabaseChanges: [.deleteZone(zone)])
+        if let engine = engine(isOwner: place.isOwner) {
+            engine.state.add(pendingDatabaseChanges: [.deleteZone(zone)])
+        } else if place.isOwner {
+            Task { await deleteOwn(zone, ledger) }
+        }
+    }
+
+    /// 訂閱到期、同步停著的時候，主人還是可以不再一起記、刪掉帳本，直接跟 iCloud 說。
+    /// 沒說成的留在 saved.leaving，下次打開再說。
+    private func deleteOwn(_ zone: CKRecordZone.ID, _ ledger: UUID) async {
+        guard host.saved.leaving[ledger] != nil else { return }
+        do {
+            _ = try await container.privateCloudDatabase.deleteRecordZone(withID: zone)
+            host.left(ledger)
+        } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
+            host.left(ledger)
+        } catch {
+            // 連不上，留著下次再說。
+        }
     }
 
     func nextRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        // 停掉的那個不再送，還沒送的都留著。
+        guard syncEngine === own || syncEngine === joined else { return nil }
         let scope = context.options.scope
         var records: [CKRecord] = []
         var stale: [CKSyncEngine.PendingRecordZoneChange] = []
@@ -100,6 +136,8 @@ final class SharedCloud: CKSyncEngineDelegate {
     // MARK: - 收
 
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        // 停掉之後才到的回應不收：進度也沒往前記，接上時會再抓一次、再送一次。
+        guard syncEngine === own || syncEngine === joined else { return }
         let isOwn = syncEngine === own
         switch event {
         case .stateUpdate(let update):

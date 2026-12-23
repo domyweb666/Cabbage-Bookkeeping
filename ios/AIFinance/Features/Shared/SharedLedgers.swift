@@ -36,6 +36,7 @@ final class SharedLedgers {
     func start(_ model: LedgerModel) {
         guard Self.isOffered else { return }
         self.model = model
+        FullVersion.shared.onAnswer = { [weak self] in self?.followSubscription() }
         if AppConfig.current.sharedDemo {
             startDemo(model)
         } else {
@@ -66,8 +67,24 @@ final class SharedLedgers {
     /// 開始跟 iCloud 同步。用到才開：沒共用的人不會碰到 iCloud。
     func connect() {
         guard Self.isCloudReady, cloud == nil, model?.loadFailed == false else { return }
-        cloud = SharedCloud(host: self)
+        cloud = SharedCloud(host: self, syncsOwn: syncsOwn)
         sendEverything()
+    }
+
+    /// 自己開的那幾本現在要不要同步。訂閱確定到期就停，加入別人的不受影響。
+    /// 問完 Apple 才開始（最多等 10 秒），不然到期的人每次打開都會先同步一下；問不到也算問完，照常同步。
+    private var syncsOwn: Bool {
+        FullVersion.shared.hasAsked && !FullAccess.pausesOwnLedgers(FullVersion.shared.status)
+    }
+
+    /// 每次問完 Apple 叫一次。停著的時候改動照樣記在 pending，接上時一次送出去。
+    private func followSubscription() {
+        guard let cloud else { return }
+        if syncsOwn {
+            if cloud.startOwn() { sendEverything() }
+        } else {
+            cloud.stopOwn()
+        }
     }
 
     /// 還沒送的、還沒跟 iCloud 說成的離開，全部再排一次。重複排沒關係。
@@ -97,6 +114,11 @@ final class SharedLedgers {
     func companions(_ ledger: UUID) -> String? {
         let names = others(ledger).map(Self.name)
         return names.isEmpty ? nil : Words.Shared.with(names)
+    }
+
+    /// 自己開的、因為訂閱到期先停下來的那本。
+    func isPaused(_ ledger: UUID) -> Bool {
+        states[ledger]?.isOwner == true && FullAccess.pausesOwnLedgers(FullVersion.shared.status)
     }
 
     /// 送不出去要說的。沒事是 nil。

@@ -15,7 +15,7 @@ struct SharedLedgerView: View {
     private var shared: SharedLedgers { .shared }
     private var isShared: Bool { shared.isShared(ledger.id) }
     private var isOwner: Bool { shared.isOwner(ledger.id) }
-    /// 還沒共用的這本要邀人，得先有完整版。被邀請的人、已經共用的都不用。
+    /// 還沒共用的這本要邀人，得先訂閱完整版。被邀請的人、已經共用的都不用。
     private var needsFull: Bool {
         FullAccess.needsPurchaseToInvite(FullVersion.shared.status, isShared: isShared)
     }
@@ -24,7 +24,12 @@ struct SharedLedgerView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let trouble = shared.trouble(ledger.id) {
+                if shared.isPaused(ledger.id) {
+                    Text(Words.Shared.paused)
+                        .font(Typo.subheadline.font)
+                        .foregroundStyle(Theme.primaryText)
+                        .accessibilityIdentifier("sharedPaused")
+                } else if let trouble = shared.trouble(ledger.id) {
                     Text(trouble)
                         .font(Typo.subheadline.font)
                         .foregroundStyle(Theme.destructive)
@@ -88,7 +93,7 @@ struct SharedLedgerView: View {
             )
             .ignoresSafeArea()
         }
-        // 買完付費頁自己關，關好才接著邀請，不用再按一次。
+        // 訂好付費頁自己關，關好才接著邀請，不用再按一次。
         .sheet(isPresented: $showsFull, onDismiss: {
             if !needsFull { invite() }
         }, content: {

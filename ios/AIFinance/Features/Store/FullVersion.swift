@@ -2,8 +2,8 @@ import FinanceCore
 import Observation
 import UIKit
 
-/// 完整版：買了沒、價格、買和恢復。整個 App 只有這一份。
-/// 買了沒不存在手機上，打開和回到前景都重問一次。
+/// 完整版：有沒有訂閱、價格、訂閱和恢復。整個 App 只有這一份。
+/// 狀態不存在手機上，打開和回到前景都重問一次。
 @MainActor
 @Observable
 final class FullVersion {
@@ -16,17 +16,26 @@ final class FullVersion {
     }
 
     private(set) var status = FullStatus.unknown
-    private(set) var price: String?
-    private(set) var isLoadingPrice = false
+    private(set) var offers: [FullOffer] = []
+    /// 付費頁選的那一種。先放每月，扣得少；要年繳自己點。
+    var plan = FullPlan.monthly
+    private(set) var isLoadingOffers = false
     /// 正在買或恢復，按鈕先不能點。
     private(set) var isBusy = false
     private(set) var message: Message?
+
+    /// 這次打開問過一次了，問不到也算。共用帳本等到這時才決定要不要同步。
+    @ObservationIgnored private(set) var hasAsked = false
+    /// 每次問完叫一次。共用帳本用它暫停和接上。
+    @ObservationIgnored var onAnswer: (() -> Void)?
 
     @ObservationIgnored private let shop: FullVersionShop
     @ObservationIgnored private var checking: Task<Void, Never>?
     @ObservationIgnored private var hasStarted = false
 
-    var isOwned: Bool { status == .owned }
+    var isSubscribed: Bool { status == .subscribed }
+    /// 按鈕現在會訂的那一個。選的那種讀不到，就用讀得到的。
+    var offer: FullOffer? { offers.first { $0.plan == plan } ?? offers.first }
 
     private init() {
         #if DEBUG
@@ -50,16 +59,13 @@ final class FullVersion {
         Task { await refresh() }
     }
 
-    /// 問 Apple 買了沒。正在問就等那一次，不疊。
+    /// 問 Apple 有沒有訂閱。正在問就等那一次，不疊。
     func refresh() async {
         if let checking {
             await checking.value
             return
         }
-        let task = Task {
-            let answer = await shop.owned()
-            status = FullAccess.next(status, answer: answer)
-        }
+        let task = Task { settle(await shop.status()) }
         checking = task
         await task.value
         checking = nil
@@ -71,28 +77,39 @@ final class FullVersion {
         await refresh()
     }
 
-    /// 付費頁打開時。
-    func open() async {
-        message = nil
-        await loadPrice()
+    private func settle(_ answer: FullStatus?) {
+        status = FullAccess.next(status, answer: answer)
+        hasAsked = true
+        onAnswer?()
     }
 
-    func loadPrice() async {
-        guard price == nil, !isLoadingPrice else { return }
-        isLoadingPrice = true
+    /// 付費頁打開時。能不能試用會變，每次重讀。
+    func open() async {
         message = nil
-        price = await shop.price()
-        isLoadingPrice = false
-        if price == nil { message = Message(text: Words.Store.noPrice, isProblem: true) }
+        guard !isSubscribed, !isLoadingOffers else { return }
+        offers = []
+        await loadOffers()
+    }
+
+    func loadOffers() async {
+        guard !isLoadingOffers else { return }
+        isLoadingOffers = true
+        message = nil
+        offers = await shop.offers()
+        isLoadingOffers = false
+        if offers.isEmpty { message = Message(text: Words.Store.noPrice, isProblem: true) }
     }
 
     func buy() async {
-        guard !isBusy, !isOwned else { return }
+        guard !isBusy, !isSubscribed, let offer else { return }
         isBusy = true
         defer { isBusy = false }
         message = nil
-        switch await shop.buy() {
-        case .owned: status = .owned
+        switch await shop.buy(offer.plan) {
+        case .subscribed:
+            // 買之前就在問的那一次，不能晚到把訂好的蓋掉。
+            if let checking { await checking.value }
+            settle(.subscribed)
         case .cancelled: break
         case .pending: message = Message(text: Words.Store.pending)
         case .blocked: message = Message(text: Words.Store.blocked, isProblem: true)
@@ -110,7 +127,12 @@ final class FullVersion {
             message = Message(text: Words.Store.restoreFailed, isProblem: true)
             return
         }
-        status = FullAccess.next(status, answer: answer)
-        message = Message(text: answer ? Words.Store.restored : Words.Store.restoreNothing)
+        if let checking { await checking.value }
+        settle(answer)
+        switch answer {
+        case .subscribed: message = Message(text: Words.Store.restored)
+        case .expired: message = Message(text: Words.Store.restoreExpired)
+        case .free, .unknown: message = Message(text: Words.Store.restoreNothing)
+        }
     }
 }

@@ -33,6 +33,8 @@ extension Words {
         static let failedJoin = "沒有加入成功。確認網路後，再點一次對方傳來的連結。"
         static let fullMine = "你的 iCloud 滿了，新的改動還沒送給其他人。帳都在手機上，清出空間後重開 App 會再送。"
         static let fullOther = "主人的 iCloud 滿了，你的改動還沒送出去。帳都在手機上，他清出空間後重開 App 會再送。"
+        /// 主人的訂閱到期（多米 2026-12-23 定的字）。
+        static let paused = "訂閱到期，先不同步。帳都在手機上。"
         static let localOnly = "紀錄、預算、固定支出、帳本、存錢目標和分類設定都存在這支手機上，不會上傳。"
         static let privacyLines = [
             "紀錄、預算、固定支出、帳本、存錢目標和分類設定都存在這支手機上。沒有共用的帳本不會上傳。",

@@ -1,4 +1,5 @@
 import FinanceCore
+import StoreKit
 import SwiftUI
 import UIKit
 import UpdateNotice
@@ -20,6 +21,7 @@ struct SettingsView: View {
     @State private var exportFile: ExportFile?
     @State private var alertText: String?
     @State private var showsFull = false
+    @State private var showsManage = false
     @State private var confirmDelete = false
     @State private var confirmDeleteAgain = false
 
@@ -75,6 +77,11 @@ struct SettingsView: View {
         }
         .sheet(item: $exportFile) { ActivityView(url: $0.url) }
         .sheet(isPresented: $showsFull) { FullVersionSheet() }
+        // 系統的管理訂閱畫面：換年月、取消都在裡面。關掉後重問一次。
+        .manageSubscriptionsSheet(isPresented: $showsManage)
+        .onChange(of: showsManage) { _, isShown in
+            if !isShown { Task { await FullVersion.shared.refresh() } }
+        }
         .veggieStyle(.baicai)
         .tint(Theme.accent)
     }
@@ -159,7 +166,7 @@ struct SettingsView: View {
         }
     }
 
-    /// 完整版（一次買斷）和恢復購買。買了沒買都看得到恢復。
+    /// 完整版（自動續訂）和恢復購買。有沒有訂都看得到恢復，訂閱中才有「管理訂閱」。
     private var purchaseSection: some View {
         VStack(alignment: .leading, spacing: Gap.item) {
             RowCard(VeggieText.purchase) {
@@ -168,12 +175,22 @@ struct SettingsView: View {
                 } label: {
                     VeggieRow(
                         icon: "checkmark.seal", title: Words.Store.title,
-                        value: FullVersion.shared.isOwned ? Words.Store.owned : nil
+                        value: fullStatus
                     )
                 }
                 .buttonStyle(.row)
                 .accessibilityIdentifier("fullVersionRow")
                 RowDivider()
+                if FullVersion.shared.isSubscribed {
+                    Button {
+                        showsManage = true
+                    } label: {
+                        VeggieRow(icon: "creditcard", title: Words.Store.manage)
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityIdentifier("manageSubscriptionRow")
+                    RowDivider()
+                }
                 Button {
                     Task {
                         await FullVersion.shared.restore()
@@ -190,6 +207,15 @@ struct SettingsView: View {
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 沒訂過、還沒問到都不寫。
+    private var fullStatus: String? {
+        switch FullVersion.shared.status {
+        case .subscribed: Words.Store.subscribed
+        case .expired: Words.Store.expired
+        case .free, .unknown: nil
         }
     }
 

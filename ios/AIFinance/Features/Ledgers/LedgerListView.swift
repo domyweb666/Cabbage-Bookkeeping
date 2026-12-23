@@ -135,6 +135,12 @@ struct LedgerListView: View {
                             .font(Typo.footnote.font)
                             .foregroundStyle(Theme.secondaryText)
                     }
+                    if shared.isPaused(ledger.id) {
+                        Text(Words.Shared.paused)
+                            .font(Typo.footnote.font)
+                            .foregroundStyle(Theme.primaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: Gap.item)
                 if isCurrent {
