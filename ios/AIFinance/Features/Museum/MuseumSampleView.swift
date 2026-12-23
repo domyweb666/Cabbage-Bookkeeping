@@ -107,8 +107,9 @@ struct MuseumSampleView: View {
                         .foregroundStyle(Color(domyLight: 0x24785C, domyDark: 0x4CC29B))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 4)
-                        .background(Color(domyLight: 0xE3F1EB, domyDark: 0x163228), in: .rect(cornerRadius: 8))
-                        .modifier(Lifted())
+                        .modifier(Lifted(
+                            fill: Color(domyLight: 0xE3F1EB, domyDark: 0x163228), shape: .rect(cornerRadius: 8)
+                        ))
                         .layoutValue(key: PinnedPoint.self, value: camera.place(
                             index == 2
                                 ? SIMD3(site.x + 1.9, 0.1, (site.z + next.z) / 2)
@@ -136,8 +137,9 @@ struct MuseumSampleView: View {
         .foregroundStyle(ink)
         .padding(.horizontal, 10)
         .padding(.vertical, 3)
-        .background(tag.isStar ? Theme.accent : isEmpty ? Theme.accentSoft : Theme.card, in: .capsule)
-        .modifier(Lifted())
+        .modifier(Lifted(
+            fill: tag.isStar ? Theme.accent : isEmpty ? Theme.accentSoft : Theme.card, shape: .capsule
+        ))
         .fixedSize()
     }
 
@@ -150,8 +152,7 @@ struct MuseumSampleView: View {
                     .font(.headline)
                     .foregroundStyle(Theme.primaryText)
                     .frame(width: Metric.touch, height: Metric.touch)
-                    .background(Theme.card, in: .circle)
-                    .modifier(Lifted())
+                    .modifier(Lifted(fill: Theme.card, shape: .circle))
                 HStack(spacing: 0) {
                     tab("淺海館", index: 0)
                     tab("珊瑚館", index: 1)
@@ -163,8 +164,7 @@ struct MuseumSampleView: View {
                 }
                 .padding(.horizontal, Gap.tight)
                 .frame(height: Metric.touch)
-                .background(Theme.card, in: .capsule)
-                .modifier(Lifted())
+                .modifier(Lifted(fill: Theme.card, shape: .capsule))
             }
             HStack(spacing: 0) {
                 purse("Museum-ticket", 61, "門票")
@@ -181,8 +181,7 @@ struct MuseumSampleView: View {
             }
             .padding(.horizontal, 14)
             .frame(height: Metric.touch)
-            .background(Theme.card, in: .capsule)
-            .modifier(Lifted())
+            .modifier(Lifted(fill: Theme.card, shape: .capsule))
         }
         .padding(.horizontal, Gap.cardPad)
     }
@@ -244,8 +243,7 @@ struct MuseumSampleView: View {
                 .background(Theme.accent, in: .capsule)
         }
         .padding(Gap.cardPad)
-        .background(Theme.card, in: .rect(cornerRadius: Self.dockRadius))
-        .modifier(Lifted())
+        .modifier(Lifted(fill: Theme.card, shape: .rect(cornerRadius: Self.dockRadius)))
     }
 
     private struct Tight: LabelStyle {
@@ -257,10 +255,26 @@ struct MuseumSampleView: View {
         }
     }
 
-    /// 浮在館上面的東西共用的影子。
-    private struct Lifted: ViewModifier {
+    /// 浮在館上面的一塊：底色、影子，晚上多一圈細框。
+    /// 影子只給底色；掛在整塊外面，裡面的字和小按鈕也會各長一圈影子。
+    private struct Lifted<S: InsettableShape>: ViewModifier {
+        @Environment(\.colorScheme) private var scheme
+        let fill: Color
+        let shape: S
+
         func body(content: Content) -> some View {
-            content.shadow(color: Color(domyLight: 0x0A2F3A, domyDark: 0x000000).opacity(0.25), radius: 5, y: 2)
+            content.background {
+                shape.fill(fill)
+                    .shadow(
+                        color: Color(domyLight: 0x0A2F3A, domyDark: 0x000000).opacity(scheme == .dark ? 0.4 : 0.25),
+                        radius: 5, y: 2
+                    )
+                    .overlay {
+                        if scheme == .dark {
+                            shape.strokeBorder(Color.white.opacity(0.1), lineWidth: Metric.hairline)
+                        }
+                    }
+            }
         }
     }
 }
