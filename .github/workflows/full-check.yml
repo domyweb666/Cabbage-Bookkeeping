@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-check
+  group: full-check-pay
   cancel-in-progress: true
 
 jobs:
@@ -28,21 +28,6 @@ jobs:
             pick: >-
               -only-testing:AIFinanceUITests/FullVersionUITests
               -only-testing:AIFinanceUITests/SharedLedgerUITests
-          - part: 其他
-            slug: rest
-            pick: >-
-              -skip-testing:AIFinanceUITests/AIFinanceUITests
-              -skip-testing:AIFinanceUITests/AquariumDexTests
-              -skip-testing:AIFinanceUITests/AquariumFeelTests
-              -skip-testing:AIFinanceUITests/AquariumNightTests
-              -skip-testing:AIFinanceUITests/AquariumPlayedTests
-              -skip-testing:AIFinanceUITests/AquariumTests
-              -skip-testing:AIFinanceUITests/FullVersionUITests
-              -skip-testing:AIFinanceUITests/SharedLedgerUITests
-          - part: 記帳
-            slug: entry
-            pick: >-
-              -only-testing:AIFinanceUITests/AIFinanceUITests
     steps:
       - uses: actions/checkout@v4
 
