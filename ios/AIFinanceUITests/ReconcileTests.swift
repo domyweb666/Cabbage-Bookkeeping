@@ -100,7 +100,7 @@ final class ReconcileTests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(disappears(item), "點了選單要收起來")
     }
 

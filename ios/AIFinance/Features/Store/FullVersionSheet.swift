@@ -63,7 +63,8 @@ struct FullVersionSheet: View {
     // MARK: - 得到什麼
 
     private var benefits: some View {
-        VStack(alignment: .leading, spacing: Gap.group) {
+        // 兩個圖示寬度不同，用格子排，字才會對齊；字放大也一樣。
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Gap.group, verticalSpacing: Gap.group) {
             benefit("person.2", Words.Store.share)
             benefit("chart.bar", Words.Store.trends)
         }
@@ -72,10 +73,9 @@ struct FullVersionSheet: View {
     }
 
     private func benefit(_ icon: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Gap.group) {
+        GridRow {
             Image(systemName: icon)
                 .foregroundStyle(Theme.accent)
-                .frame(minWidth: Metric.touch / 2)
                 .accessibilityHidden(true)
             Text(text)
                 .foregroundStyle(Theme.primaryText)

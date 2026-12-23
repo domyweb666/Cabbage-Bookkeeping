@@ -47,7 +47,7 @@ final class FullVersionUITests: XCTestCase {
         }
         // 選單滑出來要一點時間，慢的機器會按不到。
         for _ in 0..<20 where !settings.isHittable { Thread.sleep(forTimeInterval: 0.5) }
-        settings.tap()
+        settings.tapMenuRow()
         XCTAssertTrue(app.buttons["ledgersRow"].waitForExistence(timeout: 30))
     }
 

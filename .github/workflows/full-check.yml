@@ -45,6 +45,7 @@ jobs:
             pick: >-
               -only-testing:AIFinanceUITests/FullVersionUITests
               -only-testing:AIFinanceUITests/SharedLedgerUITests
+              -only-testing:AIFinanceUITests/LongViewUITests
           - part: 記帳
             slug: entry
             pick: >-
@@ -60,6 +61,7 @@ jobs:
               -skip-testing:AIFinanceUITests/AquariumTests
               -skip-testing:AIFinanceUITests/FullVersionUITests
               -skip-testing:AIFinanceUITests/SharedLedgerUITests
+              -skip-testing:AIFinanceUITests/LongViewUITests
           - part: 水族館
             slug: aquarium
             pick: >-
