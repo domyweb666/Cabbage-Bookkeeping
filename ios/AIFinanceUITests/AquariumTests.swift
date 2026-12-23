@@ -177,6 +177,9 @@ final class AquariumTests: XCTestCase {
         // 入口在海面上：小船是造景、燈塔是圖鑑，一進來就按得到。
         XCTAssertTrue(any("aquariumDecor").isHittable, "有造景入口")
         XCTAssertTrue(any("aquariumDex").isHittable, "有圖鑑入口")
+        // 這週沒喊、缸裡也沒有魚：只留一行小字，不擺空缸。
+        XCTAssertTrue(wait("bidNextWeek", contains: "下週一可以喊價"))
+        XCTAssertFalse(any("bidTank").exists, "沒有魚就不擺空缸")
         settledShot("221-水族館-上半")
 
         // 往下潛到深海。還沒有固定支出、還沒開始存錢：兩塊礁石都說要先有什麼，沒有打開的按鈕。
