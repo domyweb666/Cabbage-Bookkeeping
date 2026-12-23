@@ -6,13 +6,14 @@ import UIKit
 /// - 記一筆頁不放，那頁要一直順手。
 /// - 只放非個人化廣告：不看使用者是誰、不跳「允許追蹤」（.uiux/廣告方案-2026-11-26.md）。
 /// - 還沒拿到廣告、或拿不到，就不佔位置，不留一塊空白。
+/// - 買了完整版就沒有；買的當下已經在畫面上的也收掉。
 struct AdSlot: View {
     /// 分頁藏起來時不要廣告：開 app 時明細頁藏在後面先要，常常拿不到（2026-11-27 截圖 93）。
     @Environment(\.isCurrentPage) private var isCurrentPage
     @State private var height: CGFloat = 0
 
     var body: some View {
-        if let unitID = Ads.bannerUnitID {
+        if FullVersion.shared.showsAds, let unitID = Ads.bannerUnitID {
             GeometryReader { proxy in
                 AdBanner(unitID: unitID, width: proxy.size.width, isActive: isCurrentPage, height: $height)
                     .frame(width: proxy.size.width, height: height)
@@ -45,11 +46,15 @@ enum Ads {
         #endif
     }()
 
-    /// 開 app 時叫一次。沒有要放廣告就不啟動 SDK。
+    /// 開 app 時叫一次。先問買了完整版沒有；買過、或沒有要放廣告就不啟動 SDK。
     @MainActor
     static func start() {
+        FullVersion.shared.start()
         guard bannerUnitID != nil else { return }
-        MobileAds.shared.start(completionHandler: nil)
+        Task {
+            await FullVersion.shared.refresh()
+            if FullVersion.shared.showsAds { MobileAds.shared.start(completionHandler: nil) }
+        }
     }
 
     /// 每次要廣告都帶 npa=1：只要非個人化廣告。

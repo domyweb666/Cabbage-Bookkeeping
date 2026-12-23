@@ -30,9 +30,35 @@ jobs:
         run: swift test
 
   ios:
-    name: iOS（FinanceCore 測試、建置、畫面測試）
+    # 畫面測試一輪要 75 分鐘以上，拆三份同時跑。「其他」跑前兩份沒點名的全部，新增的測試檔不會漏掉。
+    name: iOS（${{ matrix.part }}）
     runs-on: macos-26
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 記帳
+            slug: entry
+            pick: >-
+              -only-testing:AIFinanceUITests/AIFinanceUITests
+          - part: 水族館
+            slug: aquarium
+            pick: >-
+              -only-testing:AIFinanceUITests/AquariumDexTests
+              -only-testing:AIFinanceUITests/AquariumFeelTests
+              -only-testing:AIFinanceUITests/AquariumNightTests
+              -only-testing:AIFinanceUITests/AquariumPlayedTests
+              -only-testing:AIFinanceUITests/AquariumTests
+          - part: 其他
+            slug: rest
+            pick: >-
+              -skip-testing:AIFinanceUITests/AIFinanceUITests
+              -skip-testing:AIFinanceUITests/AquariumDexTests
+              -skip-testing:AIFinanceUITests/AquariumFeelTests
+              -skip-testing:AIFinanceUITests/AquariumNightTests
+              -skip-testing:AIFinanceUITests/AquariumPlayedTests
+              -skip-testing:AIFinanceUITests/AquariumTests
     steps:
       - uses: actions/checkout@v4
 
@@ -45,13 +71,16 @@ jobs:
         run: xcodebuild -version && swift --version
 
       - name: FinanceCore 單元測試
+        if: matrix.slug == 'rest'
         run: swift test --package-path ios/Packages/FinanceCore
 
       - name: UpdateNotice 單元測試
+        if: matrix.slug == 'rest'
         run: swift test --package-path ios/Packages/UpdateNotice
 
       # 規則還沒在這裡跑過，先當參考不擋。看過一輪沒問題就拿掉 continue-on-error。
       - name: SwiftLint（參考，不擋）
+        if: matrix.slug == 'rest'
         continue-on-error: true
         run: |
           command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
@@ -98,7 +127,7 @@ jobs:
         run: |
           set -o pipefail
           cd ios
-          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
+          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ${{ matrix.pick }}             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
 
       - name: 小工具有包進 App
         if: always()
@@ -125,7 +154,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-screenshots
+          name: ios-screenshots-${{ matrix.slug }}
           path: |
             ios/build/screenshots
             ios/build.log

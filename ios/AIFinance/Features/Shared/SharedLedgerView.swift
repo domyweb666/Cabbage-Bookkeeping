@@ -10,10 +10,15 @@ struct SharedLedgerView: View {
     @State private var sheet: SharedInvite.Sheet?
     @State private var isPreparing = false
     @State private var confirmLeave = false
+    @State private var showsFull = false
 
     private var shared: SharedLedgers { .shared }
     private var isShared: Bool { shared.isShared(ledger.id) }
     private var isOwner: Bool { shared.isOwner(ledger.id) }
+    /// 還沒共用的這本要邀人，得先有完整版。被邀請的人、已經共用的都不用。
+    private var needsFull: Bool {
+        FullAccess.needsPurchaseToInvite(FullVersion.shared.status, isShared: isShared)
+    }
     private var members: [SharedMember] { shared.members(ledger.id) }
 
     var body: some View {
@@ -28,6 +33,10 @@ struct SharedLedgerView: View {
                 Section {
                     Text(Words.Shared.intro)
                     Text(Words.Shared.need)
+                    if isOwner, needsFull {
+                        Text(Words.Store.inviteNote)
+                            .accessibilityIdentifier("sharedFullNote")
+                    }
                 }
                 .font(Typo.subheadline.font)
                 .foregroundStyle(Theme.secondaryText)
@@ -78,6 +87,20 @@ struct SharedLedgerView: View {
                 }
             )
             .ignoresSafeArea()
+        }
+        // 買完付費頁自己關，關好才接著邀請，不用再按一次。
+        .sheet(isPresented: $showsFull, onDismiss: {
+            if !needsFull { invite() }
+        }, content: {
+            FullVersionSheet(isForInvite: true)
+        })
+    }
+
+    private func invite() {
+        isPreparing = true
+        Task {
+            sheet = await shared.prepareInvite(ledger)
+            isPreparing = false
         }
     }
 
@@ -134,11 +157,7 @@ struct SharedLedgerView: View {
     @ViewBuilder private var inviteButton: some View {
         if isOwner {
             Button {
-                isPreparing = true
-                Task {
-                    sheet = await shared.prepareInvite(ledger)
-                    isPreparing = false
-                }
+                if needsFull { showsFull = true } else { invite() }
             } label: {
                 Group {
                     if isPreparing {
