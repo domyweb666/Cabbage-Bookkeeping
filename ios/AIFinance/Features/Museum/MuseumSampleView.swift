@@ -1,0 +1,301 @@
+#if DEBUG
+import SwiftUI
+
+/// 樣張：C 館，示範的第 33 天。只給多米看畫風，數字和字都是照草稿抄的，沒有接存檔。
+/// 帶 -museumSample 0（淺海館）或 1（珊瑚館）打開，Debug 版才有。多加 -museumStill 停住不動。
+struct MuseumSampleView: View {
+    /// 啟動參數有帶才是樣張。
+    static var hall: Int? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let at = arguments.firstIndex(of: "-museumSample"), at + 1 < arguments.count else { return nil }
+        return Int(arguments[at + 1]).map { min(1, max(0, $0)) }
+    }
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hall = Self.hall ?? 0
+    @State private var camera = MuseumCamera()
+    @State private var hudBottom: CGFloat = 0
+    @State private var dockHeight: CGFloat = 0
+    @State private var renderer = MuseumRenderer()
+
+    private let isStill = ProcessInfo.processInfo.arguments.contains("-museumStill")
+
+    /// 卡片離畫面邊。
+    private static let edge: CGFloat = 12
+    private static let dockRadius: CGFloat = 32
+
+    private struct Frame: Equatable {
+        let size: CGSize
+        let top: CGFloat
+        let bottom: CGFloat
+        let hall: Int
+    }
+
+    var body: some View {
+        GeometryReader { outer in
+            let top = outer.safeAreaInsets.top
+            GeometryReader { screen in
+                let frame = Frame(
+                    size: screen.size, top: hudBottom, bottom: dockHeight + Self.edge, hall: hall
+                )
+                let home = MuseumCamera.home(
+                    hall: hall, size: frame.size, top: frame.top, bottom: frame.bottom
+                )
+                ZStack(alignment: .top) {
+                    if let renderer {
+                        MuseumCanvas(
+                            renderer: renderer, camera: $camera, fit: home.zoom, isNight: scheme == .dark,
+                            isMoving: !(isStill || reduceMotion)
+                        )
+                        labels(renderer, size: screen.size)
+                    } else {
+                        Text("這台裝置開不了立體畫面").frame(maxHeight: .infinity)
+                    }
+                    hud
+                        .padding(.top, top)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { hudBottom = $0 })
+                    dock
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { dockHeight = $0 })
+                        .padding(Self.edge)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+                .onChange(of: frame, initial: true) { camera = home }
+            }
+            .ignoresSafeArea()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("museum-sample")
+    }
+
+    // MARK: 標籤
+
+    private struct Tag {
+        let text: String
+        var popularity: Int?
+        var isStar = false
+    }
+
+    private static let tags: [[Tag]] = [
+        [
+            Tag(text: "海藻林", popularity: 12), Tag(text: "岩礁", popularity: 6), Tag(text: "海藻林", popularity: 6),
+            Tag(text: "珊瑚礁", popularity: 6), Tag(text: "海藻林", popularity: 6), Tag(text: "岩礁", popularity: 5),
+        ],
+        [
+            Tag(text: "岩礁", popularity: 5, isStar: true), Tag(text: "海藻林", popularity: 5),
+            Tag(text: "蓋一缸"), Tag(text: "蓋一缸"), Tag(text: "蓋一缸"), Tag(text: "蓋一缸"),
+        ],
+    ]
+
+    private func labels(_ renderer: MuseumRenderer, size: CGSize) -> some View {
+        let sites = renderer.pack.sites
+        return PinnedLayout {
+            ForEach(0..<6, id: \.self) { index in
+                let site = sites[hall * 6 + index]
+                let tag = Self.tags[hall][index]
+                pill(tag)
+                    .layoutValue(key: PinnedPoint.self, value: camera.place(
+                        site.tank
+                            ? SIMD3(site.x + site.w * 0.22, 0, site.z + site.d / 2)
+                            : SIMD3(site.x, 0.05, site.z),
+                        in: size
+                    ))
+                if index < 5, site.tank, sites[hall * 6 + index + 1].tank {
+                    let next = sites[hall * 6 + index + 1]
+                    Text("+10%")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color(domyLight: 0x24785C, domyDark: 0x4CC29B))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .background(Color(domyLight: 0xE3F1EB, domyDark: 0x163228), in: .rect(cornerRadius: 8))
+                        .modifier(Lifted())
+                        .layoutValue(key: PinnedPoint.self, value: camera.place(
+                            index == 2
+                                ? SIMD3(site.x + 1.9, 0.1, (site.z + next.z) / 2)
+                                : SIMD3((site.x + next.x) / 2, 1.95, site.z),
+                            in: size
+                        ))
+                        .layoutValue(key: PinnedInside.self, value: false)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func pill(_ tag: Tag) -> some View {
+        let isEmpty = tag.popularity == nil
+        let ink = tag.isStar ? Theme.onAccent : isEmpty ? Theme.accentStrong : Theme.primaryText
+        return HStack(spacing: Gap.tight) {
+            Text(tag.text).font(.subheadline.weight(.semibold))
+            if let popularity = tag.popularity {
+                Text("人氣").font(.footnote.weight(.medium))
+                    .foregroundStyle(tag.isStar ? Theme.onAccent : Theme.secondaryText)
+                Text("\(popularity)").font(.subheadline.weight(.semibold))
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 3)
+        .background(tag.isStar ? Theme.accent : isEmpty ? Theme.accentSoft : Theme.card, in: .capsule)
+        .modifier(Lifted())
+        .fixedSize()
+    }
+
+    // MARK: 上面
+
+    private var hud: some View {
+        VStack(spacing: Gap.item) {
+            HStack(spacing: Gap.item) {
+                Image(systemName: "chevron.left")
+                    .font(.headline)
+                    .foregroundStyle(Theme.primaryText)
+                    .frame(width: Metric.touch, height: Metric.touch)
+                    .background(Theme.card, in: .circle)
+                    .modifier(Lifted())
+                HStack(spacing: 0) {
+                    tab("淺海館", index: 0)
+                    tab("珊瑚館", index: 1)
+                    Label("洄游館", systemImage: "lock.fill")
+                        .labelStyle(Tight())
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondaryText)
+                        .frame(maxWidth: .infinity)
+                }
+                .padding(.horizontal, Gap.tight)
+                .frame(height: Metric.touch)
+                .background(Theme.card, in: .capsule)
+                .modifier(Lifted())
+            }
+            HStack(spacing: 0) {
+                purse("Museum-ticket", 61, "門票")
+                Spacer(minLength: Gap.tight)
+                purse("Museum-food", 6, "海藻")
+                Spacer(minLength: Gap.tight)
+                purse("Museum-ride", 3, "礁石")
+                Spacer(minLength: Gap.tight)
+                purse("Museum-fun", 1, "珊瑚")
+                Spacer(minLength: Gap.tight)
+                purse("Museum-shop", 0, "貝殼")
+                Spacer(minLength: Gap.tight)
+                purse("Museum-any", 0, "自選材料")
+            }
+            .padding(.horizontal, 14)
+            .frame(height: Metric.touch)
+            .background(Theme.card, in: .capsule)
+            .modifier(Lifted())
+        }
+        .padding(.horizontal, Gap.cardPad)
+    }
+
+    private func tab(_ name: String, index: Int) -> some View {
+        Button { hall = index } label: {
+            Text(name)
+                .font(.subheadline.weight(hall == index ? .semibold : .regular))
+                .foregroundStyle(hall == index ? Theme.onAccent : Theme.primaryText)
+                .frame(maxWidth: .infinity)
+                .frame(height: Metric.buttonCompact)
+                .background(hall == index ? Theme.accent : .clear, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("museum-hall-\(index)")
+    }
+
+    private func purse(_ icon: String, _ count: Int, _ name: String) -> some View {
+        HStack(spacing: Gap.tight) {
+            Image(icon).resizable().frame(width: 26, height: 26).opacity(count == 0 ? 0.4 : 1)
+            Text("\(count)")
+                .font(.headline.weight(count == 0 ? .medium : .semibold))
+                .monospacedDigit()
+                .foregroundStyle(count == 0 ? Theme.secondaryText : Theme.primaryText)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) \(count)")
+    }
+
+    // MARK: 下面的卡片
+
+    private var dock: some View {
+        VStack(alignment: .leading, spacing: Gap.group) {
+            HStack(spacing: Gap.group) {
+                VStack(alignment: .leading, spacing: Gap.tight) {
+                    Text("今天校外教學要來").font(.headline).foregroundStyle(Theme.primaryText)
+                    Text("想看一缸裡有 3 種魚。").font(.subheadline).foregroundStyle(Theme.secondaryText)
+                }
+                Spacer(minLength: 0)
+                Text("換招牌")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accentStrong)
+                    .padding(.horizontal, 14)
+                    .frame(height: Metric.touch)
+                    .background(Theme.accentSoft, in: .capsule)
+            }
+            Text("招牌沒對上")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(domyLight: 0x9C4A08, domyDark: 0xF2A65A))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(Color(domyLight: 0xFCEBDD, domyDark: 0x3D2A18), in: .rect(cornerRadius: 10))
+            Theme.separator.frame(height: Metric.hairline)
+            Text("收 51 張門票")
+                .font(.headline)
+                .foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity)
+                .frame(height: Metric.button)
+                .background(Theme.accent, in: .capsule)
+        }
+        .padding(Gap.cardPad)
+        .background(Theme.card, in: .rect(cornerRadius: Self.dockRadius))
+        .modifier(Lifted())
+    }
+
+    private struct Tight: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: Gap.tight) {
+                configuration.icon.font(.caption2)
+                configuration.title
+            }
+        }
+    }
+
+    /// 浮在館上面的東西共用的影子。
+    private struct Lifted: ViewModifier {
+        func body(content: Content) -> some View {
+            content.shadow(color: Color(domyLight: 0x0A2F3A, domyDark: 0x000000).opacity(0.25), radius: 5, y: 2)
+        }
+    }
+}
+
+// MARK: - 照場景的位置擺標籤
+
+private struct PinnedPoint: LayoutValueKey {
+    static let defaultValue = CGPoint.zero
+}
+
+/// 靠近畫面邊時要不要推進來。
+private struct PinnedInside: LayoutValueKey {
+    static let defaultValue = true
+}
+
+private struct PinnedLayout: Layout {
+    private static let margin: CGFloat = 8
+    private static let reach: CGFloat = 40
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews {
+            var point = view[PinnedPoint.self]
+            let half = view.sizeThatFits(.unspecified).width / 2 + Self.margin
+            if view[PinnedInside.self], point.x > -Self.reach, point.x < bounds.width + Self.reach {
+                point.x = max(half, min(bounds.width - half, point.x))
+            }
+            view.place(
+                at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), anchor: .center,
+                proposal: .unspecified
+            )
+        }
+    }
+}
+#endif

@@ -1,0 +1,80 @@
+import CoreGraphics
+import simd
+
+/// 斜俯視的鏡頭，沒有遠近。數字照草稿 world.js 的 place、home、fit。
+struct MuseumCamera: Equatable {
+    /// 看哪裡、一單位幾點、畫面往下讓多少。
+    var x: Float = 0
+    var z: Float = 0
+    var zoom: Float = 24
+    var lift: Float = 0
+
+    static let toward = simd_normalize(SIMD3<Float>(1, 1.12, 1))
+    static let right = simd_normalize(SIMD3<Float>(1, 0, -1))
+    static let up = simd_normalize(simd_cross(toward, right))
+    /// 一個館有多深。
+    static let hallDepth: Float = 11.4
+
+    private var target: SIMD3<Float> { SIMD3(x, 0.9, z) - Self.up * lift }
+
+    /// 整個館剛好放進標題和下面卡片中間。
+    static func home(hall: Int, size: CGSize, top: CGFloat, bottom: CGFloat) -> MuseumCamera {
+        let zoom = Float(max(1, min(size.width / 16.4, (size.height - top - bottom) / 12.5)))
+        return MuseumCamera(
+            x: -0.65, z: -Float(hall) * hallDepth - 0.1, zoom: zoom, lift: Float(bottom - top) / 2 / zoom
+        )
+    }
+
+    /// 手指拖多少點。
+    mutating func pan(_ dx: CGFloat, _ dy: CGFloat, halls: Int) {
+        let a = Float(dx) / zoom / 2.squareRoot()
+        let b = Float(dy) / zoom / Self.toward.y / 2.squareRoot()
+        x = min(11, max(-8, x - a - b))
+        z = min(6, max(-Float(halls) * Self.hallDepth - 5, z - b + a))
+    }
+
+    /// 場景裡的一點在畫面上哪裡。
+    func place(_ point: SIMD3<Float>, in size: CGSize) -> CGPoint {
+        let from = point - target
+        return CGPoint(
+            x: size.width / 2 + CGFloat(simd_dot(from, Self.right) * zoom),
+            y: size.height / 2 - CGFloat(simd_dot(from, Self.up) * zoom)
+        )
+    }
+
+    func matrix(size: CGSize) -> simd_float4x4 {
+        let half = SIMD2<Float>(Float(size.width), Float(size.height)) / 2 / zoom
+        return Self.flat(
+            eye: target + Self.toward * 60, back: Self.toward, right: Self.right, up: Self.up, half: half,
+            near: 0.1, far: 140
+        )
+    }
+
+    static let sun = simd_normalize(SIMD3<Float>(-7, 19, 6))
+
+    /// 太陽那邊看過來，拍影子用。跟著看的地方走。
+    var sunMatrix: simd_float4x4 {
+        let right = simd_normalize(simd_cross(SIMD3<Float>(0, 1, 0), Self.sun))
+        return Self.flat(
+            eye: SIMD3(x - 7, 19, z + 6), back: Self.sun, right: right, up: simd_cross(Self.sun, right),
+            half: SIMD2(15, 13), near: 1, far: 60
+        )
+    }
+
+    /// 平行的鏡頭。Metal 的深度是 0…1。
+    private static func flat(
+        eye: SIMD3<Float>, back: SIMD3<Float>, right: SIMD3<Float>, up: SIMD3<Float>,
+        half: SIMD2<Float>, near: Float, far: Float
+    ) -> simd_float4x4 {
+        let r = right / half.x
+        let u = up / half.y
+        let b = back / (near - far)
+        let deep = -simd_dot(b, eye) + near / (near - far)
+        return simd_float4x4(columns: (
+            SIMD4<Float>(r.x, u.x, b.x, 0),
+            SIMD4<Float>(r.y, u.y, b.y, 0),
+            SIMD4<Float>(r.z, u.z, b.z, 0),
+            SIMD4<Float>(-simd_dot(r, eye), -simd_dot(u, eye), deep, 1)
+        ))
+    }
+}

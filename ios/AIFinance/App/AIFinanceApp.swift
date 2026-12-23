@@ -67,10 +67,22 @@ struct AIFinanceApp: App {
         boot = .ready(model)
     }
 
+    private static var showsSample: Bool {
+        #if DEBUG
+        return MuseumSampleView.hall != nil
+        #else
+        return false
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
-                switch boot {
+                #if DEBUG
+                // 水族館 3D 樣張（-museumSample 0）：整個畫面換成樣張。
+                if MuseumSampleView.hall != nil { MuseumSampleView() }
+                #endif
+                if !Self.showsSample { switch boot {
                 case .ready(let model):
                     // 主畫面 B：一個主畫面就是明細，選單在左上（Features/Home/RootView.swift）。
                     RootView()
@@ -88,7 +100,7 @@ struct AIFinanceApp: App {
                 case .failed:
                     EmptyMessage(title: Words.Failure.storeTitle, message: Words.Failure.storeMessage)
                         .background(Theme.background.ignoresSafeArea())
-                }
+                } }
             }
             .onOpenURL { url in
                 // 小工具按下去的網址。認得這一個，其他不理。還在讀資料時也先記著，畫面出來就開。
