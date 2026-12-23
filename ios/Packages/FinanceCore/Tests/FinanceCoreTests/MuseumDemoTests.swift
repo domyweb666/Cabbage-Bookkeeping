@@ -46,6 +46,28 @@ final class MuseumDemoTests: XCTestCase {
         )
     }
 
+    /// 造景的畫面測試靠這些：八種都看得到，每一館第一缸還有位子，也還買得起。
+    func testRichShowsEveryDecor() throws {
+        var museum = try XCTUnwrap(make(.rich).state.museum)
+        let tanks = museum.sites.compactMap { $0 }
+        XCTAssertEqual(Set(tanks.flatMap(\.decor)).count, Decor.all.count - 1)
+        let star = try XCTUnwrap(museum.tank(at: museum.star))
+        XCTAssertTrue(star.hasShip)
+        XCTAssertEqual(MuseumRules.decorUsed(star), 3, "招牌缸放滿")
+        XCTAssertEqual(star.level, 2)
+        XCTAssertGreaterThanOrEqual(MuseumRules.room(in: star), 0)
+        XCTAssertEqual(museum.decorStock, [:])
+        XCTAssertEqual(museum.freeShips, 0)
+        for site in [0, 6] {
+            XCTAssertEqual(museum.tank(at: site).map { MuseumRules.decorUsed($0) }, 0)
+            for decor in Decor.all {
+                var next = museum
+                XCTAssertTrue(MuseumRules.addDecor(decor.id, to: site, state: &next), decor.id)
+            }
+        }
+        XCTAssertTrue(MuseumRules.upgrade(at: 6, state: &museum), "第一缸付得起變大")
+    }
+
     func testUpgradeStillHasTheOldAquarium() {
         let old = make(.upgrade).state
         XCTAssertNil(old.museum)

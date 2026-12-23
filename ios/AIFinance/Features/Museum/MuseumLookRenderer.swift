@@ -40,6 +40,8 @@ struct MuseumLookScene {
     let kind: MuseumKind
     let level: Int
     let hasShip: Bool
+    /// 沉船以外的造景。
+    let decor: [String]
     /// 寬、高、深。
     let size: SIMD3<Float>
     /// 背後有岩壁，不能繞到後面看。

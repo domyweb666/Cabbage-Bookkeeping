@@ -4,10 +4,13 @@ import XCTest
 
 /// 館怎麼拼、魚和人怎麼動。
 final class Museum3DWorldTests: XCTestCase {
-    private func tank(_ kind: MuseumKind, _ level: Int = 0, _ fish: [String], ship: Bool = false) -> MuseumTank {
+    private func tank(
+        _ kind: MuseumKind, _ level: Int = 0, _ fish: [String], ship: Bool = false, decor: [String] = []
+    ) -> MuseumTank {
         var tank = MuseumTank(kind: kind, hall: 0, fish: fish)
         tank.level = level
         tank.hasShip = ship
+        tank.decor = decor
         return tank
     }
 
@@ -87,6 +90,49 @@ final class Museum3DWorldTests: XCTestCase {
         XCTAssertEqual([made.swimmers[2].at, made.swimmers[0].at], places)
         made.stock(["D02", "還沒有的魚", "D01"])
         XCTAssertEqual(made.seen(["D02", "還沒有的魚", "D01"]).map(\.index), [0, 2])
+    }
+
+    /// 放了造景，缸裡多出那幾樣，而且都在玻璃裡、水面下。
+    func testDecorStandsInTheTank() throws {
+        let model = try Museum3DTests.model()
+        for site in [0, 2, 3, 4] {
+            for level in 0..<3 {
+                let empty = Museum3DTank(tank(.fun, level, []), site: site, model: model)
+                for first in Museum3DTests.decor.indices {
+                    let ids = (0...level).map { Museum3DTests.decor[(first + $0) % Museum3DTests.decor.count] }
+                    let made = Museum3DTank(tank(.fun, level, [], decor: ids), site: site, model: model)
+                    let added = Array(made.parts.dropFirst(empty.parts.count))
+                    let row = site < 3 ? "back" : "front"
+                    let wanted = ids.enumerated().flatMap { spot, id in
+                        model.groups["decor/\(id)/\(level)/\(row)/\(spot)"] ?? []
+                    }
+                    XCTAssertEqual(added.map(\.part.mesh), wanted.map(\.mesh))
+                    XCTAssertGreaterThanOrEqual(added.count, ids.count)
+                    for item in added {
+                        let at = corner(item)
+                        XCTAssertLessThan(abs(at.x), made.size.x / 2 - 0.2, "\(ids)")
+                        XCTAssertLessThan(abs(at.z), made.size.z / 2 - 0.2, "\(ids)")
+                        XCTAssertGreaterThan(at.y, 0, "\(ids)")
+                        XCTAssertFalse(item.isFlipped)
+                    }
+                }
+            }
+        }
+    }
+
+    /// 造景變了要重組，沒變就是同一缸。沉船加兩個造景也放得下。
+    func testDecorChangesTheShape() throws {
+        let plain = tank(.food, 2, ["D01"], ship: true)
+        let one = tank(.food, 2, ["D01"], ship: true, decor: ["G08"])
+        let two = tank(.food, 2, ["D01"], ship: true, decor: ["G08", "G06"])
+        let shapes = [plain, one, two].map { Museum3DTank.shape(of: $0, site: 0) }
+        XCTAssertNotEqual(shapes[0], shapes[1])
+        XCTAssertNotEqual(shapes[1], shapes[2])
+        XCTAssertEqual(shapes[2], Museum3DTank.shape(of: two, site: 0))
+        let model = try Museum3DTests.model()
+        let counts = [plain, one, two].map { Museum3DTank($0, site: 0, model: model).parts.count }
+        XCTAssertLessThan(counts[0], counts[1])
+        XCTAssertLessThan(counts[1], counts[2])
     }
 
     func testNewTankGrows() throws {

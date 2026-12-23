@@ -202,10 +202,16 @@ extension MuseumView {
         say(Words.MuseumHall.taken(Words.Museum.fish(fish[index])))
     }
 
-    func addShip(to site: Int) {
-        guard model.updateMuseum({ MuseumRules.addShip(to: site, state: &$0) }) else { return fail() }
+    func addDecor(_ decor: Decor, to site: Int) {
+        guard model.updateMuseum({ MuseumRules.addDecor(decor.id, to: site, state: &$0) }) else { return fail() }
         Haptics.saved()
-        say(Words.MuseumHall.shipAdded)
+        say(Words.MuseumHall.added(Words.AquariumShop.name(decor)))
+    }
+
+    func takeDecor(_ decor: Decor, from site: Int) {
+        guard model.updateMuseum({ MuseumRules.takeDecor(decor.id, from: site, state: &$0) }) else { return fail() }
+        Haptics.selected()
+        say(Words.MuseumHall.taken(Words.AquariumShop.name(decor)))
     }
 
     func move(_ first: Int, to second: Int) {

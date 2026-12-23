@@ -67,6 +67,18 @@ final class MuseumCatalogTests: XCTestCase {
         XCTAssertTrue(MuseumFish.little.allSatisfy { $0.size == .small && $0.source == .met })
     }
 
+    func testDecorPrices() {
+        let params = MuseumParams.standard
+        XCTAssertEqual(
+            Set(params.decorTickets.keys).union([Decor.shipID]), Set(Decor.all.map(\.id)), "八種造景都要有票價"
+        )
+        XCTAssertNil(params.decorTickets[Decor.shipID], "沉船只看 shipTickets")
+        let state = fresh()
+        let costs = Decor.all.map { MuseumRules.decorCost($0.id, state) }
+        XCTAssertEqual(costs, [18, 18, 24, 36, 36, 48, 60, 72])
+        XCTAssertNil(MuseumRules.decorCost("G99", state))
+    }
+
     func testParamsLineUp() {
         let params = MuseumParams.standard
         XCTAssertEqual(params.halls.map(\.materials), [0, 20, 30, 40, 50])
@@ -228,6 +240,112 @@ final class MuseumRulesTests: XCTestCase {
         XCTAssertEqual(MuseumRules.shipCost(state), 60, "只免費一艘")
     }
 
+    // MARK: 造景
+
+    func testEveryDecorCanBeBoughtOnce() {
+        for decor in Decor.all {
+            var state = fresh()
+            guard let cost = MuseumRules.decorCost(decor.id, state) else {
+                XCTFail("\(decor.id) 沒有票價")
+                continue
+            }
+            state.sites[0]?.level = 2
+            state.tickets = cost - 1
+            let poor = state
+            XCTAssertFalse(MuseumRules.addDecor(decor.id, to: 0, state: &state), "\(decor.id) 差一張買不起")
+            XCTAssertEqual(state, poor, "買不起什麼都不動")
+
+            state.tickets = cost * 2
+            XCTAssertTrue(MuseumRules.addDecor(decor.id, to: 0, state: &state), decor.id)
+            XCTAssertEqual(state.tickets, cost)
+            XCTAssertEqual(state.tank(at: 0).map { MuseumRules.decorUsed($0) }, 1)
+            let placed = state
+            XCTAssertFalse(MuseumRules.addDecor(decor.id, to: 0, state: &state), "\(decor.id) 同一種只能放一個")
+            XCTAssertEqual(state, placed)
+        }
+    }
+
+    func testDecorRoomGrowsWithTheTank() {
+        var state = fresh()
+        state.tickets = 9999
+        state.free = 99
+        XCTAssertTrue(MuseumRules.addDecor("G01", to: 0, state: &state))
+        XCTAssertFalse(MuseumRules.addDecor("G02", to: 0, state: &state), "小缸只放得下一個")
+        XCTAssertFalse(MuseumRules.addShip(to: 0, state: &state), "沉船也占一個")
+        XCTAssertTrue(MuseumRules.upgrade(at: 0, state: &state))
+        XCTAssertEqual(state.tank(at: 0)?.decor, ["G01"], "變大造景還在")
+        XCTAssertTrue(MuseumRules.addDecor(Decor.shipID, to: 0, state: &state))
+        XCTAssertEqual(state.tank(at: 0)?.hasShip, true)
+        XCTAssertFalse(MuseumRules.addDecor("G02", to: 0, state: &state))
+        XCTAssertTrue(MuseumRules.upgrade(at: 0, state: &state))
+        XCTAssertTrue(MuseumRules.addDecor("G08", to: 0, state: &state))
+        XCTAssertEqual(state.tank(at: 0)?.decor, ["G01", "G08"], "照放的先後")
+        XCTAssertFalse(MuseumRules.addDecor("G02", to: 0, state: &state), "最大也只有三個")
+        XCTAssertFalse(MuseumRules.addDecor("G02", to: 1, state: &state), "沒有缸不能放")
+        XCTAssertFalse(MuseumRules.addDecor("G02", to: 99, state: &state))
+    }
+
+    func testStoredDecorIsFree() {
+        var state = fresh()
+        state.tickets = 18
+        XCTAssertTrue(MuseumRules.addDecor("G01", to: 0, state: &state))
+        XCTAssertFalse(MuseumRules.takeDecor("G02", from: 0, state: &state), "沒放的不能收")
+        XCTAssertFalse(MuseumRules.takeDecor("G01", from: 1, state: &state), "沒有缸")
+        XCTAssertTrue(MuseumRules.takeDecor("G01", from: 0, state: &state))
+        XCTAssertEqual(state.tank(at: 0)?.decor, [])
+        XCTAssertEqual(state.decorStock, ["G01": 1])
+        XCTAssertEqual(state.tickets, 0, "收起來不退門票")
+        XCTAssertEqual(MuseumRules.decorCost("G01", state), 0)
+        XCTAssertTrue(MuseumRules.addDecor("G01", to: 0, state: &state), "收著的不用門票")
+        XCTAssertEqual(state.decorStock, [:])
+        XCTAssertEqual(MuseumRules.decorCost("G01", state), 18, "下一個照買")
+    }
+
+    func testShipCanBeStored() {
+        var state = fresh()
+        state.tickets = 60
+        XCTAssertFalse(MuseumRules.takeDecor(Decor.shipID, from: 0, state: &state))
+        XCTAssertTrue(MuseumRules.addDecor(Decor.shipID, to: 0, state: &state))
+        XCTAssertEqual(state.tickets, 0)
+        XCTAssertTrue(MuseumRules.takeDecor(Decor.shipID, from: 0, state: &state))
+        XCTAssertEqual(state.tank(at: 0)?.hasShip, false)
+        XCTAssertEqual(state.freeShips, 1)
+        XCTAssertEqual(state.decorStock, [:], "沉船不記在這裡")
+        XCTAssertTrue(MuseumRules.addShip(to: 0, state: &state))
+        XCTAssertEqual(state.freeShips, 0)
+    }
+
+    func testDecorDoesNotChangePopularityOrTickets() {
+        var plain = fresh()
+        plain.sites[0]?.level = 2
+        plain.today = MuseumDay(day: firstDay, credited: 1)
+        var decorated = plain
+        for id in ["G01", "G06", "G08"] {
+            decorated.decorStock[id] = 1
+            XCTAssertTrue(MuseumRules.addDecor(id, to: 0, state: &decorated))
+        }
+        XCTAssertEqual(MuseumIncome.score(at: 0, state: decorated), MuseumIncome.score(at: 0, state: plain))
+        for guest in MuseumGuest.allCases {
+            XCTAssertEqual(
+                MuseumIncome.takings(decorated, guest: guest), MuseumIncome.takings(plain, guest: guest), guest.rawValue
+            )
+            var first = plain
+            var second = decorated
+            XCTAssertEqual(
+                MuseumIncome.settle(&first, today: "2026-12-24", days: days, guest: guest),
+                MuseumIncome.settle(&second, today: "2026-12-24", days: days, guest: guest), guest.rawValue
+            )
+        }
+    }
+
+    func testDecorMovesWithTheTank() {
+        var state = fresh()
+        state.tickets = 18
+        XCTAssertTrue(MuseumRules.addDecor("G02", to: 0, state: &state))
+        XCTAssertTrue(MuseumRules.move(from: 0, to: 4, state: &state))
+        XCTAssertEqual(state.tank(at: 4)?.decor, ["G02"])
+    }
+
     func testMoveKeepsPriceStarAndTickets() {
         var state = fresh()
         state.halls = 2
@@ -361,11 +479,14 @@ final class MuseumStorageTests: XCTestCase {
         state.sites[3] = MuseumTank(kind: .shop, hall: 0, fish: ["F02"])
         state.sites[3]?.due = 4
         state.sites[3]?.hasShip = true
+        state.sites[3]?.level = 2
+        state.sites[3]?.decor = ["G08", "G01"]
         state.star = 3
         state.lastDay = "2026-12-22"
         state.lastReconcileWeek = "2026-12-21"
         state.closedMonths = ["2026-11"]
         state.decor = ["G07"]
+        state.decorStock = ["G02": 2]
         state.freeShips = 1
         let data = try JSONEncoder().encode(state)
         XCTAssertEqual(try JSONDecoder().decode(MuseumState.self, from: data), state)
@@ -396,6 +517,7 @@ final class MuseumStorageTests: XCTestCase {
         XCTAssertEqual(state.store, ["D05", "未來魚"])
         XCTAssertEqual(state.closedMonths, [])
         XCTAssertEqual(state.decor, ["G01"])
+        XCTAssertEqual(state.decorStock, ["G01": 1], "沒有這一格，以前買過的各收著一個")
         XCTAssertEqual(state.sites[0]?.fish, ["D01", "未來魚"])
         XCTAssertEqual(state.sites[0]?.level, 2)
         XCTAssertEqual(state.sites[0]?.due, 0)
@@ -403,6 +525,21 @@ final class MuseumStorageTests: XCTestCase {
         XCTAssertEqual(state.sites[3]?.fish, ["D02"], "缸的種類讀不懂，魚還在")
         XCTAssertNil(MuseumRules.upgradePrice(at: 0, state: state))
         XCTAssertEqual(MuseumRules.upgradePrice(at: 3, state: state)?.tickets, 2000)
+    }
+
+    func testUnknownDecorIsDropped() throws {
+        let state = try decode(MuseumState.self, """
+        {"decorStock":{"G01":2,"G02":"壞了","G03":-1,"G04":0,"G07":3,"G99":1,"G05":9223372036854775807},
+        "sites":[{"kind":"food","hall":0,"level":2,"fish":[],"decor":["G99","G01","G01",5,"G07","G02","G03","G04"]},
+        {"kind":"ride","hall":0,"level":1,"fish":[],"hasShip":true,"decor":["G08","G01"]},
+        {"kind":"fun","hall":0,"fish":["V02"],"decor":"壞了"},{"kind":"shop","hall":0,"fish":["F02"]}]}
+        """)
+        XCTAssertEqual(state.decorStock, ["G01": 2, "G05": 1_000_000_000], "不認得的、壞的、0 個的不留")
+        XCTAssertEqual(state.sites[0]?.decor, ["G01", "G02", "G03"], "不認得的、重複的、放不下的都丟掉")
+        XCTAssertEqual(state.sites[1]?.decor, ["G08"], "沉船占一個")
+        XCTAssertEqual(state.sites[2]?.decor, [])
+        XCTAssertEqual(state.sites[2]?.fish, ["V02"], "造景壞了，魚還在")
+        XCTAssertEqual(state.sites[3]?.decor, [], "舊存檔的缸沒有這一格")
     }
 
     func testUnknownFishIsHarmless() {
@@ -453,8 +590,12 @@ final class MuseumUpgradeTests: XCTestCase {
         XCTAssertEqual(state.sites[0]?.fish, ["D02", "D01"])
         XCTAssertEqual(state.decor, ["G01", "G07"])
         XCTAssertEqual(state.freeShips, 1, "買過沉船的免費放一艘")
+        XCTAssertEqual(state.decorStock, ["G01": 1], "沉船以外的也免費放一次")
         XCTAssertEqual(state.openedOn, firstDay)
         var next = state
+        XCTAssertTrue(MuseumRules.addDecor("G01", to: 0, state: &next))
+        XCTAssertEqual(next.tickets, state.tickets, "以前買過的不用門票")
+        XCTAssertEqual(MuseumRules.decorCost("G01", next), 18, "只免費一次")
         XCTAssertEqual(MuseumRules.creditReconcile(&next, day: firstDay, days: days), 0, "這週對帳已經拿過珍珠")
         XCTAssertEqual(MuseumRules.creditMonthClose(&next, month: "2026-11", on: firstDay), 0, "月結也拿過了")
         XCTAssertTrue(MuseumRules.addFish("S02", to: 0, state: &next), "舊玩家的深海魚可以直接放")

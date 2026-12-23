@@ -145,6 +145,35 @@ final class MuseumFlowTests: MuseumUITestCase {
         expect("museum-tickets", before - price, "收起來再放回去不扣門票")
     }
 
+    /// 買一個造景、收起來、再放回去：只有買的那一次扣門票。放滿了其他的不能按。
+    func testDecorBuyTakeAndPutBack() throws {
+        launch("rich")
+        enterMuseum()
+        let before = try readNumber("museum-tickets")
+        // 示範裡每一館的第一缸沒放造景，剛好放得下一個。
+        let tank = site("人氣")
+        openSite(tank, "museum-decor-slots")
+        XCTAssertEqual(numbers(in: label("museum-decor-slots")), [0, 1], "小缸放得下一個，現在是空的")
+        let price = try XCTUnwrap(numbers(in: reach("museum-decor-G01").label).last, "沒有收著的，按鈕寫幾張門票")
+        XCTAssertTrue(any("museum-decor-G07").exists, "沉船一定在清單裡")
+        tap("museum-decor-G01") { number("museum-decor-slots") == 1 }
+        XCTAssertTrue(text("放滿了").waitForExistence(timeout: patience), "要說放滿了")
+        for id in ["G02", "G03", "G07"] {
+            XCTAssertFalse(any("museum-decor-\(id)").exists, "放滿了，\(id) 不能按")
+        }
+        closeTank()
+        expect("museum-tickets", before - price, "買造景要扣門票")
+
+        openSite(tank, "museum-decor-slots")
+        reach("museum-decor-take-G01")
+        tap("museum-decor-take-G01") { number("museum-decor-slots") == 0 }
+        reach("museum-decor-G01")
+        XCTAssertTrue(wait("museum-decor-G01", contains: "放進來"), "收起來的不用再買")
+        tap("museum-decor-G01") { number("museum-decor-slots") == 1 }
+        closeTank()
+        expect("museum-tickets", before - price, "收起來再放回去不扣門票")
+    }
+
     /// 剛開始什麼都付不起：買魚、變大、開館都要寫還差多少，按鈕不能按。
     func testShortagesAreExplained() {
         launch("start")

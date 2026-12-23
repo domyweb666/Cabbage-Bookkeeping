@@ -12,6 +12,8 @@ final class Museum3DTests: XCTestCase {
 
     static func model() throws -> Museum3DModel { try XCTUnwrap(Museum3DPack(data: file())).model }
 
+    static let decor = ["G01", "G02", "G03", "G04", "G05", "G06", "G08"]
+
     func testEveryPartIsThere() throws {
         let model = try Self.model()
         for kind in MuseumKind.allCases {
@@ -37,6 +39,39 @@ final class Museum3DTests: XCTestCase {
         XCTAssertEqual(model.stages.count, 3)
         let used = Set(model.groups.values.joined().map(\.kind))
         XCTAssertEqual(used, Set(Museum3DModel.Kind.allCases))
+    }
+
+    /// 沉船以外的造景：每種、每級、前後排、三個位置都有模型和高低，也都夠輕。
+    func testEveryDecorIsThere() throws {
+        let model = try Self.model()
+        for id in Self.decor {
+            for level in 0..<3 {
+                for row in ["back", "front"] {
+                    let size = Museum3DPlan.sizes[level]
+                    for spot in 0..<Museum3DTank.decorSpots {
+                        let key = "decor/\(id)/\(level)/\(row)/\(spot)"
+                        let parts = try XCTUnwrap(model.groups[key], key)
+                        XCTAssertFalse(parts.isEmpty, key)
+                        XCTAssertLessThan(parts.reduce(0) { $0 + model.meshes[$1.mesh].n / 3 }, 2_500, key)
+                        let bump = try XCTUnwrap(model.bumps[key], key)
+                        XCTAssertEqual(bump.nx, model.bumps["ship/\(level)/\(row)"]?.nx, key)
+                        XCTAssertEqual(bump.nz, model.bumps["ship/\(level)/\(row)"]?.nz, key)
+                        XCTAssertGreaterThan(try XCTUnwrap(bump.tops.max()), 0.16, key)
+                        XCTAssertLessThan(try XCTUnwrap(bump.tops.max()), size.y - 0.07, key)
+                    }
+                }
+            }
+        }
+        // 三個位置用同一份模型，只差擺在哪裡。
+        for id in Self.decor {
+            let used = model.groups.filter { $0.key.hasPrefix("decor/\(id)/") }.map { $0.value.map(\.mesh) }
+            XCTAssertEqual(Set(used).count, 1, id)
+        }
+        for id in ["G01", "G06"] {
+            XCTAssertTrue(try XCTUnwrap(model.groups["decor/\(id)/0/back/0"]).contains(where: \.sways), id)
+        }
+        let tower = try XCTUnwrap(model.groups["decor/G08/0/back/0"])
+        XCTAssertTrue(tower.contains { $0.kind == .flat && !$0.isClear }, "燈自己會亮")
     }
 
     func testEveryFishHasABody() throws {

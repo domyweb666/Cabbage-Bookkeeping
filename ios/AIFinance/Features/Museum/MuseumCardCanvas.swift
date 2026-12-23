@@ -51,6 +51,7 @@ struct MuseumCardLook: Equatable {
         let level: Int
         let fish: [String]
         let hasShip: Bool
+        let decor: [String]
     }
 
     let tanks: [Tank?]
@@ -64,7 +65,9 @@ struct MuseumCardLook: Equatable {
 
     init(_ state: MuseumState, hall: Int, isNight: Bool, size: CGSize, scale: CGFloat) {
         tanks = state.sites.map { tank in
-            tank.map { Tank(kind: $0.kind, level: $0.level, fish: $0.fish, hasShip: $0.hasShip) }
+            tank.map {
+                Tank(kind: $0.kind, level: $0.level, fish: $0.fish, hasShip: $0.hasShip, decor: $0.decor)
+            }
         }
         star = state.star
         halls = state.halls

@@ -160,8 +160,8 @@ extension Words {
         }
 
         static let take = "收起來"
-        static func spokenTake(_ fish: String) -> String { "把\(fish)收起來" }
-        static func taken(_ fish: String) -> String { "\(fish)收起來了" }
+        static func spokenTake(_ name: String) -> String { "把\(name)收起來" }
+        static func taken(_ name: String) -> String { "\(name)收起來了" }
 
         static let likesHere = "喜歡這裡的魚"
         static let otherFish = "其他的魚"
@@ -178,8 +178,8 @@ extension Words {
         static func slotsShort(_ count: Int) -> String { "還差 \(count) 格" }
         static let noRoom = "放不下"
         static let putIn = "放進來"
-        static func added(_ fish: String) -> String { "\(fish)放進去了" }
-        static func spokenPutIn(_ fish: String) -> String { "把\(fish)放進來" }
+        static func added(_ name: String) -> String { "\(name)放進去了" }
+        static func spokenPutIn(_ name: String) -> String { "把\(name)放進來" }
         static func spokenBuy(_ thing: String, _ tickets: Int) -> String {
             "\(thing)，\(Money.grouped(tickets)) 張門票"
         }
@@ -187,11 +187,16 @@ extension Words {
         static let care = "整理這一缸"
         static func grow(_ slots: Int) -> String { "變大到 \(slots) 格" }
         static let grown = "變大了"
-        static let ship = "沉船"
+
+        /// 造景的名字在 Words.AquariumShop.name。
+        static let decor = "造景"
+        static let showDecor = "看其他的造景"
         static var shipNote: String { "\(Museum.guest(.date))想看" }
-        static let shipFree = "你有一艘，不用門票"
-        static let shipDone = "放好了"
-        static let shipAdded = "沉船放好了"
+        static func decorStored(_ count: Int) -> String { "收著 \(count) 個，不用門票" }
+        /// 放滿時寫在清單下面。canGrow：這一缸還能不能變大。
+        static func decorFull(canGrow: Bool) -> String {
+            canGrow ? "放滿了，這一缸變大就能多放一個。" : "放滿了，收一個起來才放得下別的。"
+        }
 
         static func starChanged(hits: Bool, guest: MuseumGuest) -> String {
             hits ? "換好了，\(Museum.guest(guest))想看這缸" : "換好了，今天的客人想看別的"

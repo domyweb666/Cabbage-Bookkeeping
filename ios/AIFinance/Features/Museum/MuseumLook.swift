@@ -110,14 +110,14 @@ final class MuseumLookMetalView: MTKView, UIGestureRecognizerDelegate {
         settle()
     }
 
-    /// 同一缸只換魚，種類、大小、沉船變了才重組。缸不見了就清空。
+    /// 同一缸只換魚，種類、大小、沉船、造景變了才重組。缸不見了就清空。
     private func load(_ tank: MuseumTank?, site: Int) {
         guard let tank else {
             looking = nil
             return
         }
         if let now = looking, now.site == site, now.kind == tank.kind, now.level == tank.level,
-           now.hasShip == tank.hasShip {
+           now.hasShip == tank.hasShip, now.decor == tank.decor {
             now.tank.stock(tank.fish)
             return
         }
@@ -126,7 +126,7 @@ final class MuseumLookMetalView: MTKView, UIGestureRecognizerDelegate {
         let size = SIMD3<Float>(spot.w, spot.h, spot.d)
         looking = MuseumLookScene(
             site: site, tank: Museum3DTank(tank, site: site, model: renderer.model), kind: tank.kind,
-            level: tank.level, hasShip: tank.hasShip, size: size, isBack: spot.isBack
+            level: tank.level, hasShip: tank.hasShip, decor: tank.decor, size: size, isBack: spot.isBack
         )
         move.size = size
         move.isBack = spot.isBack

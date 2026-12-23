@@ -82,6 +82,45 @@ final class MuseumLooksTests: MuseumUITestCase {
         }
     }
 
+    // MARK: - 造景
+
+    func testDecor() {
+        launch("rich")
+        enterMuseum()
+        // 招牌那一缸最大，放了沉船和兩個造景；進來就停在那一館。
+        let star = site("今天的招牌")
+        let first = site("人氣")
+        shot("460-造景-館")
+        openSite(star, "museum-decor-slots")
+        reach("museum-decor-more")
+        shot("461-造景-缸內")
+        closeTank()
+
+        // 第一缸還有位子，攤開來每一種都買得到。
+        openSite(first, "museum-decor-slots")
+        reach("museum-decor-more")
+        tapAway("museum-decor-more")
+        reach("museum-decor-G08")
+        shot("462-造景-展開")
+        closeTank()
+        lookAtDecor(star)
+        shot("463-造景-看魚")
+    }
+
+    func testDecorDark() {
+        launch("rich", extra: ["-forceDark"])
+        enterMuseum()
+        let star = site("今天的招牌")
+        shot("464-深色-造景-館")
+        lookAtDecor(star)
+        shot("465-深色-造景-看魚")
+    }
+
+    private func lookAtDecor(_ tank: String) {
+        openSite(tank, "museum-tank-close")
+        tap("museum-look-open", opens: "museum-look-back")
+    }
+
     // MARK: - 圖鑑
 
     func testDex() {

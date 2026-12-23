@@ -64,6 +64,8 @@ public struct MuseumTank: Codable, Hashable, Sendable {
     /// 住在裡面的魚（MuseumFish.id），可以重複。
     public internal(set) var fish: [String]
     public internal(set) var hasShip: Bool
+    /// 沉船以外的造景（Decor.id），照放的先後，第幾個就擺第幾個位置。同一種只有一個。
+    public internal(set) var decor: [String]
     /// 還沒收的門票。
     public internal(set) var due: Int
 
@@ -73,11 +75,12 @@ public struct MuseumTank: Codable, Hashable, Sendable {
         level = 0
         self.fish = fish
         hasShip = false
+        decor = []
         due = 0
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, hall, level, fish, hasShip, due
+        case kind, hall, level, fish, hasShip, decor, due
     }
 
     public init(from decoder: Decoder) throws {
@@ -89,7 +92,14 @@ public struct MuseumTank: Codable, Hashable, Sendable {
         level = min(box.amount(.level), params.capacity.count - 1)
         fish = box.list(.fish) ?? []
         hasShip = box.value(.hasShip) ?? false
+        decor = []
         due = box.amount(.due)
+        // 不認得的、重複的、放不下的都丟掉，畫面只有那幾個位置。
+        for id in box.list(.decor) ?? [] {
+            guard params.decorTickets[id] != nil, !decor.contains(id),
+                  MuseumRules.decorUsed(self) < MuseumRules.decorRoom(self) else { continue }
+            decor.append(id)
+        }
     }
 }
 
@@ -151,6 +161,8 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var closedMonths: [String]
     /// 以前用珍珠買過的造景（Decor.id）。
     public internal(set) var decor: [String]
+    /// 收著沒放的造景各有幾個，沉船以外。放回缸裡不用門票，用完那一種就不留在裡面。
+    public internal(set) var decorStock: [String: Int]
     /// 還可以免費放幾艘沉船。
     public internal(set) var freeShips: Int
     public internal(set) var schemaVersion: Int
@@ -171,13 +183,14 @@ public struct MuseumState: Codable, Hashable, Sendable {
         lastReconcileWeek = nil
         closedMonths = []
         decor = []
+        decorStock = [:]
         freeShips = 0
         schemaVersion = Self.currentSchema
     }
 
     private enum CodingKeys: String, CodingKey {
         case openedOn, mats, free, tickets, halls, sites, store, star, today, lastDay, lastReconcileWeek
-        case closedMonths, decor, freeShips, schemaVersion
+        case closedMonths, decor, decorStock, freeShips, schemaVersion
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -210,9 +223,24 @@ public struct MuseumState: Codable, Hashable, Sendable {
         lastDay = Self.validDay(box.value(.lastDay))
         lastReconcileWeek = Self.validDay(box.value(.lastReconcileWeek))
         closedMonths = box.list(.closedMonths) ?? []
-        decor = box.list(.decor) ?? []
+        let bought = box.list(.decor) ?? []
+        decor = bought
+        // 舊存檔沒有這一格：以前買過的，每種可以免費放一次。
+        let stock: [String: LooseItem<Int>?]? = box.value(.decorStock)
+        decorStock = stock.map { Self.validStock($0.compactMapValues { $0?.value }) } ?? Self.stock(from: bought)
         freeShips = box.amount(.freeShips)
         schemaVersion = box.value(.schemaVersion) ?? Self.currentSchema
+    }
+
+    /// 以前買過的造景，每種收著一個。沉船另外算在 freeShips。
+    static func stock(from bought: [String]) -> [String: Int] {
+        validStock(Dictionary(bought.map { ($0, 1) }, uniquingKeysWith: { first, _ in first }))
+    }
+
+    /// 不認得的代號、0 個的都不留。
+    private static func validStock(_ stock: [String: Int]) -> [String: Int] {
+        stock.filter { MuseumParams.standard.decorTickets[$0.key] != nil && $0.value > 0 }
+            .mapValues(MuseumLimit.clamp)
     }
 
     private static func validDay(_ text: String?) -> String? {

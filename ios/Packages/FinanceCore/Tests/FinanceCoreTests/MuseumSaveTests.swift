@@ -37,6 +37,33 @@ final class MuseumSaveTests: XCTestCase {
         XCTAssertEqual(read.museum, state.museum, "第二天打開不會再換一次珍珠")
     }
 
+    /// 造景還不能放的那一版存的館：沒有 decorStock，缸裡也沒有 decor。
+    func testMuseumSavedBeforeDecor() throws {
+        var state = old()
+        state.decor = ["G02": "2026-12-01", "G07": "2026-12-02"]
+        state.museum = MuseumUpgrade.convert(state, on: "2026-12-23")
+        let data = try JSONEncoder().encode(state)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var museum = try XCTUnwrap(json["museum"] as? [String: Any])
+        XCTAssertNotNil(museum.removeValue(forKey: "decorStock"))
+        var sites = try XCTUnwrap(museum["sites"] as? [Any])
+        var tank = try XCTUnwrap(sites[0] as? [String: Any])
+        XCTAssertNotNil(tank.removeValue(forKey: "decor"))
+        sites[0] = tank
+        museum["sites"] = sites
+
+        var read = try reread(state, museum: museum)
+        XCTAssertEqual(read, state, "讀出來跟新換的一樣")
+        XCTAssertEqual(read.museum?.decorStock, ["G02": 1])
+        XCTAssertEqual(read.museum?.freeShips, 1)
+
+        // 放出去、存起來再讀，不會又多一個。
+        XCTAssertTrue(MuseumRules.addDecor("G02", to: 0, state: &read.museum!))
+        let again = try JSONDecoder().decode(AquariumState.self, from: JSONEncoder().encode(read))
+        XCTAssertEqual(again, read)
+        XCTAssertEqual(again.museum?.decorStock, [:])
+    }
+
     func testBrokenMuseumKeepsOtherProgress() throws {
         var state = old()
         state.museum = MuseumUpgrade.convert(state, on: "2026-12-23")

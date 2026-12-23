@@ -156,15 +156,16 @@ struct MuseumDexView: View {
         .accessibilityIdentifier("museum-dex-decor-\(decor.id)")
     }
 
-    /// 沉船在目錄裡的代號。現在缸裡能放的造景只有它。
-    private static let ship = "G07"
-
-    /// 買過的寫你有，沉船沒買過寫票價，其他的只有名字。
+    /// 有的寫你有：放在缸裡、收著、以前買過都算。沒有的寫票價。
     private static func note(_ decor: Decor, in museum: MuseumState) -> String {
-        let isShip: Bool = decor.id == ship
-        let hasShip: Bool = museum.sites.contains { $0?.hasShip == true }
-        if museum.decor.contains(decor.id) || (isShip && hasShip) { return Words.MuseumDex.decorOwned }
-        return isShip ? Words.MuseumDex.tickets(MuseumParams.standard.shipTickets) : ""
+        let isPlaced: Bool = museum.sites.contains { tank in
+            guard let tank else { return false }
+            return decor.id == Decor.shipID ? tank.hasShip : tank.decor.contains(decor.id)
+        }
+        let isOwned: Bool = isPlaced || museum.decor.contains(decor.id)
+            || MuseumDecorShelf.stored(decor, in: museum) > 0
+        if isOwned { return Words.MuseumDex.decorOwned }
+        return MuseumRules.decorCost(decor.id, museum).map { Words.MuseumDex.tickets($0) } ?? ""
     }
 }
 

@@ -98,6 +98,11 @@ extension MuseumFish {
     private static let byID = Dictionary(uniqueKeysWithValues: (all + little).map { ($0.id, $0) })
 }
 
+extension Decor {
+    /// 沉船的代號。約會的人只看這一種，存檔也另外放（MuseumTank.hasShip、MuseumState.freeShips）。
+    public static let shipID = "G07"
+}
+
 /// 今天來哪一種客人，想看什麼樣的缸。順序就是 rules.js 的順序。
 public enum MuseumGuest: String, CaseIterable, Sendable {
     /// 校外教學：一缸裡種類多。
@@ -141,6 +146,16 @@ public struct MuseumParams: Hashable, Sendable {
     public var swap = 2
     public var tankMaterials = 6
     public var shipTickets = 60
+    /// 沉船以外的造景各要幾張門票（Decor.id）。沉船看 shipTickets。
+    public var decorTickets: [String: Int] = [
+        "G01": 18, // 水草
+        "G02": 18, // 石頭
+        "G03": 24, // 貝殼
+        "G04": 36, // 珊瑚
+        "G05": 36, // 氣泡石
+        "G06": 48, // 海帶林
+        "G08": 72, // 燈塔
+    ]
     public var sitesPerHall = 6
     public var halls = [
         MuseumHall(materials: 0, tickets: 0, tankTickets: 10), // 淺海館

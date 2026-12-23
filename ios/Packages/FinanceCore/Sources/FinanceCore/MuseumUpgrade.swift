@@ -1,6 +1,6 @@
 import Foundation
 
-/// 玩過舊水族館的人換到經營水族館：珍珠換門票，來過的魚收進收起來那區，買過的造景留著。
+/// 玩過舊水族館的人換到經營水族館：珍珠換門票，來過的魚收進收起來那區，買過的造景每種可以免費放一次。
 /// 舊的 AquariumState 一個字都不改，存檔壞掉時可以重換。
 public enum MuseumUpgrade {
     /// 已經有館就原樣回傳，沒有才從舊的換，所以每次打開 app 都可以叫，珍珠不會換兩次。
@@ -26,14 +26,12 @@ public enum MuseumUpgrade {
         state.store = MuseumFish.all.map(\.id).filter { seen.contains($0) }
 
         state.decor = old.decor.keys.sorted()
-        state.freeShips = old.decor[shipDecor] == nil ? 0 : 1
+        state.decorStock = MuseumState.stock(from: state.decor)
+        state.freeShips = old.decor[Decor.shipID] == nil ? 0 : 1
 
         // 這一週對過帳、上個月月結過的，已經拿過珍珠，不再給一次材料。
         state.lastReconcileWeek = old.lastPearlWeek
         state.closedMonths = old.closedMonths.keys.sorted()
         return state
     }
-
-    /// 沉船在造景目錄裡的代號。
-    private static let shipDecor = "G07"
 }

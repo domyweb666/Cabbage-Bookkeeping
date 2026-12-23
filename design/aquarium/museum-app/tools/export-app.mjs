@@ -135,6 +135,13 @@ async function collect() {
   }
   World.dark(true); await zzz(500); rooms.night = await png(seen.children.find((x) => x.userData?.bubbles).userData.far.children.find((x) => x.material.map).material.map.image);
 
+  // ---- 沉船以外的造景：七種 × 三級 × 前後排 × 三個位置。每種的模型只存一份（先放最大的，減三角形照最大的算），位置只差矩陣
+  await load("decor.js");
+  for (const id of TankDecor.ids) for (let lv = 2; lv >= 0; lv--) for (const back of [true, false]) for (let at = 0; at < 3; at++) {
+    const s = W.SIZE[lv], { group: g, solids } = TankDecor.place(id, s, back, at), key = `decor/${id}/${lv}/${back ? "back" : "front"}/${at}`;
+    groups[key] = group(g, "造景 " + id); bumps[key] = bump(W.bumps(solids, s), s);
+  }
+
   // ---- 白天和晚上的顏色、燈
   const look = {}, kinds = {};
   const lights = (sc) => { const l = {}; sc.traverse((x) => { if (x.isHemisphereLight) l.hemi = f4([x.intensity, ...x.color.toArray(), ...x.groundColor.toArray()]); if (x.isDirectionalLight) l[x.castShadow ? "sun" : "fill"] = f4([x.intensity, ...x.color.toArray()]); }); return l; };
@@ -158,7 +165,7 @@ try {
   const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r)); let n = 0; const wait = {}; ws.onmessage = (m) => { const d = JSON.parse(m.data); wait[d.id]?.(d.result); };
   const cmd = (method, params = {}) => new Promise((r) => { const id = ++n; wait[id] = r; ws.send(JSON.stringify({ id, method, params })); });
   const ev = (expression) => cmd("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }).then((r) => { if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || "頁面出錯"); return r.result.value; });
-  for (let i = 0; i < 100 && !(await ev("!!(window.World && World.mem.geometries > 50)")); i++) await zz(200);
+  for (let i = 0; i < 100 && !(await ev("!!(window.World?.kit.scene && World.mem.geometries > 50)")); i++) await zz(200);
   await zz(2500);
   const press = (t) => ev(`[...document.querySelectorAll("#opts button")].find((b)=>b.textContent.trim()===${JSON.stringify(t)}).click()`);
   await press("減少動態"); await zz(600);

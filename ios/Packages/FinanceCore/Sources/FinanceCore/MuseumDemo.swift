@@ -9,6 +9,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     /// 手上的材料另外調過，蓋缸清單才看得到夠、要換、不夠三種。
     case mid
     /// 第 60 天：存夠了，收完門票就能開洄游館。上個月還沒月結。
+    /// 八種造景都放了出來，大缸、裡面的大魚和造景是另外擺的，沒有從門票扣。
     case rich
     /// 剛從舊水族館更新上來：有紀錄、珍珠和來過的魚，館還沒換。
     case upgrade
@@ -109,6 +110,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         }
         MuseumIncome.settle(&museum, today: today, days: days)
         if self == .mid { Self.arrange(&museum) }
+        if self == .rich { Self.decorate(&museum) }
 
         return Content(
             transactions: transactions,
@@ -226,5 +228,24 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         MuseumRules.setStar(6, state: &state)
         state.mats = MuseumMats(food: 6, ride: 3, fun: 1, shop: 0)
         state.free = 0
+    }
+
+    /// 第 60 天的樣子：珊瑚館第二缸最大，放了沉船和兩個造景，也是招牌；另外幾缸各放一個。
+    /// 每一館的第一缸留空，還放得下一個。
+    private static func decorate(_ state: inout MuseumState) {
+        let big = 7
+        state.sites[big]?.level = 2
+        state.sites[big]?.fish += ["D12", "V03"]
+        MuseumRules.setStar(big, state: &state)
+        let places = [
+            (big, Decor.shipID), (big, "G08"), (big, "G04"), (8, "G01"), (9, "G05"), (10, "G03"),
+            (1, "G02"), (3, "G06"), (5, "G04"),
+        ]
+        state.freeShips = 1
+        for (site, id) in places {
+            // 先當成收著的再放，手上的門票不變，才開得了下一館。
+            if id != Decor.shipID { state.decorStock[id] = 1 }
+            MuseumRules.addDecor(id, to: site, state: &state)
+        }
     }
 }

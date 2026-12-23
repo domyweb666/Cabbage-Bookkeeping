@@ -1,6 +1,6 @@
 import Foundation
 
-// 經營水族館的規則：拿材料、付材料、蓋缸、升級、開館、放魚、搬家。
+// 經營水族館的規則：拿材料、付材料、蓋缸、升級、開館、放魚、放造景、搬家。
 // 都是純函式，改的只有傳進來的那份 state。不能做就什麼都不動，回傳 false 或 0。
 // 人氣和門票在 MuseumIncome.swift。
 
@@ -251,7 +251,7 @@ public enum MuseumRules {
         return true
     }
 
-    // MARK: - 魚、沉船
+    // MARK: - 魚
 
     /// 這缸還有幾格。認不得的魚算 1 格，之後更新 app 認得了才不會一下子爆滿。
     public static func room(in tank: MuseumTank, params: MuseumParams = .standard) -> Int {
@@ -297,18 +297,69 @@ public enum MuseumRules {
         return true
     }
 
-    /// 放一艘沉船要幾張門票。以前買過的那一艘免費。
+    // MARK: - 造景
+
+    /// 這缸放得下幾個造景，沉船也算一個。變大一次多一個。
+    public static func decorRoom(_ tank: MuseumTank) -> Int { tank.level + 1 }
+
+    /// 這缸放了幾個造景，沉船也算。
+    public static func decorUsed(_ tank: MuseumTank) -> Int { tank.decor.count + (tank.hasShip ? 1 : 0) }
+
+    /// 放一個造景要幾張門票，有收著的是 0。不認得的代號是 nil。
+    public static func decorCost(
+        _ id: String, _ state: MuseumState, params: MuseumParams = .standard
+    ) -> Int? {
+        if id == Decor.shipID { return shipCost(state, params: params) }
+        guard let cost = params.decorTickets[id] else { return nil }
+        return (state.decorStock[id] ?? 0) > 0 ? 0 : cost
+    }
+
+    /// 放一個造景：收著的先用、不用門票，沒有才買。同一種一缸只能放一個。
+    /// 已經有了、放不下、門票不夠都不動。
+    @discardableResult
+    public static func addDecor(
+        _ id: String, to site: Int, state: inout MuseumState, params: MuseumParams = .standard
+    ) -> Bool {
+        if id == Decor.shipID { return addShip(to: site, state: &state, params: params) }
+        guard let tank = state.tank(at: site), !tank.decor.contains(id), decorUsed(tank) < decorRoom(tank),
+              let cost = decorCost(id, state, params: params), state.tickets >= cost else { return false }
+        if let stored = state.decorStock[id], stored > 0 {
+            state.decorStock[id] = stored > 1 ? stored - 1 : nil
+        }
+        state.tickets -= cost
+        state.sites[site]?.decor.append(id)
+        return true
+    }
+
+    /// 把這缸的一個造景收起來，留著下次放。後面的往前遞補位置。
+    @discardableResult
+    public static func takeDecor(_ id: String, from site: Int, state: inout MuseumState) -> Bool {
+        guard let tank = state.tank(at: site) else { return false }
+        if id == Decor.shipID {
+            guard tank.hasShip else { return false }
+            state.sites[site]?.hasShip = false
+            state.freeShips += 1
+            return true
+        }
+        guard let index = tank.decor.firstIndex(of: id) else { return false }
+        state.sites[site]?.decor.remove(at: index)
+        state.decorStock[id, default: 0] += 1
+        return true
+    }
+
+    /// 放一艘沉船要幾張門票。以前買過的、收起來的免費。
     public static func shipCost(_ state: MuseumState, params: MuseumParams = .standard) -> Int {
         state.freeShips > 0 ? 0 : params.shipTickets
     }
 
-    /// 放沉船，一缸一艘。
+    /// 放沉船，一缸一艘，也占一個造景的位子。
     @discardableResult
     public static func addShip(
         to site: Int, state: inout MuseumState, params: MuseumParams = .standard
     ) -> Bool {
         let cost = shipCost(state, params: params)
-        guard let tank = state.tank(at: site), !tank.hasShip, state.tickets >= cost else { return false }
+        guard let tank = state.tank(at: site), !tank.hasShip, decorUsed(tank) < decorRoom(tank),
+              state.tickets >= cost else { return false }
         if state.freeShips > 0 { state.freeShips -= 1 }
         state.tickets -= cost
         state.sites[site]?.hasShip = true
@@ -317,7 +368,7 @@ public enum MuseumRules {
 
     // MARK: - 搬家、招牌
 
-    /// 兩個缸位對調，免費，可以跨館、可以搬去空位。招牌和還沒收的門票跟著缸走。
+    /// 兩個缸位對調，免費，可以跨館、可以搬去空位。招牌、造景和還沒收的門票跟著缸走。
     @discardableResult
     public static func move(from first: Int, to second: Int, state: inout MuseumState) -> Bool {
         guard first != second, state.sites.indices.contains(first), state.sites.indices.contains(second) else {

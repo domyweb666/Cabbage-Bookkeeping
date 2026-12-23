@@ -277,7 +277,8 @@ struct MuseumView: View {
             take: { index in take(index, from: site) },
             add: { fish in add(fish, to: site) },
             upgrade: { upgrade(site) },
-            ship: { addShip(to: site) }
+            addDecor: { decor in addDecor(decor, to: site) },
+            takeDecor: { decor in takeDecor(decor, from: site) }
         )
     }
 }

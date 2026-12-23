@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-// 缸內視窗裡的每一塊：人氣卡、幾格、一條魚、變大、沉船。
+// 缸內視窗裡的每一塊：人氣卡、幾格、一條魚、變大、造景。
 
 struct MuseumSectionTitle: View {
     let title: String
@@ -88,6 +88,7 @@ struct MuseumScoreCard: View {
 struct MuseumCells: View {
     let used: Int
     let all: Int
+    var id = "museum-slots"
 
     var body: some View {
         HStack(spacing: Gap.tight) {
@@ -105,7 +106,7 @@ struct MuseumCells: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Words.MuseumHall.spokenSlots(used, all))
-        .accessibilityIdentifier("museum-slots")
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -240,45 +241,59 @@ struct MuseumUpgradeRow: View {
     }
 }
 
-/// 沉船，一缸一艘。
-struct MuseumShipRow: View {
-    /// 沉船在造景目錄（Decor.id）的代號。
-    private static let shipID = "G07"
-
-    let hasShip: Bool
+/// 一種造景：放好的可以收起來，沒放的直接放（收著的）或用門票買。
+struct MuseumDecorRow: View {
+    let decor: Decor
+    let isPlaced: Bool
+    /// 收著幾個。
+    let stored: Int
     let cost: Int
+    /// 這一缸還有沒有位子。
+    let fits: Bool
     let tickets: Int
-    let onShip: () -> Void
+    let onAdd: () -> Void
+    let onTake: () -> Void
+
+    private var name: String { Words.AquariumShop.name(decor) }
 
     private var lines: [String] {
-        var lines = [Words.MuseumHall.shipNote]
-        guard !hasShip else { return lines }
-        if cost == 0 { lines.append(Words.MuseumHall.shipFree) }
-        if tickets < cost { lines.append(Words.MuseumHall.ticketsShort(cost - tickets)) }
+        var lines: [String] = []
+        if decor.id == Decor.shipID { lines.append(Words.MuseumHall.shipNote) }
+        guard !isPlaced else { return lines }
+        if stored > 0 { lines.append(Words.MuseumHall.decorStored(stored)) }
+        if fits, tickets < cost { lines.append(Words.MuseumHall.ticketsShort(cost - tickets)) }
         return lines
     }
 
     var body: some View {
-        MuseumItemRow(title: Words.MuseumHall.ship, lines: lines) {
-            MuseumDecorImage(Self.shipID, size: Theme.Part.hallTank)
+        MuseumItemRow(title: name, lines: lines) {
+            MuseumDecorImage(decor.id, size: Theme.Part.hallTank)
                 .clipShape(.rect(cornerRadius: Theme.Part.hallTankRadius))
         } badge: {
             EmptyView()
         } trailing: {
-            if hasShip {
-                Text(Words.MuseumHall.shipDone)
+            if isPlaced {
+                takeButton
+            } else if fits {
+                addButton
+            } else {
+                Text(Words.MuseumHall.noRoom)
                     .font(Typo.subheadline.font)
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize()
-                    .accessibilityIdentifier("museum-ship-done")
-            } else {
-                button
             }
         }
     }
 
-    private var button: some View {
-        Button(action: onShip) {
+    private var takeButton: some View {
+        Button(action: onTake) { MuseumSoftLabel(title: Words.MuseumHall.take) }
+            .buttonStyle(.press)
+            .accessibilityLabel(Words.MuseumHall.spokenTake(name))
+            .accessibilityIdentifier("museum-decor-take-\(decor.id)")
+    }
+
+    private var addButton: some View {
+        Button(action: onAdd) {
             MuseumSoftLabel(
                 title: cost == 0 ? Words.MuseumHall.putIn : Money.grouped(cost), isPrice: cost > 0
             )
@@ -286,9 +301,8 @@ struct MuseumShipRow: View {
         .buttonStyle(.press)
         .disabled(tickets < cost)
         .accessibilityLabel(
-            cost == 0 ? Words.MuseumHall.spokenPutIn(Words.MuseumHall.ship)
-                : Words.MuseumHall.spokenBuy(Words.MuseumHall.ship, cost)
+            cost == 0 ? Words.MuseumHall.spokenPutIn(name) : Words.MuseumHall.spokenBuy(name, cost)
         )
-        .accessibilityIdentifier("museum-ship")
+        .accessibilityIdentifier("museum-decor-\(decor.id)")
     }
 }

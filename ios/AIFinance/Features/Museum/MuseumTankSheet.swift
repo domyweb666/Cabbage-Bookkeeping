@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-/// 缸內：人氣怎麼來的、設成招牌、搬家、收魚、放魚、變大、放沉船。
+/// 缸內：人氣怎麼來的、設成招牌、搬家、收魚、放魚、變大、造景。
 struct MuseumTankSheet: View {
     let state: MuseumState
     let site: Int
@@ -11,6 +11,7 @@ struct MuseumTankSheet: View {
 
     @State private var showsOthers = false
     @State private var showsLittle = false
+    @State private var showsDecor = false
 
     var body: some View {
         if let tank = state.tank(at: site), let score = MuseumIncome.score(at: site, state: state) {
@@ -27,6 +28,7 @@ struct MuseumTankSheet: View {
                         inside(tank)
                         shelves(tank)
                         care(tank)
+                        decorations(tank)
                     }
                     .padding(.horizontal, Gap.screenMargin)
                     .padding(.top, Gap.item)
@@ -108,24 +110,56 @@ struct MuseumTankSheet: View {
 
     // MARK: 整理這一缸
 
+    /// 已經最大的缸沒有東西可以整理，整區不出現。
+    @ViewBuilder
     private func care(_ tank: MuseumTank) -> some View {
-        VStack(alignment: .leading, spacing: Gap.item) {
-            MuseumSectionTitle(Words.MuseumHall.care)
-            VStack(spacing: 0) {
-                if let price = MuseumRules.upgradePrice(at: site, state: state) {
-                    MuseumUpgradeRow(
-                        tank: tank, price: price, plan: MuseumRules.payment(price.materials, of: tank.kind, from: state),
-                        tickets: state.tickets, onUpgrade: actions.upgrade
-                    )
-                    RowDivider()
-                }
-                MuseumShipRow(
-                    hasShip: tank.hasShip, cost: MuseumRules.shipCost(state), tickets: state.tickets,
-                    onShip: actions.ship
+        if let price = MuseumRules.upgradePrice(at: site, state: state) {
+            VStack(alignment: .leading, spacing: Gap.item) {
+                MuseumSectionTitle(Words.MuseumHall.care)
+                MuseumUpgradeRow(
+                    tank: tank, price: price, plan: MuseumRules.payment(price.materials, of: tank.kind, from: state),
+                    tickets: state.tickets, onUpgrade: actions.upgrade
                 )
+                .padding(.horizontal, Gap.cardPad)
+                .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius, style: .continuous))
             }
-            .padding(.horizontal, Gap.cardPad)
-            .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius, style: .continuous))
+        }
+    }
+
+    // MARK: 造景
+
+    /// 放好的在前面，接著是可以放的。
+    private func decorations(_ tank: MuseumTank) -> some View {
+        let shelf = MuseumDecorShelf(tank: tank, state: state)
+        let offers = showsDecor ? shelf.offers : Array(shelf.offers.prefix(MuseumDecorShelf.preview))
+        let all = MuseumRules.decorRoom(tank)
+        let used = MuseumRules.decorUsed(tank)
+        return VStack(alignment: .leading, spacing: Gap.group) {
+            VStack(alignment: .leading, spacing: Gap.item) {
+                MuseumSplit {
+                    MuseumSectionTitle(Words.MuseumHall.decor)
+                } trailing: {
+                    MuseumCells(used: used, all: all, id: "museum-decor-slots")
+                }
+                MuseumRows(items: shelf.placed + offers, id: \.id) { decor in
+                    MuseumDecorRow(
+                        decor: decor, isPlaced: shelf.placed.contains(decor),
+                        stored: MuseumDecorShelf.stored(decor, in: state),
+                        cost: MuseumRules.decorCost(decor.id, state) ?? 0, fits: used < all, tickets: state.tickets,
+                        onAdd: { actions.addDecor(decor) }, onTake: { actions.takeDecor(decor) }
+                    )
+                }
+            }
+            if used >= all {
+                Text(Words.MuseumHall.decorFull(canGrow: MuseumRules.upgradePrice(at: site, state: state) != nil))
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Gap.tight)
+            }
+            if offers.count < shelf.offers.count {
+                more(Words.MuseumHall.showDecor, id: "museum-decor-more") { showsDecor = true }
+            }
         }
     }
 }
@@ -139,7 +173,8 @@ struct MuseumTankActions {
     let take: (Int) -> Void
     let add: (MuseumFish) -> Void
     let upgrade: () -> Void
-    let ship: () -> Void
+    let addDecor: (Decor) -> Void
+    let takeDecor: (Decor) -> Void
 }
 
 /// 可以放進這一缸的魚，分成三堆。收起來的排前面，再來小的先。
@@ -175,5 +210,33 @@ struct MuseumShelf {
         _ fish: MuseumFish, _ index: Int, _ store: Set<String>, _ kind: MuseumKind
     ) -> (Int, Int, Int, Int) {
         (store.contains(fish.id) ? 0 : 1, fish.size.rawValue, fish.home == kind ? 0 : 1, index)
+    }
+}
+
+/// 這一缸的造景：放好的，和還可以放的。
+struct MuseumDecorShelf {
+    /// 還沒攤開時，可以放的先列幾個。
+    static let preview = 3
+
+    /// 沉船在前，其他照放的先後。
+    let placed: [Decor]
+    /// 沉船最前面（約會的人想看），再來是收著的，剩下照目錄的順序。
+    let offers: [Decor]
+
+    init(tank: MuseumTank, state: MuseumState) {
+        let ids: [String] = (tank.hasShip ? [Decor.shipID] : []) + tank.decor
+        func order(_ decor: Decor) -> Int {
+            if decor.id == Decor.shipID { return 0 }
+            return Self.stored(decor, in: state) > 0 ? 1 : 2
+        }
+        placed = ids.compactMap { Decor.named($0) }
+        offers = Decor.all.filter { !ids.contains($0.id) }.enumerated().sorted { a, b in
+            (order(a.element), a.offset) < (order(b.element), b.offset)
+        }.map(\.element)
+    }
+
+    /// 收著幾個，放了不用門票。
+    static func stored(_ decor: Decor, in state: MuseumState) -> Int {
+        decor.id == Decor.shipID ? state.freeShips : (state.decorStock[decor.id] ?? 0)
     }
 }

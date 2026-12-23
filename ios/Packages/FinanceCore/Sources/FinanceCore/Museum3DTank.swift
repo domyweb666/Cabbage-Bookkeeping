@@ -8,6 +8,8 @@ public final class Museum3DTank {
         let level: Int
         let isBack: Bool
         let hasShip: Bool
+        /// 沉船以外的造景，第幾個就擺第幾個位置。
+        let decor: [String]
         let isFlipped: Bool
     }
 
@@ -35,6 +37,8 @@ public final class Museum3DTank {
     /// 蓋好、變大時長出來要幾秒。
     private static let growing: Float = 0.48
     private static let floor: Float = 0.15
+    /// 模型檔裡每種造景有幾個位置：左、右、中間。
+    static let decorSpots = 3
     /// 剛擺好先在心裡游一下，停住的畫面才不會有魚插在石頭裡。
     private static let warmUp = 60
 
@@ -42,8 +46,10 @@ public final class Museum3DTank {
     let size: SIMD3<Float>
     private let model: Museum3DModel
     private let site: Int
-    private let decor: Museum3DModel.Bump?
-    private let ship: Museum3DModel.Bump?
+    /// 缸底本來的石頭、珊瑚。
+    private let bed: Museum3DModel.Bump?
+    /// 後來擺進去的：沉船、造景。
+    private let props: [Museum3DModel.Bump]
     private(set) var parts: [Museum3DItem] = []
     private(set) var swimmers: [Swimmer] = []
     private var hatched = 0
@@ -54,7 +60,7 @@ public final class Museum3DTank {
         // 同一種缸隔一個位置就左右翻過來，看起來才不會一模一樣。
         Shape(
             kind: tank.kind, level: Museum3DPlan.level(tank), isBack: Museum3DPlan.isBack(site),
-            hasShip: tank.hasShip, isFlipped: site % 4 >= 2
+            hasShip: tank.hasShip, decor: Array(tank.decor.prefix(decorSpots)), isFlipped: site % 4 >= 2
         )
     }
 
@@ -66,18 +72,21 @@ public final class Museum3DTank {
         size = Museum3DPlan.sizes[shape.level]
         let key = "\(shape.level)/\(shape.isBack ? "back" : "front")"
         let tankKey = "tank/\(shape.kind.rawValue)/\(key)"
-        decor = model.bumps[tankKey]
-        ship = shape.hasShip ? model.bumps["ship/\(key)"] : nil
+        bed = model.bumps[tankKey]
+        // 擺進去的東西每缸都一樣放，不跟著左右翻。
+        var names: [String] = shape.hasShip ? ["ship/\(key)"] : []
+        for (spot, id) in shape.decor.enumerated() { names.append("decor/\(id)/\(key)/\(spot)") }
+        props = names.compactMap { model.bumps[$0] }
         let mirror = Museum3DMatrix.grow(SIMD3(-1, 1, 1))
         parts = (model.groups[tankKey] ?? []).map { part in
-            // 只有造景要翻，框和玻璃本來就對稱。
+            // 只有缸裡本來的石頭水草要翻，框和玻璃本來就對稱。
             let flips = shape.isFlipped && part.kind == .lit && part.role != .trim
             var item = Museum3DItem(part, at: flips ? mirror : .identity)
             item.isFlipped = flips
             return item
         }
-        if shape.hasShip {
-            parts += (model.groups["ship/\(key)"] ?? []).map { Museum3DItem($0, at: .identity) }
+        for name in names {
+            parts += (model.groups[name] ?? []).map { Museum3DItem($0, at: .identity) }
         }
         stock(tank.fish)
         for _ in 0..<Self.warmUp { swim(0.05) }
@@ -132,13 +141,15 @@ public final class Museum3DTank {
 
     /// 缸底最高到哪裡。
     private func top(_ x: Float, _ z: Float) -> Float {
-        func look(_ bump: Museum3DModel.Bump?, _ x: Float) -> Float {
-            guard let bump else { return Self.floor }
+        func look(_ bump: Museum3DModel.Bump, _ x: Float) -> Float {
             let column = min(bump.nx - 1, max(0, Int(((x + size.x / 2) / 0.12).rounded(.down))))
             let row = min(bump.nz - 1, max(0, Int(((z + size.z / 2) / 0.12).rounded(.down))))
             return bump.tops[row * bump.nx + column]
         }
-        return max(look(decor, shape.isFlipped ? -x : x), look(ship, x))
+        var high = Self.floor
+        if let bed { high = max(high, look(bed, shape.isFlipped ? -x : x)) }
+        for prop in props { high = max(high, look(prop, x)) }
+        return high
     }
 
     /// 魚在這裡、朝這邊的時候，身體底下最高的東西。
