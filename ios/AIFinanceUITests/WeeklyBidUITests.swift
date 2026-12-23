@@ -62,7 +62,7 @@ final class WeeklyBidUITests: XCTestCase {
 
     private func openAquarium() {
         tap("menuButton", opens: "menu_水族館")
-        app.buttons["menu_水族館"].tap()
+        app.buttons["menu_水族館"].tapMenuRow()
         XCTAssertTrue(any("aquariumEntry").waitForExistence(timeout: 30))
     }
 
