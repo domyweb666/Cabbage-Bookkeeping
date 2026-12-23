@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>主畫面 3D 魚缸</title>
+<meta name="claude:search" content="白菜記帳主畫面 3D 魚缸的樣品。手機畫面裡有會動的立體魚缸，三種擺法可以切換，可以拖著轉、點魚缸、按記一筆看新的魚跳進去。Interactive 3D voxel aquarium mock-up for a budgeting app home screen.">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#dfe9ec,#0b1418);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#5c5c63,#a1a1a8);--canvas:light-dark(#f5f5f7,#000);--card:light-dark(#fff,#1c1c1e);--accent:light-dark(#8b5a71,#d7a3bb);--on:light-dark(#fff,#2a1520);--strong:light-dark(#74485d,#e7c0d1);--soft:light-dark(#f3e6eb,#3a2530);--line:light-dark(#e5e1d8,#38383a);--over:light-dark(#b5590f,#f2a65a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,400px) 390px;gap:72px;justify-content:center;align-items:center;min-height:100vh;padding:28px 24px}
+h1{font-size:40px;line-height:1.15;margin:0 0 24px;text-wrap:balance}
+.pick{display:grid;gap:10px}
+.pick button{text-align:start;padding:14px 18px;border-radius:18px;background:color-mix(in srgb,var(--card) 55%,transparent)}
+.pick button[aria-pressed=true]{background:var(--card);box-shadow:0 0 0 2px var(--accent)}
+.pick b{display:block;font-size:18px}
+.pick span{color:var(--sub);font-size:15px;display:block}
+.pick em{font-style:normal;font-size:13px;background:var(--accent);color:var(--on);border-radius:9px;padding:2px 9px;margin-inline-start:8px;vertical-align:2px}
+.tip{color:var(--sub);font-size:15px;margin:20px 0 0}
+.phone{position:relative;height:844px;max-height:calc(100vh - 40px);min-height:720px;border-radius:48px;background:var(--canvas);overflow:hidden;box-shadow:0 0 0 9px light-dark(#26303a,#2c3238),0 40px 80px -30px #0b2a3a88}
+.scroll{height:100%;overflow-y:auto;scrollbar-width:none;padding:26px 0 120px}
+.scroll::-webkit-scrollbar{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;padding:0 24px 14px}
+.top b{font-size:20px}
+svg{display:block}
+.card{background:var(--card);border-radius:24px;margin:0 20px;padding:14px 16px}
+.sum{display:flex;justify-content:space-between;align-items:end}
+.sum small,.list small{color:var(--sub);font-size:13px;display:block}
+.sum strong{font-size:27px;line-height:1.2;font-variant-numeric:tabular-nums}
+.sum div:last-child{text-align:end}.sum div:last-child strong{font-size:20px;color:var(--strong)}
+.stage{position:relative;margin-top:12px}
+canvas{display:block;width:100%;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
+[data-mode=ring] canvas{height:300px}
+[data-mode=row] .stage,[data-mode=sea] .stage{background:var(--card);border-radius:24px;margin-inline:20px;overflow:hidden}
+[data-mode=row] canvas{height:100px}
+[data-mode=sea] canvas{height:236px}
+.now{text-align:center;padding-bottom:6px}
+.now p{margin:0;font-size:15px;color:var(--sub)}
+.now p b{font-size:22px;color:var(--strong);margin-inline-start:6px;font-variant-numeric:tabular-nums}
+.now p.low b{color:var(--over)}
+.tabs{display:flex;justify-content:center;gap:4px;margin-top:2px}
+.tabs button{min-height:44px;padding:0 13px;font-size:15px;color:var(--sub)}
+.tabs button span{display:block;padding:4px 10px;margin:0 -8px;border-radius:14px}
+.tabs button[aria-pressed=true] span{background:var(--soft);color:var(--strong);font-weight:600}
+.names{display:none;grid-template-columns:repeat(4,1fr);text-align:center;font-size:13px;color:var(--sub);padding:0 8px 12px}
+.names b{display:block;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
+[data-mode=row] .names{display:grid}
+[data-mode=row] .now,[data-mode=sea] .now{display:none}
+.day{margin:18px 24px 8px;font-size:20px;font-weight:700}.day small{font-size:13px;color:var(--sub);font-weight:400;margin-inline-start:8px}
+.list{padding-block:4px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0}
+.row+.row{border-top:1px solid var(--line)}
+.row i{width:38px;height:38px;border-radius:12px;flex:none;color:#fff;font-style:normal;display:grid;place-items:center;font-size:17px;font-weight:600}
+.row div{flex:1;line-height:1.35}
+.row strong{font-variant-numeric:tabular-nums}
+.new{animation:drop .5s .5s both}@keyframes drop{from{opacity:0;transform:translateY(-14px)}}
+.add{position:absolute;inset:auto 20px 26px;height:60px;border-radius:30px;background:var(--accent);color:var(--on);font-size:19px;font-weight:600;box-shadow:0 12px 24px -8px #8b5a7188}
+.add:active{transform:scale(.97)}
+.fail{padding:60px 24px;text-align:center;color:var(--sub)}
+@media(max-width:880px){main{grid-template-columns:minmax(0,430px);gap:22px;padding:20px 14px;min-height:0}h1{font-size:32px;margin-bottom:14px}.pick button{padding:10px 14px}.phone{max-height:none;height:800px}.tip{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){.new{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>主畫面 3D 魚缸</h1>
+<div class="pick" id="pick"></div>
+<p class="tip">拖魚缸可以轉，點一下魚會嚇到。按「記一筆」，新的魚會從上面掉進去，水跟著變少。金額都是範例。</p>
+</section>
+<section class="phone" id="phone" data-mode="ring" aria-label="手機畫面">
+<div class="scroll">
+<div class="top"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg><b>12 月</b><svg width="26" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="13" width="5" height="8" rx="2"/><rect x="10.500" y="8" width="5" height="13" rx="2"/><rect x="19" y="3" width="5" height="18" rx="2"/></svg></div>
+<div class="card sum"><div><small>本月支出</small><strong id="spent"></strong></div><div><small>還能花</small><strong id="left"></strong></div></div>
+<div class="stage"><canvas id="gl" tabindex="0" role="img" aria-label="立體魚缸，可以左右拖著轉"></canvas><div class="names" id="names"></div></div>
+<div class="now"><p id="now"></p><div class="tabs" id="tabs"></div></div>
+<div class="day">今天<small>12/23 週三</small></div>
+<div class="card list" id="list"></div>
+</div>
+<button class="add" id="add">＋ 記一筆</button>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="voxels.js"></script>
+<script src="tank.js"></script>
+</body>
+</html>
