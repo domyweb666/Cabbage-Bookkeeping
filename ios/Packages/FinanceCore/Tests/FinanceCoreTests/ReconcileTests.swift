@@ -87,7 +87,7 @@ final class ReconcileTests: XCTestCase {
         XCTAssertEqual(expense?.amount, 340)
         XCTAssertEqual(expense?.categoryId, Categories.named("其他").id)
         XCTAssertEqual(expense?.occurredOn, "2026-12-08")
-        XCTAssertEqual(expense?.note, "對錢時補的")
+        XCTAssertEqual(expense?.note, "對帳差額")
         XCTAssertEqual(expense?.isOneOff, false)
 
         let extra = Reconcile.check(actual: 50000, latest: last, bookNet: bookNet)

@@ -815,7 +815,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["categorySave"].isEnabled)
         name.tap()
         name.typeText("飲食")
-        XCTAssertTrue(shows("已經有同名的分類", timeout: 10))
+        XCTAssertTrue(shows("這個名字有人用了", timeout: 10))
         XCTAssertFalse(app.buttons["categorySave"].isEnabled)
         shot("30-新增分類-同名")
         clear(name, characters: 2)
