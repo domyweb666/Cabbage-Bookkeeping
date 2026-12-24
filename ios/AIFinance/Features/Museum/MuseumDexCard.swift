@@ -73,7 +73,7 @@ struct MuseumDexCard: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// 記帳小魚的那幾行：哪一類、記過幾筆、遇過稀有色沒有。
+    /// 記帳小魚的那幾行：哪一類、記過幾筆。
     @ViewBuilder
     private func little(_ number: Int, isHidden: Bool) -> some View {
         let category: String = MuseumLittleFishPage.categoryName(number, book: model.book)
@@ -91,11 +91,6 @@ struct MuseumDexCard: View {
                 .font(Typo.headline.font.monospacedDigit())
                 .foregroundStyle(Theme.accentStrong)
                 .accessibilityIdentifier("museum-dex-count")
-            if dex.hasMetRare(number) {
-                Text(Words.SmallFish.rareMetTag)
-                    .font(Typo.footnote.font)
-                    .foregroundStyle(Theme.secondaryText)
-            }
         }
     }
 

@@ -3,6 +3,7 @@ import SwiftUI
 
 /// 記帳小魚 67 種，從圖鑑推進來（草稿 K2）。照分類的分組一組一張卡，一排四格（字放很大時兩格）。
 /// 遇到哪幾種、記過幾筆由 SmallFishDex 算好，這裡只讀。
+/// 稀有色先不寫：新館還沒有稀有色的圖（多米 2026-12-24），遇過的紀錄照樣留著。
 struct MuseumLittleFishPage: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -51,10 +52,6 @@ struct MuseumLittleFishPage: View {
                 .foregroundStyle(Theme.primaryText)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("museum-dex-little-score")
-            Text(Words.SmallFish.rareScore(dex.rareCount))
-                .font(Typo.footnote.font.monospacedDigit())
-                .foregroundStyle(Theme.secondaryText)
-                .accessibilityIdentifier("museum-dex-little-rare")
             Text(Words.MuseumDex.littleHint())
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
@@ -97,7 +94,7 @@ struct MuseumLittleFishPage: View {
             let count: Int = dex.count(number)
             let spoken: String = met
                 ? Words.SmallFish.spokenMet(
-                    name, category: categoryName, count: count, hasRare: dex.hasMetRare(number)
+                    name, category: categoryName, count: count, hasRare: false
                 )
                 : Words.SmallFish.spokenUnmet(category: categoryName)
             Button {

@@ -99,12 +99,14 @@ struct MuseumWelcomeSheet: View {
 
     var body: some View {
         let state = model.museum
+        // 只算以前真的有的，開館送的不算。
+        let kept = MuseumUpgrade.keptFish(from: model.aquarium)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                MuseumWelcomeHero(fish: Self.fish(in: state))
+                MuseumWelcomeHero(fish: kept.isEmpty ? Self.fish(in: state) : kept)
                 VStack(alignment: .leading, spacing: Gap.cardPad) {
                     heading
-                    changes(state)
+                    changes(state, kept: kept.count)
                 }
                 .padding(.horizontal, Gap.screenMargin)
                 .padding(.vertical, Gap.cardPad)
@@ -150,13 +152,13 @@ struct MuseumWelcomeSheet: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 沒有珍珠、沒有收起來的魚，那一列就不出現。
-    private func changes(_ state: MuseumState) -> some View {
+    /// 沒有珍珠、以前沒有魚，那一列就不出現。
+    private func changes(_ state: MuseumState, kept: Int) -> some View {
         let params = MuseumParams.standard
         let pearls = model.aquarium.pearls
         return VStack(alignment: .leading, spacing: 0) {
-            if !state.store.isEmpty {
-                row(Words.MuseumHome.welcomeFish(Self.fish(in: state).count), Words.MuseumHome.welcomeFishNote) {
+            if kept > 0 {
+                row(Words.MuseumHome.welcomeFish(kept), Words.MuseumHome.welcomeFishNote) {
                     Image(systemName: "fish.fill")
                 }
                 RowDivider()

@@ -601,6 +601,18 @@ final class MuseumUpgradeTests: XCTestCase {
         XCTAssertTrue(MuseumRules.addFish("S02", to: 0, state: &next), "舊玩家的深海魚可以直接放")
     }
 
+    func testKeptFishOnlyCountsOwnFish() {
+        XCTAssertEqual(
+            Set(MuseumUpgrade.keptFish(from: old())), ["D01", "D02", "D05", "D08", "S02", "V03"],
+            "以前就有的小丑魚、孔雀魚照算"
+        )
+        XCTAssertEqual(MuseumUpgrade.keptFish(from: AquariumState()), [], "開館送的兩種不算以前的魚")
+        var state = AquariumState()
+        state.settled = ["D05": "2026-12-05"]
+        XCTAssertEqual(MuseumUpgrade.keptFish(from: state), ["D05"])
+        XCTAssertEqual(MuseumUpgrade.convert(state, on: firstDay).store, ["D05"])
+    }
+
     func testFixedTankKeepsAnemone() {
         var state = old()
         state.opened[SpecialTank.fixed.rawValue] = "2026-12-01"

@@ -10,6 +10,15 @@ public enum MuseumUpgrade {
         existing ?? convert(old, on: day, params: params)
     }
 
+    /// 舊水族館真的有過的魚，照圖鑑的順序。開館送的兩種，以前沒來過就不算。
+    public static func keptFish(from old: AquariumState) -> [String] {
+        // 來過但還沒揭曉的也算來過，換版本不能讓牠不見。
+        var seen = Set(old.visits.keys).union(old.settled.keys)
+        seen.formUnion(old.guests.compactMap(\.fish))
+        if old.isOpen(.fixed) { seen.insert("F01") } // 開過固定缸的人，海葵留著。
+        return MuseumFish.all.map(\.id).filter { seen.contains($0) }
+    }
+
     /// 換一份新的。沒玩過舊水族館的人，換出來就是剛開館的樣子。
     public static func convert(
         _ old: AquariumState, on day: String, params: MuseumParams = .standard
@@ -17,13 +26,9 @@ public enum MuseumUpgrade {
         var state = MuseumState(openedOn: day, params: params)
         state.tickets += MuseumLimit.clamp(old.pearls) * params.ticketsPerPearl
 
-        // 來過但還沒揭曉的也算來過，換版本不能讓牠不見。
-        var seen = Set(old.visits.keys).union(old.settled.keys)
-        seen.formUnion(old.guests.compactMap(\.fish))
-        if old.isOpen(.fixed) { seen.insert("F01") } // 開過固定缸的人，海葵留著。
         // 第一缸已經有的不要再給一條。
-        seen.subtract(state.sites.compactMap { $0 }.flatMap(\.fish))
-        state.store = MuseumFish.all.map(\.id).filter { seen.contains($0) }
+        let placed = Set(state.sites.compactMap { $0 }.flatMap(\.fish))
+        state.store = keptFish(from: old).filter { !placed.contains($0) }
 
         state.decor = old.decor.keys.sorted()
         state.decorStock = MuseumState.stock(from: state.decor)
