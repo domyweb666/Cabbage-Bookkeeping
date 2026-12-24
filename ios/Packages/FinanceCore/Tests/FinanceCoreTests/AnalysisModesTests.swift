@@ -85,7 +85,7 @@ final class AnalysisModesTests: XCTestCase {
         XCTAssertEqual(week.thisAmount, 2140)
         XCTAssertEqual(week.lastAmount, 2860)
         XCTAssertEqual(
-            AnalysisText.week(week, todayName: Days.weekdayNames[4]), "這週到週四 NT$2,140，比上週這幾天少 NT$720。"
+            AnalysisText.week(week, todayName: Days.weekdayNames[4]), "這週到週四 NT$2,140，比上週同幾天少 NT$720。"
         )
         XCTAssertEqual(AnalysisText.weekLabel(week.lastWeek, isThisWeek: false), "上週 11/15 到 11/19")
     }
@@ -95,7 +95,7 @@ final class AnalysisModesTests: XCTestCase {
         let rows = [spend(100, "2026-11-30"), spend(100, "2026-11-23")]
         let week = Analysis.weekComparison(today: "2026-12-02", transactions: rows, days: days)
         XCTAssertEqual(week?.thisWeek.from, "2026-11-29")
-        XCTAssertEqual(week.map { AnalysisText.week($0, todayName: "三") }, "這週到週三 NT$100，跟上週這幾天一樣。")
+        XCTAssertEqual(week.map { AnalysisText.week($0, todayName: "三") }, "這週到週三 NT$100，跟上週同幾天一樣。")
         XCTAssertNil(Analysis.weekComparison(today: "2026-11-26", transactions: [spend(100, "2026-11-24")], days: days))
     }
 
@@ -124,7 +124,7 @@ final class AnalysisModesTests: XCTestCase {
         XCTAssertEqual(slices[5].merged, 2)
         XCTAssertEqual(slices.reduce(0) { $0 + $1.amount }, lines.reduce(0) { $0 + $1.total })
         XCTAssertEqual(slices.reduce(0) { $0 + $1.percent }, 100)
-        XCTAssertEqual(AnalysisText.restSlice(2), "其他 2 類")
+        XCTAssertEqual(AnalysisText.restSlice(2), "其餘 2 類")
     }
 
     func testOneExtraCategoryIsNotMerged() {
@@ -147,13 +147,13 @@ final class AnalysisModesTests: XCTestCase {
         XCTAssertTrue(AnalysisText.headline(r).hasPrefix("這個月"))
         XCTAssertTrue(AnalysisText.headlineDetail(r)?.contains("平常到 25 號是") ?? false)
         let status = BudgetStatus(budget: 22000, spent: 18640, pending: 849, yearlyShare: 0, yearlyPaid: 0, daysLeft: 5)
-        XCTAssertEqual(AnalysisText.budgetDays(status), "剩 5 天，一天可以花 NT$502。")
-        XCTAssertEqual(AnalysisText.budgetDetail(status), "預算 NT$22,000，花了 NT$18,640，已經先留 NT$849 給固定要付的錢。")
+        XCTAssertEqual(AnalysisText.budgetDays(status), "剩 5 天，每天 NT$502。")
+        XCTAssertEqual(AnalysisText.budgetDetail(status), "預算 NT$22,000，花了 NT$18,640，已經先留 NT$849 給固定支出。")
 
         let empty = Analysis.report(
             month: "2026-11-01", today: "2026-11-25", transactions: [], budgets: [], book: CategoryBook(), days: days
         )
-        XCTAssertEqual(AnalysisText.headline(empty), "這個月還沒有花錢的紀錄。")
+        XCTAssertEqual(AnalysisText.headline(empty), "這個月還沒有支出紀錄。")
         XCTAssertNil(AnalysisText.headlineDetail(empty))
     }
 

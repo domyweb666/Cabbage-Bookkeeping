@@ -95,7 +95,7 @@ final class AIFinanceUITests: XCTestCase {
 
     /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
     private func showTab(_ label: String) {
-        if label == "紀錄" { backToHome() } else { openMenu(label) }
+        if label == "明細" { backToHome() } else { openMenu(label) }
     }
 
     /// 月份、總額卡、每天的明細在主畫面。
@@ -215,7 +215,7 @@ final class AIFinanceUITests: XCTestCase {
 
     func testFirstEntryAndUndo() {
         launch()
-        XCTAssertTrue(shows("還沒有記帳"))
+        XCTAssertTrue(shows("還沒有紀錄"))
         shot("01-首次開啟")
 
         openEntry()
@@ -239,13 +239,13 @@ final class AIFinanceUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["undoButton"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["undoButton"].firstMatch.tap()
-        XCTAssertTrue(shows("還沒有記帳"))
+        XCTAssertTrue(shows("還沒有紀錄"))
     }
 
     func testIncomeAndNote() {
         launch()
         openEntry()
-        app.buttons["收錢"].tap()
+        app.buttons["收入"].tap()
         XCTAssertTrue(app.buttons["category_薪水"].waitForExistence(timeout: 10))
         press("4", "2", "00", "0")
         app.buttons["category_薪水"].tap()
@@ -307,9 +307,9 @@ final class AIFinanceUITests: XCTestCase {
         row("便當", "NT$150").tap()
         XCTAssertTrue(app.buttons["entryDelete"].waitForExistence(timeout: 30))
         app.buttons["entryDelete"].tap()
-        XCTAssertTrue(app.buttons["刪掉這筆"].firstMatch.waitForExistence(timeout: 10))
-        app.buttons["刪掉這筆"].firstMatch.tap()
-        XCTAssertTrue(wait("toastText", contains: "「便當」刪掉了"))
+        XCTAssertTrue(app.buttons["刪除這筆"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["刪除這筆"].firstMatch.tap()
+        XCTAssertTrue(wait("toastText", contains: "已刪除「便當」"))
         XCTAssertTrue(wait("monthTotal", contains: "NT$6,885"))
         app.buttons["undoButton"].tap()
         XCTAssertTrue(wait("monthTotal", contains: "NT$7,035"), "復原後要回來")
@@ -340,7 +340,7 @@ final class AIFinanceUITests: XCTestCase {
         app.buttons["category_飲食"].tap()
         XCTAssertTrue(app.buttons["entrySave"].isEnabled)
         cancelEntry()
-        XCTAssertTrue(shows("還沒有記帳"), "取消不會記下任何東西")
+        XCTAssertTrue(shows("還沒有紀錄"), "取消不會記下任何東西")
         XCTAssertFalse(any("toastText").exists, "取消不出提示條")
 
         openEntry()
@@ -414,7 +414,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(wait("toastText", contains: "記好了。飲食這個月共 NT$60"))
         XCTAssertTrue(row("飲食", "NT$60").waitForExistence(timeout: 10))
         app.buttons["undoButton"].firstMatch.tap()
-        XCTAssertTrue(shows("還沒有記帳"))
+        XCTAssertTrue(shows("還沒有紀錄"))
     }
 
     /// 帶 -noAutoEntry 開 app：停在主畫面，不彈記一筆；沒有分頁列，上面選單、月份、分析，底部記一筆。
@@ -459,7 +459,7 @@ final class AIFinanceUITests: XCTestCase {
         let day24 = app.buttons.matching(
             NSPredicate(
                 format: "label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)",
-                "24", "這個月花了", "預算"
+                "24", "本月支出", "預算"
             )
         ).firstMatch
         if day24.waitForExistence(timeout: 5) {
@@ -476,7 +476,7 @@ final class AIFinanceUITests: XCTestCase {
     func testAnalysisWithoutEnoughData() {
         launch(demo: "fresh")
         openAnalysis()
-        XCTAssertTrue(wait("comparisonText", contains: "再記好 2 個月"))
+        XCTAssertTrue(wait("comparisonText", contains: "再有 2 個記完整的月份"))
         XCTAssertFalse(any("observationLink").exists)
         shot("09-分析-資料不夠")
     }
@@ -564,7 +564,7 @@ final class AIFinanceUITests: XCTestCase {
         app.textFields["budgetAmount"].typeText("10000")
         shot("18-訂預算")
         app.buttons["budgetSave"].tap()
-        XCTAssertTrue(wait("budgetButton", contains: "預算還剩 NT$2,995，一天可以花 NT$499。"))
+        XCTAssertTrue(wait("budgetButton", contains: "預算還剩 NT$2,995，每天 NT$499。"))
         showLedger()
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$2,995"))
     }
@@ -589,9 +589,9 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "按完成要收鍵盤")
         scrollTo(app.buttons["budgetFixed"])
         app.buttons["budgetFixed"].tap()
-        XCTAssertTrue(shows("還沒有固定要付的錢"))
+        XCTAssertTrue(shows("還沒有固定支出"))
         shot("42-固定支出-空的")
-        app.navigationBars["固定要付的錢"].buttons.firstMatch.tap()
+        app.navigationBars["固定支出"].buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["budgetSave"].waitForExistence(timeout: 10))
         app.buttons["budgetSave"].tap()
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$2,995"))
@@ -601,7 +601,7 @@ final class AIFinanceUITests: XCTestCase {
     // MARK: - 固定支出
 
     private func openFixed() {
-        openMenu("固定要付的錢")
+        openMenu("固定支出")
         XCTAssertTrue(app.buttons["fixedAdd"].waitForExistence(timeout: 30))
     }
 
@@ -613,7 +613,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$8,511"))
         shot("43-明細-先扣固定支出")
         openAnalysis()
-        XCTAssertTrue(wait("reservedText", contains: "已經先留 NT$2,899 給固定要付的錢。"))
+        XCTAssertTrue(wait("reservedText", contains: "已經先留 NT$2,899 給固定支出。"))
         shot("44-分析-先留固定支出")
     }
 
@@ -644,7 +644,7 @@ final class AIFinanceUITests: XCTestCase {
         app.buttons["fixed_車險"].swipeLeft()
         let delete = app.buttons["刪除"].firstMatch
         if delete.waitForExistence(timeout: 3) { delete.tap() }
-        XCTAssertTrue(wait("toastText", contains: "「車險」刪掉了"))
+        XCTAssertTrue(wait("toastText", contains: "已刪除「車險」"))
         XCTAssertTrue(disappears(app.buttons["fixed_車險"]))
         app.buttons["undoButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["fixed_車險"].waitForExistence(timeout: 10), "復原後要回來")
@@ -705,7 +705,7 @@ final class AIFinanceUITests: XCTestCase {
         launch(demo: "fresh")
         showTab("設定")
         XCTAssertTrue(app.buttons["deleteAllButton"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.switches["按了會震動"].firstMatch.exists)
+        XCTAssertTrue(app.switches["觸覺回饋"].firstMatch.exists)
         XCTAssertTrue(app.buttons["familyRow"].exists)
         XCTAssertFalse(app.buttons["意見回饋"].exists, "信箱還沒定，不放這一列")
         shot("19-設定")
@@ -730,20 +730,20 @@ final class AIFinanceUITests: XCTestCase {
         app.buttons["跟隨系統"].tap()
         XCTAssertTrue(wait("appearanceRow", contains: "跟隨系統"))
 
-        app.buttons["你的資料放在哪裡"].firstMatch.tap()
+        app.buttons["隱私說明"].firstMatch.tap()
         XCTAssertTrue(text(containing: "都存在這支手機上").waitForExistence(timeout: 30))
         shot("20-隱私說明")
         app.navigationBars.buttons.firstMatch.tap()
 
         app.buttons["deleteAllButton"].tap()
-        XCTAssertTrue(app.alerts.buttons["先存成檔案"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.alerts.buttons["先匯出"].waitForExistence(timeout: 10))
         app.alerts.buttons["繼續"].tap()
-        XCTAssertTrue(app.alerts.buttons["全部刪掉"].waitForExistence(timeout: 10))
-        app.alerts.buttons["全部刪掉"].tap()
+        XCTAssertTrue(app.alerts.buttons["全部刪除"].waitForExistence(timeout: 10))
+        app.alerts.buttons["全部刪除"].tap()
         XCTAssertTrue(app.alerts.buttons["好"].waitForExistence(timeout: 10))
         app.alerts.buttons["好"].tap()
         showLedger()
-        XCTAssertTrue(shows("還沒有記帳"))
+        XCTAssertTrue(shows("還沒有紀錄"))
     }
 
     /// 真的存進手機：整個關掉再開，紀錄還在。
@@ -815,7 +815,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["categorySave"].isEnabled)
         name.tap()
         name.typeText("飲食")
-        XCTAssertTrue(shows("這個名字有人用了", timeout: 10))
+        XCTAssertTrue(shows("已經有同名的分類", timeout: 10))
         XCTAssertFalse(app.buttons["categorySave"].isEnabled)
         shot("30-新增分類-同名")
         clear(name, characters: 2)
@@ -844,8 +844,8 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(app.textFields["categoryName"].waitForExistence(timeout: 10))
         for _ in 0..<8 where !(app.buttons["categoryDelete"].exists && app.buttons["categoryDelete"].isHittable) { app.swipeUp() }
         app.buttons["categoryDelete"].tap()
-        XCTAssertTrue(app.alerts.buttons["刪掉這個分類"].waitForExistence(timeout: 10))
-        app.alerts.buttons["刪掉這個分類"].tap()
+        XCTAssertTrue(app.alerts.buttons["刪除這個分類"].waitForExistence(timeout: 10))
+        app.alerts.buttons["刪除這個分類"].tap()
         showLedger()
         XCTAssertTrue(row("貓咪", "NT$120").waitForExistence(timeout: 10), "刪掉分類，記過的照樣看得到名字")
         openEntry()
@@ -864,7 +864,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 30))
         name.tap()
         name.typeText("信用卡費")
-        XCTAssertTrue(shows("付卡費時就不用再記", timeout: 10))
+        XCTAssertTrue(shows("繳卡費不用再記", timeout: 10))
         XCTAssertTrue(app.buttons["categorySave"].isEnabled, "提醒而已，照樣能存")
         shot("51-分類-卡費提示")
     }
@@ -906,7 +906,7 @@ final class AIFinanceUITests: XCTestCase {
         name.typeText("貓咪")
         shot("36-新增分類-打到一半")
 
-        dragDown(from: app.navigationBars["加一個分類"])
+        dragDown(from: app.navigationBars["新增分類"])
         XCTAssertFalse(disappears(name, timeout: 3), "打到一半不能往下滑掉")
         let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.3))
         left.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.3)))
@@ -940,7 +940,7 @@ final class AIFinanceUITests: XCTestCase {
         let cell = app.buttons["pick_\(name)"]
         scrollTo(cell)
         cell.press(forDuration: 1.0)
-        let item = app.buttons["修改\(name)"]
+        let item = app.buttons["編輯\(name)"]
         XCTAssertTrue(item.waitForExistence(timeout: 10), "按住要跳出編輯選單")
         item.tap()
     }
@@ -953,7 +953,7 @@ final class AIFinanceUITests: XCTestCase {
         shot("\(prefix)-編輯分類")
         app.buttons["categoryCancel"].tap()
         XCTAssertTrue(app.buttons["pick_飲食"].waitForExistence(timeout: 10))
-        app.segmentedControls.buttons["收錢"].firstMatch.tap()
+        app.segmentedControls.buttons["收入"].firstMatch.tap()
         XCTAssertTrue(app.buttons["pick_薪水"].waitForExistence(timeout: 10))
         shot("\(prefix)-常用分類-收入")
     }

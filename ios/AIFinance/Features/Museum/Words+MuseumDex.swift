@@ -8,8 +8,8 @@ extension Words {
         static let title = "圖鑑"
 
         /// 最上面：「見過 12／21 種」。
-        static func total(_ met: Int) -> String { "看過 \(met)／\(MuseumFish.all.count) 種" }
-        static let hint = "你有的魚、以前來過的魚，會有顏色。點一種魚，看牠喜歡哪種缸、去哪裡買。"
+        static func total(_ met: Int) -> String { "見過 \(met)／\(MuseumFish.all.count) 種" }
+        static let hint = "館裡有的、以前來過的魚會有顏色。點一種，看牠喜歡哪種缸、去哪裡買。"
 
         // 格子上的小字。
 
@@ -17,7 +17,7 @@ extension Words {
         static func own(_ count: Int) -> String { "你有 \(count) 條" }
         static let none = "還沒有"
 
-        static let decorTitle = "裝飾"
+        static let decorTitle = "造景"
         static let decorOwned = "你有"
         /// 「60 張門票」
         static func tickets(_ count: Int) -> String { "\(count) 張門票" }
@@ -45,7 +45,7 @@ extension Words {
 
         /// 「大魚，占 3 格，人氣 9」
         static func room(_ fish: MuseumFish, params: MuseumParams = .standard) -> String {
-            "\(size(fish.size))，要 \(fish.size.slots) 格，人氣 \(params.popularity(of: fish.size))"
+            "\(size(fish.size))，占 \(fish.size.slots) 格，人氣 \(params.popularity(of: fish.size))"
         }
 
         /// 去哪裡買、幾張門票：「深海館開了就買得到，一條 300 張門票」。
@@ -70,7 +70,7 @@ extension Words {
         // 記帳小魚。
 
         static func littleHint(params: MuseumParams = .standard) -> String {
-            "每一類花錢都有一種小魚。記過那一類，就會遇到牠。"
+            "每個支出分類有一種小魚，記過那一類就會遇到。"
                 + "遇到了可以買來放進缸裡，一條 \(tickets(params.tickets(for: .small)))。"
         }
 
@@ -84,7 +84,7 @@ extension Words {
 
         private static let intros: [String: String] = [
             "D01": "孔雀魚的尾巴比身體還大，游起來一直甩。",
-            "D02": "小丑魚住在海葵裡。牠身上有一層黏黏的東西，不怕被海葵刺到。",
+            "D02": "小丑魚住在海葵裡，身上有一層黏黏的東西，不怕被螫。",
             "D05": "清潔蝦會爬到大魚身上，把牠們身上的小蟲吃掉。",
             "D08": "藍倒吊要很大的地方才游得開，晚上會躲進石縫裡睡。",
             "D12": "飛魚要先衝一段才飛得起來，可以貼著海面滑很遠。",
@@ -92,7 +92,7 @@ extension Words {
             "F02": "寄居蟹長大了要換殼，看到空的會先鑽進去試試看。",
             "F03": "海星沒有頭，手斷了一隻還會再長回來。",
             "S02": "鮟鱇魚頭上掛著一根會發光的釣竿，小魚靠過來就被牠吃掉。",
-            "S03": "皇帶魚比一台車還長，很少有人看過活的。",
+            "S03": "皇帶魚可以長到好幾公尺，很少有人見過活的。",
             "V01": "河豚嚇到會把自己吹成一顆球，過一陣子才消。",
             "V03": "翻車魚喜歡浮在水面曬太陽，整條躺平。",
         ]

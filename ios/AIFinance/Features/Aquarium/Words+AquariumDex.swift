@@ -33,7 +33,7 @@ extension Words {
         }
 
         /// 每一區標題右邊：「見過 4／17」。
-        static func metScore(_ met: Int, of total: Int) -> String { "看過 \(met)／\(total)" }
+        static func metScore(_ met: Int, of total: Int) -> String { "見過 \(met)／\(total)" }
 
         static let livesHere = "住下來了"
         static let notMet = "還沒來過"
@@ -106,7 +106,7 @@ extension Words {
 
     /// 造景頁的字。
     enum AquariumShop {
-        static let title = "裝飾"
+        static let title = "造景"
 
         /// 「珍珠 35」
         static func pearls(_ count: Int) -> String { "珍珠 \(count)" }

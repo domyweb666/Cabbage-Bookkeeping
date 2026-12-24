@@ -102,7 +102,7 @@ final class EntryRedesignTests: XCTestCase {
 
     /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
     private func showTab(_ label: String) {
-        if label == "紀錄" { backToHome() } else { openMenu(label) }
+        if label == "明細" { backToHome() } else { openMenu(label) }
     }
 
     /// 主畫面底部的「記一筆」。
@@ -276,7 +276,7 @@ final class EntryRedesignTests: XCTestCase {
     func testIncomeHasItsOwnSuggestions() {
         launch(demo: "fresh")
         openEntry()
-        app.buttons["收錢"].tap()
+        app.buttons["收入"].tap()
         XCTAssertTrue(app.buttons["category_薪水"].waitForExistence(timeout: 10))
         focusNote()
         XCTAssertFalse(chip("外套").exists, "支出寫過的不出現在收入")
@@ -338,7 +338,7 @@ final class EntryRedesignTests: XCTestCase {
     /// 原本是一次性的改完還是一次性：畫面上沒有地方改，欄位照原樣存回去（明細那一列的小字看截圖 131）。
     func testEditLayout() {
         launch(demo: "fresh")
-        showTab("紀錄")
+        showTab("明細")
         XCTAssertTrue(row("機車維修", "NT$4,650").waitForExistence(timeout: 30))
         row("機車維修", "NT$4,650").tap()
         XCTAssertTrue(app.buttons["entryDelete"].waitForExistence(timeout: 30))
@@ -374,7 +374,7 @@ final class EntryRedesignTests: XCTestCase {
         let day24 = app.buttons.matching(
             NSPredicate(
                 format: "label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)",
-                "24", "這個月花了", "預算"
+                "24", "本月支出", "預算"
             )
         ).firstMatch
         if day24.waitForExistence(timeout: 5), day24.isHittable {

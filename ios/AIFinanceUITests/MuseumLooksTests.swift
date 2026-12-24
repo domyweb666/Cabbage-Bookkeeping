@@ -88,7 +88,7 @@ final class MuseumLooksTests: MuseumUITestCase {
         launch("rich")
         enterMuseum()
         // 招牌那一缸最大，放了沉船和兩個造景；進來就停在那一館。
-        let star = site("今天的明星")
+        let star = site("今天的招牌")
         let first = site("人氣")
         shot("460-造景-館")
         openSite(star, "museum-decor-slots")
@@ -110,7 +110,7 @@ final class MuseumLooksTests: MuseumUITestCase {
     func testDecorDark() {
         launch("rich", extra: ["-forceDark"])
         enterMuseum()
-        let star = site("今天的明星")
+        let star = site("今天的招牌")
         shot("464-深色-造景-館")
         lookAtDecor(star)
         shot("465-深色-造景-看魚")
@@ -411,7 +411,7 @@ class MuseumUITestCase: XCTestCase {
 
     /// 從選單打開對帳，填餘額、完成，停在結果。
     func reconcile(_ balance: String) {
-        openMenu("錢對不對")
+        openMenu("對帳")
         let field = app.textFields["reconcileBalance"]
         XCTAssertTrue(field.waitForExistence(timeout: patience))
         field.tap()

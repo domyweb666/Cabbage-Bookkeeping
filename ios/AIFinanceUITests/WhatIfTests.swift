@@ -92,7 +92,7 @@ final class WhatIfTests: XCTestCase {
 
     /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
     private func showTab(_ label: String) {
-        if label == "紀錄" { backToHome() } else { openMenu(label) }
+        if label == "明細" { backToHome() } else { openMenu(label) }
     }
 
     /// 主畫面右上的「分析」直接推進分析頁。CI 偶爾吃掉第一下，還沒進去就再點。

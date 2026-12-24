@@ -150,7 +150,7 @@ final class SavingsTests: XCTestCase {
     func testNoIncomeYetSaysHowToStart() {
         let p = Savings.progress(of: goal(), transactions: [tx(300, "2026-11-12")])
         XCTAssertFalse(p.hasIncome)
-        XCTAssertEqual(SavingsText.headline(p, today: "2026-11-26"), "記一筆收到的錢，就會開始算。")
+        XCTAssertEqual(SavingsText.headline(p, today: "2026-11-26"), "記一筆收入就會開始算。")
         XCTAssertNil(SavingsText.plan(p, today: "2026-11-26"))
     }
 

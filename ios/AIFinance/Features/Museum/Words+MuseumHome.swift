@@ -65,7 +65,7 @@ extension Words {
         // 今天沒花錢。
 
         static let noSpend = "今天沒花錢"
-        static func noSpendNote(_ count: Int) -> String { "拿 \(count) 份萬用材料" }
+        static func noSpendNote(_ count: Int) -> String { "拿 \(count) 份自選材料" }
         static let noSpendDone = "記好了"
         static let noSpendButton = "記下"
         static func noSpendSaved(_ gains: [MuseumGain]) -> String { "記好了，\(gained(gains))" }
@@ -76,14 +76,14 @@ extension Words {
         static func gainSpoken(_ label: String, _ count: Int) -> String {
             "\(label)\(Museum.material(nil)) \(count) 份"
         }
-        static let freeNote = "蓋缸的時候，可以當成海藻、礁石、珊瑚或貝殼。"
+        static let freeNote = "蓋缸的時候，當海藻、礁石、珊瑚、貝殼都行。"
 
         // 月結（草稿沒有，照原本的改）。
 
-        static func monthReview(_ count: Int) -> String { "看看花了多少，拿 \(count) 份萬用材料" }
+        static func monthReview(_ count: Int) -> String { "看看花了多少，拿 \(count) 份自選材料" }
         static let monthLines = "每一類花了多少"
-        static let monthDone = "看完了"
-        static let monthResult = "看完了"
+        static let monthDone = "完成月結"
+        static let monthResult = "月結好了"
         static func monthLedger(_ name: String) -> String { "這是「\(name)」的。" }
         static func monthLine(_ tank: TankStatus) -> String { tank.category?.name ?? "整個月" }
         /// 「飲食，花了 NT$5,520，預算 NT$6,000，沒有花超過，還剩 480」
@@ -96,7 +96,7 @@ extension Words {
 
         // I 更新後第一次打開。
 
-        static let welcomeTitle = "水族館變新了"
+        static let welcomeTitle = "水族館改版了"
         static let welcomeIntro = "記帳拿材料，蓋魚缸賣門票。"
         static func welcomeFish(_ count: Int) -> String { "\(count) 種魚都還在" }
         static let welcomeFishNote = "放進缸裡不用門票。"
@@ -106,14 +106,14 @@ extension Words {
         static func welcomeTickets(gift: Int, now: Int) -> String {
             "加上開館送的 \(gift) 張，現在有 \(Money.grouped(now)) 張。"
         }
-        static let welcomeWater = "水不會變少了"
-        static let welcomeWaterNote = "還能花多少，看「紀錄」最上面。"
+        static let welcomeWater = "水位拿掉了"
+        static let welcomeWaterNote = "還能花多少，看明細最上面。"
         static let welcomeGo = "去看看"
 
         // 自己新增的分類。
 
         static let categoryGroup = "算在哪一類"
         static let categoryNone = "都不是"
-        static let categoryNote = "記這一類的時候，會拿到那一種水族館材料。都不是的話，拿萬用材料。"
+        static let categoryNote = "記在這一類時，照選的那一類拿水族館的材料。都不是的話，拿自選材料。"
     }
 }

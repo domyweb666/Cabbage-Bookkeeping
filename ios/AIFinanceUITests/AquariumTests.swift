@@ -101,7 +101,7 @@ final class AquariumTests: XCTestCase {
     /// 打開左上選單，等「明細」那一列出來。CI 的模擬器偶爾吃掉第一下，沒出來就再點，最多三次。
     private func showMenu() {
         backToHome()
-        let first = app.buttons["menu_紀錄"]
+        let first = app.buttons["menu_明細"]
         for _ in 0..<3 {
             menuButton.tap()
             if first.waitForExistence(timeout: 5) { break }
@@ -201,7 +201,7 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
         showMenu()
         XCTAssertFalse(app.buttons["menu_水族館"].exists, "水族館沒開，選單不出現")
-        XCTAssertTrue(app.buttons["menu_錢對不對"].exists, "對帳是工具，一直都在")
+        XCTAssertTrue(app.buttons["menu_對帳"].exists, "對帳是工具，一直都在")
     }
 
     /// 有固定支出但珍珠不夠：固定缸寫要幾顆、還差幾顆，按鈕不能按。只有總預算時是一缸「這個月」，不能調缸。
@@ -305,7 +305,7 @@ final class AquariumTests: XCTestCase {
 
         showMenu()
         XCTAssertFalse(app.buttons["menu_水族館"].exists, "關掉之後選單沒有水族館")
-        XCTAssertTrue(app.buttons["menu_錢對不對"].exists, "對帳還在")
+        XCTAssertTrue(app.buttons["menu_對帳"].exists, "對帳還在")
         settledShot("229-選單-關掉水族館")
     }
 
@@ -362,7 +362,7 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "退回水族館頁")
 
         openPeek("飲食")
-        XCTAssertTrue(wait("tankPeekLeft", contains: "超過 670"), "花超過的缸寫超出多少")
+        XCTAssertTrue(wait("tankPeekLeft", contains: "超出 670"), "花超過的缸寫超出多少")
         app.buttons["tankPeekMove"].tap()
         XCTAssertTrue(any("moveIntro").waitForExistence(timeout: 30), "小卡上按調缸要打開調缸")
         app.buttons["moveCancel"].tap()

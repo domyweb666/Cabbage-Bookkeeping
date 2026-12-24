@@ -110,10 +110,10 @@ struct DayLookupSheet: View {
 
 extension Words {
     enum DayLookup {
-        static let title = "看某一天"
+        static let title = "查某一天"
         static let pick = "日期"
         static let empty = "這天沒有紀錄。"
-        static let openHint = "點一下，用月曆看某一天花了多少"
+        static let openHint = "點一下用月曆查某一天花了多少"
         /// 清單最上面那一列：記一筆到選的那一天。
         static let add = "記在這天"
 

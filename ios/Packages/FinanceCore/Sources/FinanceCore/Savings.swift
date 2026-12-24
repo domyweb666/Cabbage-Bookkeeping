@@ -125,8 +125,8 @@ public enum Savings {
 /// 存錢的句子。不寫百分比，不用「達成」。
 public enum SavingsText {
     public static let title = "存錢"
-    public static let needsIncome = "記一筆收到的錢，就會開始算。"
-    public static let howItWorks = "從今天開始，收到的錢減掉花掉的錢，就是存下來的。"
+    public static let needsIncome = "記一筆收入就會開始算。"
+    public static let howItWorks = "從今天起，記的收入減掉支出，就是存下來的。"
 
     /// 第一行：還差多少，或結果。
     public static func headline(_ p: SavingsProgress, today: String) -> String {
@@ -169,7 +169,7 @@ public enum SavingsText {
     public static func short(_ p: SavingsProgress, today: String) -> String {
         if p.isReached { return "存到了" }
         if p.isOver(today: today) { return "存了 \(Money.grouped(p.saved))" }
-        if !p.hasIncome { return "記收錢就開始算" }
+        if !p.hasIncome { return "記收入就開始算" }
         return "還差 \(Money.grouped(p.remaining))"
     }
 

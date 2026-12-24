@@ -6,8 +6,8 @@ import FinanceCore
 
 extension Words.Budget {
     /// 預算視窗每一類那張卡的小標；分析頁那張卡也叫這個。
-    static let categories = "每一類的預算"
-    static let categoriesNote = "每一類最多想花多少，寫在右邊。不想訂的就空著。"
+    static let categories = "分類預算"
+    static let categoriesNote = "每一類想花多少填在右邊，不想訂的留空。"
     /// 預算視窗整個月那張卡的小標。
     static let month = "整個月"
     /// 金額那一格沒填的時候。
@@ -20,7 +20,7 @@ extension Words.Budget {
 
     static let clearTitle = "不訂預算？"
     static let clearMessage = "整個月和每一類的預算都會清掉。之前月份的不變。"
-    static let clearConfirm = "全部清掉"
+    static let clearConfirm = "都清掉"
 
     /// 讀螢幕的人聽到的輸入格：「飲食的預算」。
     static func field(_ name: String) -> String { "\(name)的預算" }

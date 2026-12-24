@@ -6,7 +6,7 @@ import FinanceCore
 extension Words.Aquarium {
     /// 缸下面那一行：「還能花 1,200」；花超過了寫「超出 670」。
     static func tankLeft(_ tank: TankStatus) -> String {
-        if tank.left < 0 { return "超過 \(Money.grouped(-tank.left))" }
+        if tank.left < 0 { return "超出 \(Money.grouped(-tank.left))" }
         return "還能花 \(Money.grouped(tank.left))"
     }
 
@@ -19,7 +19,7 @@ extension Words.Aquarium {
     static let insideBudget = "預算"
     static let insideSpent = "已經花"
     static let insideLeft = "還能花"
-    static let insideOver = "超過"
+    static let insideOver = "超出"
 
     /// 缸內頁「超出」那一格的數字，不寫負的。
     static func insideOverFigure(_ tank: TankStatus) -> String {

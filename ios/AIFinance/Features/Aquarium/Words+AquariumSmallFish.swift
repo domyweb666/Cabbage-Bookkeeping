@@ -16,7 +16,7 @@ extension Words {
     enum SmallFish {
         /// 圖鑑那一區的標題。
         static let title = "記帳小魚"
-        static let hint = "每一類花錢都有一種小魚。記過那一類，就會遇到牠。"
+        static let hint = "每個支出分類有一種小魚，記過那一類就會遇到。缸裡一筆一條，花得越多那條越大。"
 
         /// 一共幾種。
         static var total: Int { names.count }

@@ -80,7 +80,7 @@ final class FeelTests: XCTestCase {
     // MARK: - 掉進今天、溫和的水位線
 
     /// steady：這個月花 23,090、預算 24,000、還能花 910。
-    /// 記 60：今天多一列、還能花變 850。再記 1,000：變成超過 150，卡片、那條線下面的預算和「改預算」都還在。
+    /// 記 60：今天多一列、還能花變 850。再記 1,000：變成超出 150，卡片、那條線下面的預算和「改預算」都還在。
     func testSavedEntryLandsAndBudgetTurnsOver() {
         launch(demo: "steady")
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$910"))
@@ -91,7 +91,7 @@ final class FeelTests: XCTestCase {
         saveEntry()
         XCTAssertTrue(wait("toastText", contains: "記好了。飲食"))
         XCTAssertTrue(row("飲食", "NT$60").waitForExistence(timeout: 10), "剛記的那一筆要在今天的清單裡")
-        XCTAssertTrue(wait("monthTotal", contains: "這個月花了 NT$23,150"))
+        XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,150"))
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$850"), "還能花要跟著少")
         XCTAssertTrue(app.buttons["undoButton"].firstMatch.waitForExistence(timeout: 10), "記下後照樣可以復原")
         settledShot("200-手感-掉進今天")
@@ -101,7 +101,7 @@ final class FeelTests: XCTestCase {
         app.buttons["category_飲食"].tap()
         saveEntry()
         XCTAssertTrue(row("飲食", "NT$1,000").waitForExistence(timeout: 10))
-        XCTAssertTrue(wait("monthTotal", contains: "超過 NT$150"), "超出時講超出多少")
+        XCTAssertTrue(wait("monthTotal", contains: "超出 NT$150"), "超出時講超出多少")
         XCTAssertTrue(wait("monthTotal", contains: "預算 NT$24,000"))
         XCTAssertTrue(any("homeBudgetCard").exists, "超出時總額卡還在")
         XCTAssertTrue(app.buttons["homeBudgetEdit"].isHittable, "那條線下面的「改預算」照樣按得到")
@@ -122,7 +122,7 @@ final class FeelTests: XCTestCase {
         // 滑得不夠遠只會露出「刪除」，那就再點它；滑到底就直接刪了。
         let delete = app.buttons["刪除"].firstMatch
         if delete.waitForExistence(timeout: 3) { delete.tap() }
-        XCTAssertTrue(wait("toastText", contains: "「便當」刪掉了"), "刪掉當下就有提示")
+        XCTAssertTrue(wait("toastText", contains: "已刪除「便當」"), "刪掉當下就有提示")
         XCTAssertTrue(wait("monthTotal", contains: "NT$6,885"), "總額當下就少")
         XCTAssertTrue(disappears(row("便當", "NT$120")), "那一列揉完要不見")
         XCTAssertTrue(row("外套", "NT$1,280").exists, "同一天的另一筆還在")

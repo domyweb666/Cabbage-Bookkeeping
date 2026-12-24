@@ -42,17 +42,17 @@ public struct UpdateNoticeConfig: Sendable {
 /// 畫面上的字。搬到別款 app 不用改。
 public enum UpdateNoticeText {
     /// 設定頁那一列
-    public static let settingsTitle = "新版本提醒"
+    public static let settingsTitle = "產品更新"
 
     public static let promptTitle = "有新版本"
     public static func promptMessage(appName: String, version: String) -> String {
         "\(appName) \(version) 可以更新了"
     }
-    public static let goToStore = "去 App Store"
-    public static let later = "等一下再說"
+    public static let goToStore = "前往 App Store"
+    public static let later = "之後再說"
     public static let close = "關閉"
 
-    public static let whatsNewTitle = "多了什麼"
+    public static let whatsNewTitle = "新功能"
     public static func whatsNewVersion(appName: String, version: String) -> String {
         "\(appName) \(version)"
     }

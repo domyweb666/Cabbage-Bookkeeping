@@ -168,7 +168,7 @@ final class AquariumDexTests: XCTestCase {
     func testDexPageAndDetails() {
         launch()
         openDex()
-        XCTAssertTrue(wait("dexTotal", contains: "看過 0／21 種"))
+        XCTAssertTrue(wait("dexTotal", contains: "見過 0／21 種"))
         XCTAssertTrue(wait("fish_D04", contains: "海龜"))
         XCTAssertTrue(wait("fish_D04", contains: "還沒來過"))
         settledShot("235-圖鑑")

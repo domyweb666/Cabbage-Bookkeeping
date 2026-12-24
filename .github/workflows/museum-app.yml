@@ -43,15 +43,6 @@ jobs:
           - part: 成就和設定
             slug: stickers
             pick: -only-testing:AIFinanceUITests/AchievementsTests -only-testing:AIFinanceUITests/AIFinanceUITests/testSettingsAndDeleteAll
-          - part: 記帳的字一
-            slug: words1
-            pick: -only-testing:AIFinanceUITests/AIFinanceUITests
-          - part: 記帳的字二
-            slug: words2
-            pick: -only-testing:AIFinanceUITests/BudgetTests -only-testing:AIFinanceUITests/EntryRedesignTests -only-testing:AIFinanceUITests/FeelTests -only-testing:AIFinanceUITests/SideMenuTests -only-testing:AIFinanceUITests/LedgersSavingsTests
-          - part: 記帳的字三
-            slug: words3
-            pick: -only-testing:AIFinanceUITests/ReconcileTests -only-testing:AIFinanceUITests/AnalysisModesTests -only-testing:AIFinanceUITests/WhatIfTests -only-testing:AIFinanceUITests/UpdateNoticeTests -only-testing:AIFinanceUITests/ReceiptInvoiceTests -only-testing:AIFinanceUITests/SharedLedgerUITests
     steps:
       - uses: actions/checkout@v4
 

@@ -130,7 +130,7 @@ final class ReconcileTests: XCTestCase {
 
     /// 從選單打開對帳視窗。detail：選單「對帳」右邊應該寫什麼（還沒對過不寫，就不用給）。
     private func openReconcile(detail: String? = nil) {
-        openMenu("錢對不對", detail: detail)
+        openMenu("對帳", detail: detail)
         XCTAssertTrue(any("reconcileIntro").waitForExistence(timeout: 30), "選單點對帳要彈出對帳視窗")
     }
 
@@ -193,7 +193,7 @@ final class ReconcileTests: XCTestCase {
         finish()
         XCTAssertTrue(wait("reconcileResultTitle", contains: "記下了"))
         XCTAssertTrue(wait("reconcileResultBalance", contains: "NT$50,000"))
-        XCTAssertTrue(wait("reconcileResultNote", contains: "下次打開，就能看錢對不對"))
+        XCTAssertTrue(wait("reconcileResultNote", contains: "下次打開就能對了"))
         XCTAssertFalse(any("reconcilePearls").exists, "水族館沒出現，不給珍珠")
         settledShot("211-對帳-第一次-記下了")
         closeResult()
@@ -205,7 +205,7 @@ final class ReconcileTests: XCTestCase {
         XCTAssertTrue(wait("reconcileExpected", contains: "NT$49,660"), "上次的餘額減掉剛記的 340")
         typeBalance("49660")
         XCTAssertTrue(wait("reconcileDifference", contains: "對上了"))
-        XCTAssertTrue(wait("reconcileDone", contains: "對好了"))
+        XCTAssertTrue(wait("reconcileDone", contains: "完成對帳"))
         XCTAssertFalse(app.buttons["reconcileRemember"].exists, "對上了就沒有補記那張卡")
         settledShot("212-對帳-對上")
         finish()
@@ -213,14 +213,14 @@ final class ReconcileTests: XCTestCase {
         XCTAssertTrue(wait("reconcileResultBalance", contains: "NT$49,660"))
         XCTAssertFalse(any("reconcileResultNote").exists, "本來就對上，不用多一句")
         closeResult()
-        XCTAssertFalse(row("對錢時補的").exists, "對上了不會多記一筆")
+        XCTAssertFalse(row("對帳差額").exists, "對上了不會多記一筆")
 
         // 少了 660：講少了多少，可以補一筆「其他」。
         openReconcile()
         typeBalance("49000")
         XCTAssertTrue(wait("reconcileDifference", contains: "少了 NT$660"))
         XCTAssertTrue(wait("reconcileGapTitle", contains: "660"))
-        XCTAssertTrue(wait("reconcileDone", contains: "補一筆「其他」，對好了"))
+        XCTAssertTrue(wait("reconcileDone", contains: "補一筆其他並完成對帳"))
         closeKeyboard()
         XCTAssertTrue(app.buttons["reconcileRemember"].waitForExistence(timeout: 10), "少了的時候可以自己補記")
         // 顏色要看截圖：少了多少是淡橘，不是紅的。
@@ -233,14 +233,14 @@ final class ReconcileTests: XCTestCase {
         closeResult()
 
         // 明細多一筆「其他」660，備註是「對帳差額」；這個月支出 340 + 660。
-        XCTAssertTrue(row("對錢時補的", "其他", "NT$660").waitForExistence(timeout: 30), "補的那一筆要在明細裡")
+        XCTAssertTrue(row("對帳差額", "其他", "NT$660").waitForExistence(timeout: 30), "補的那一筆要在明細裡")
         XCTAssertTrue(wait("monthTotal", contains: "NT$1,000"))
         settledShot("215-明細-對帳差額那一筆")
 
         // 水族館沒出現時，設定頁沒有那一列開關。
         openMenu("設定")
         XCTAssertTrue(app.buttons["ledgersRow"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.switches["按了會震動"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.switches["觸覺回饋"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.switches["settings_aquarium"].exists, "畫面測試預設沒有水族館開關")
         XCTAssertFalse(app.switches["水族館"].exists)
     }
@@ -262,7 +262,7 @@ final class ReconcileTests: XCTestCase {
         app.buttons["entryCancel"].tap()
         XCTAssertTrue(disappears(app.buttons["entrySave"]), "按取消要關掉記一筆")
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
-        XCTAssertFalse(row("對錢時補的").exists, "自己補記就不會自動補一筆")
+        XCTAssertFalse(row("對帳差額").exists, "自己補記就不會自動補一筆")
     }
 
     // MARK: - 水族館開著
@@ -333,7 +333,7 @@ final class ReconcileTests: XCTestCase {
         finish()
         XCTAssertTrue(wait("reconcileResultTitle", contains: "對上了"))
         closeResult()
-        XCTAssertTrue(row("對錢時補的", "其他", "NT$1,000").waitForExistence(timeout: 30))
+        XCTAssertTrue(row("對帳差額", "其他", "NT$1,000").waitForExistence(timeout: 30))
     }
 
     func testReconcileInLargeText() {

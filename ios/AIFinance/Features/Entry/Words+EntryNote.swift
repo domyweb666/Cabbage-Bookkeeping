@@ -2,8 +2,8 @@
 
 extension Words.Entry {
     /// 備註欄右邊那顆叉（旁白念的）。
-    static let clearNote = "清掉小筆記"
+    static let clearNote = "清掉備註"
     /// 備註欄下面那一排以前寫過的備註（旁白念的）。
-    static let suggestions = "以前寫過的"
-    static let suggestionHint = "點一下就幫你填"
+    static let suggestions = "寫過的備註"
+    static let suggestionHint = "點一下填進備註"
 }
