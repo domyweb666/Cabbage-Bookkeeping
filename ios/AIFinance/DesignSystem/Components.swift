@@ -20,7 +20,6 @@ extension View {
         listStyle(.insetGrouped)
             .contentMargins(.horizontal, Gap.screenMargin, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .modifier(InsideSafeSides())
     }
 
     /// 沒有導覽列的分頁往上捲時，字不要疊到時間和電量。
@@ -157,19 +156,6 @@ struct EmptyMessage: View {
             Text(message)
                 .font(Typo.subheadline.font)
                 .foregroundStyle(Theme.secondaryText)
-        }
-    }
-}
-
-/// 清單整塊待在左右的安全範圍裡。摺疊機（iPhone Duo）右邊有一條時間和鏡頭，系統的清單只把字往內縮，
-/// 白色卡片還是往右伸到那一條底下，跟別的卡片對不齊。一般手機左右是 0，什麼都不變。
-private struct InsideSafeSides: ViewModifier {
-    func body(content: Content) -> some View {
-        GeometryReader { geo in
-            content
-                .padding(.leading, geo.safeAreaInsets.leading)
-                .padding(.trailing, geo.safeAreaInsets.trailing)
-                .ignoresSafeArea(.container, edges: .horizontal)
         }
     }
 }
