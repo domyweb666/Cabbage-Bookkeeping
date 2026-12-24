@@ -41,8 +41,9 @@ jobs:
   upload:
     name: 測試、打包、上傳 TestFlight
     needs: ready
-    runs-on: macos-26
-    timeout-minutes: 60
+    # macos-26（arm64）常常排幾小時就被放棄，Intel 的很快輪到，只是跑得慢，時間上限放寬。
+    runs-on: macos-26-intel
+    timeout-minutes: 120
     env:
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
