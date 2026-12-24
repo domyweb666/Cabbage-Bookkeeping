@@ -7,7 +7,7 @@ public enum LongViewText {
 
     public static func trendHeadline(_ report: TrendReport) -> String {
         let all = report.all
-        if all.recent == 0, all.previous == 0 { return "這六個月沒有花錢，沒辦法比。" }
+        if all.recent == 0, all.previous == 0 { return "這六個月沒有可以比的支出。" }
         if all.difference == 0 { return "最近三個月跟前三個月一樣多。" }
         return "最近三個月比前三個月\(difference(all.difference))。"
     }
@@ -51,7 +51,7 @@ public enum LongViewText {
 
     public static func yearHeadline(_ review: YearReview) -> String {
         let name = yearTitle(review.year) + (review.isCurrent ? "到今天" : "")
-        return review.total == 0 ? "\(name)沒有花錢的紀錄。" : "\(name)花了 \(Money.format(review.total))。"
+        return review.total == 0 ? "\(name)沒有支出紀錄。" : "\(name)花了 \(Money.format(review.total))。"
     }
 
     /// 最多的兩類。沒有支出就沒有。
@@ -81,7 +81,7 @@ public enum LongViewText {
     private static let maxNamedMonths = 3
 
     public static func yearRest(_ lines: [YearLine]) -> String {
-        "看其他 \(lines.count) 類，共 \(Money.format(lines.reduce(0) { $0 + $1.total }))"
+        "看其餘 \(lines.count) 類，共 \(Money.format(lines.reduce(0) { $0 + $1.total }))"
     }
 
     /// 2027 年的預算。看很久以前的年份時寫今年，因為改了從這個月起算。

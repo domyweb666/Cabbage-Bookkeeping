@@ -155,7 +155,7 @@ final class LongViewUITests: XCTestCase {
 
         let more = app.buttons["yearShowAll"]
         scrollTo(more)
-        XCTAssertEqual(more.label, "看其他 7 類，共 NT$53,805")
+        XCTAssertEqual(more.label, "看其餘 7 類，共 NT$53,805")
         more.tap()
         XCTAssertTrue(any("yearLine_醫療").waitForExistence(timeout: 10))
 
