@@ -131,7 +131,7 @@ final class LongTrendTests: XCTestCase {
 
     func testNothingToCompare() throws {
         let report = try trend([spend(100, "2026-03-10"), spend(900, "2026-11-10", oneOff: true)])
-        XCTAssertEqual(LongViewText.trendHeadline(report), "這六個月沒有可以比的支出。")
+        XCTAssertEqual(LongViewText.trendHeadline(report), "這六個月沒有花錢，沒辦法比。")
         XCTAssertNil(LongViewText.trendLead(report))
         XCTAssertEqual(report.lines.map(\.difference), [0])
         XCTAssertEqual(LongViewText.difference(0), "一樣")
@@ -310,7 +310,7 @@ final class YearReviewTests: XCTestCase {
         let year = review([spend(100, "2025-06-01"), spend(100, "2027-01-01")])
         XCTAssertEqual(year.total, 0)
         XCTAssertEqual(year.missing.count, 12)
-        XCTAssertEqual(LongViewText.yearHeadline(year), "2026 年沒有支出紀錄。")
+        XCTAssertEqual(LongViewText.yearHeadline(year), "2026 年沒有花錢的紀錄。")
         XCTAssertNil(LongViewText.yearTop(year))
         XCTAssertNil(LongViewText.yearRange(year))
     }
@@ -334,7 +334,7 @@ final class YearReviewTests: XCTestCase {
             ["居住 NT$125,448", "飲食 NT$91,215", "購物 NT$36,185", "交通 NT$29,940", "旅行 NT$16,000"]
         )
         XCTAssertEqual(
-            LongViewText.yearRest(Array(year.lines.dropFirst(LongView.topYearLines))), "看其餘 7 類，共 NT$53,805"
+            LongViewText.yearRest(Array(year.lines.dropFirst(LongView.topYearLines))), "看其他 7 類，共 NT$53,805"
         )
         XCTAssertEqual(year.lines.reduce(0) { $0 + $1.total }, year.total)
         XCTAssertEqual(

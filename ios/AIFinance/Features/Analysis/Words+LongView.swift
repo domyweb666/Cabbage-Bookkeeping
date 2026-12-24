@@ -2,12 +2,12 @@
 
 extension Words {
     enum LongView {
-        static let trendTitle = "長期趨勢"
+        static let trendTitle = "最近多花還是少花"
         static let all = "全部"
         static let topLines = "差最多的四類"
         /// 不到四類，或按了「看全部」之後。
         static let allLines = "每一類差多少"
-        static let oneOffNote = "一次性的支出沒有算進來。"
+        static let oneOffNote = "偶爾花一次的錢，沒有算進來。"
 
         /// 分析頁最下面的入口卡。沒訂閱時標題用 Words.Store.title。
         static let entryTitle = "看一整年"
@@ -18,8 +18,8 @@ extension Words {
         static let monthAxis = "月份"
         static let amountAxis = "金額"
 
-        static let yearTitle = "年度回顧"
-        static let previousYear = "上一年"
+        static let yearTitle = "一整年花了什麼"
+        static let previousYear = "前一年"
         static let nextYear = "下一年"
     }
 }
