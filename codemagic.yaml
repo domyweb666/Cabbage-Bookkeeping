@@ -1,0 +1,81 @@
+# Codemagic：GitHub 的 Mac 排不到時，拿來跑經營水族館的畫面測試和截圖。
+# 免費額度每月 500 分鐘，跟其他 app 共用，所以三份測試排在同一台、只編譯一次。
+# 沒有寫 triggering，推送不會自動跑，要用 API 叫。不簽章、不碰金鑰、不上傳 TestFlight。
+workflows:
+  museum-app:
+    name: 經營水族館畫面測試
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: 產生 Xcode 專案
+        script: |
+          set -e
+          xcodebuild -version
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: 選一台模擬器
+        script: |
+          set -e
+          cat > /tmp/pick.py <<'PY'
+          import json, re, sys
+          data = json.load(sys.stdin)['devices']
+          runs = [r for r in data if 'iOS' in r]
+          runs.sort(key=lambda r: [int(n) for n in re.findall(r'\d+', r)], reverse=True)
+          for r in runs:
+              phones = [d for d in data[r] if d['name'].startswith('iPhone') and 'SE' not in d['name']]
+              if phones:
+                  pick = next((d for d in phones if not any(w in d['name'] for w in ('Pro', 'Plus', 'Air'))), phones[0])
+                  print(pick['udid'])
+                  break
+          PY
+          UDID=$(xcrun simctl list devices available -j | python3 /tmp/pick.py)
+          echo "$UDID" > /tmp/udid
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+      - name: 編譯
+        script: |
+          cd ios
+          status=0
+          xcodebuild build-for-testing -project AIFinance.xcodeproj -scheme AIFinance \
+            -destination "id=$(cat /tmp/udid)" -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            > build.log 2>&1 || status=$?
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -100
+          exit $status
+      - name: 畫面測試
+        script: |
+          cd ios
+          mkdir -p build/out
+          failed=0
+          run() {
+            slug=$1; shift
+            # 每段從乾淨的模擬器開始
+            U=$(cat /tmp/udid)
+            xcrun simctl shutdown "$U" || true
+            xcrun simctl erase "$U"
+            xcrun simctl boot "$U"
+            xcrun simctl bootstatus "$U" -b > /dev/null
+            status=0
+            xcodebuild test-without-building -project AIFinance.xcodeproj -scheme AIFinance \
+              -destination "id=$(cat /tmp/udid)" -derivedDataPath build/DerivedData \
+              -resultBundlePath "build/$slug.xcresult" "$@" > "test-$slug.log" 2>&1 || status=$?
+            echo "== $slug 結束碼 $status"
+            grep -E "error:|Test Case.*(passed|failed)|\*\* " "test-$slug.log" | tail -80
+            mkdir -p "build/out/$slug"
+            xcrun xcresulttool export attachments --path "build/$slug.xcresult" --output-path "build/out/$slug" || true
+            (cd build/out && zip -qr "../../screenshots-$slug.zip" "$slug")
+            [ $status -eq 0 ] || failed=1
+          }
+          run stickers -only-testing:AIFinanceUITests/AchievementsTests -only-testing:AIFinanceUITests/AIFinanceUITests/testSettingsAndDeleteAll
+          run looks -only-testing:AIFinanceUITests/MuseumLooksTests
+          run flow -only-testing:AIFinanceUITests/MuseumFlowTests
+          exit $failed
+    artifacts:
+      - ios/screenshots-*.zip
+      - ios/build.log
+      - ios/test-*.log
