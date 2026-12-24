@@ -1,6 +1,7 @@
 name: 經營水族館快速檢查
 
 # 只給 work/museum-app-1223 用，併 main 前刪掉。走 Intel 機器，macos-26 要排好幾小時。
+# 畫面測試在同一台機器上分三段跑，一次只佔一台（所有專案共用 Mac 名額）。
 on:
   push:
     branches: [work/museum-app-1223]
@@ -27,22 +28,9 @@ jobs:
         run: swift test
 
   sample:
-    name: ${{ matrix.part }}
+    name: 畫面測試（全部，一台機器）
     runs-on: macos-15-intel
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: 玩一輪
-            slug: flow
-            pick: -only-testing:AIFinanceUITests/MuseumFlowTests
-          - part: 樣子
-            slug: looks
-            pick: -only-testing:AIFinanceUITests/MuseumLooksTests
-          - part: 成就和設定
-            slug: stickers
-            pick: -only-testing:AIFinanceUITests/AchievementsTests -only-testing:AIFinanceUITests/AIFinanceUITests/testSettingsAndDeleteAll
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
@@ -79,6 +67,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
 
       - name: 編譯
+        id: build
         run: |
           set -o pipefail
           cd ios
@@ -87,31 +76,62 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee build.log | grep -E "error:|BUILD|warning: .*Museum" | tail -200
 
-      - name: 畫面測試
+      - name: 準備跑測試的指令
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          set -o pipefail
-          cd ios
-          xcodebuild test-without-building -project AIFinance.xcodeproj -scheme AIFinance \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
-            -resultBundlePath build/ui.xcresult \
-            ${{ matrix.pick }} \
-            2>&1 | tee test.log | grep -E "error:|Test Case|Testing failed|\*\* " | tail -300
+          # 用法：run-part.sh <代號> <要跑或要跳過的測試…>。每一份跑之前把模擬器清空，跟以前一份一台機器一樣乾淨。
+          cat > "$RUNNER_TEMP/run-part.sh" <<EOF
+          set -eo pipefail
+          SLUG="\$1"; shift
+          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl erase "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          cd "$GITHUB_WORKSPACE/ios"
+          xcodebuild test-without-building -project AIFinance.xcodeproj -scheme AIFinance \\
+            -destination "id=$UDID" -derivedDataPath build/DerivedData \\
+            -resultBundlePath "build/ui-\$SLUG.xcresult" \\
+            "\$@" \\
+            2>&1 | tee "test-\$SLUG.log" | grep -E "error:|Test Case|Testing failed|\*\* " | tail -300
+          EOF
+
+      - name: 畫面測試：玩一輪
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          bash "$RUNNER_TEMP/run-part.sh" flow
+          -only-testing:AIFinanceUITests/MuseumFlowTests
+
+      - name: 畫面測試：樣子
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          bash "$RUNNER_TEMP/run-part.sh" looks
+          -only-testing:AIFinanceUITests/MuseumLooksTests
+
+      - name: 畫面測試：成就和設定
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          bash "$RUNNER_TEMP/run-part.sh" stickers
+          -only-testing:AIFinanceUITests/AchievementsTests
+          -only-testing:AIFinanceUITests/AIFinanceUITests/testSettingsAndDeleteAll
 
       - name: 匯出截圖
         if: always()
         run: |
           cd ios
-          mkdir -p build/screenshots
-          xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/screenshots || true
-          ls build/screenshots | head -50
+          for SLUG in flow looks stickers; do
+            mkdir -p "build/screenshots/$SLUG"
+            xcrun xcresulttool export attachments --path "build/ui-$SLUG.xcresult" --output-path "build/screenshots/$SLUG" || true
+            ls "build/screenshots/$SLUG" | head -50
+          done
 
       - name: 上傳截圖與紀錄
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: museum-screenshots-${{ matrix.slug }}
+          name: museum-screenshots
           path: |
             ios/build/screenshots
             ios/build.log
-            ios/test.log
+            ios/test-*.log
           retention-days: 14
