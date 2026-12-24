@@ -40,6 +40,14 @@ struct AppConfig {
     let rareFish: Bool
     /// 共用帳本的假資料（-sharedDemo）：多一本跟「小美」一起記的，不連 iCloud。
     let sharedDemo: Bool
+    /// 每週喊價的假資料（-bidDemo canBid，七種見 WeeklyBidDemo）：強制用記憶體，水族館也跟著准。
+    /// 沒帶 -today 時，今天用那一種自己的日子。跟 -demo 一起帶時，紀錄用這一份，預算和固定支出用 -demo 的。
+    let bidDemo: WeeklyBidDemo?
+    /// 水族館照舊走魚缸、飼料、喊價那一套（-oldAquarium），只有舊的畫面測試帶。見 MuseumLayer。
+    let oldAquarium: Bool
+    /// 經營水族館玩到一半的樣子（-museumDemo start／mid／rich／upgrade，見 MuseumDemo）：
+    /// 強制用記憶體，水族館也跟著准。沒帶 -today 時，今天用 MuseumDemo.today。帶了這個就不看 -demo、-bidDemo。
+    let museumDemo: MuseumDemo?
 
     static let current: AppConfig = {
         #if DEBUG
@@ -51,14 +59,18 @@ struct AppConfig {
             guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }
             return arguments[i + 1]
         }
-        let demo = value(after: "-demo").flatMap(DemoData.init(rawValue:))
-        let inMemory = demo != nil || arguments.contains("-memoryStore")
+        let museumDemo = value(after: "-museumDemo").flatMap(MuseumDemo.init(rawValue:))
+        let isMuseum = museumDemo != nil
+        let demo = isMuseum ? nil : value(after: "-demo").flatMap(DemoData.init(rawValue:))
+        let bidDemo = isMuseum ? nil : value(after: "-bidDemo").flatMap(WeeklyBidDemo.init(rawValue:))
+        let inMemory = demo != nil || bidDemo != nil || isMuseum || arguments.contains("-memoryStore")
+        let demoDay: String? = isMuseum ? MuseumDemo.today : bidDemo?.today
         return AppConfig(
             inMemory: inMemory,
             demo: demo,
             wipe: arguments.contains("-wipeStore"),
             forceDark: arguments.contains("-forceDark"),
-            today: value(after: "-today"),
+            today: value(after: "-today") ?? demoDay,
             toastSeconds: arguments.contains("-slowToast") ? 60 : 5,
             showsAds: !inMemory || arguments.contains("-showAds"),
             autoEntry: !arguments.contains("-noAutoEntry"),
@@ -69,10 +81,13 @@ struct AppConfig {
             updateCheck: !inMemory && !arguments.contains("-wipeStore"),
             lastOpenedVersion: value(after: "-lastOpenedVersion"),
             aquarium: (!inMemory && !arguments.contains("-wipeStore"))
-                || arguments.contains("-aquarium"),
-            aquariumPlayed: demo != nil && arguments.contains("-aquariumPlayed"),
+                || arguments.contains("-aquarium") || bidDemo != nil || isMuseum,
+            aquariumPlayed: demo != nil && bidDemo == nil && arguments.contains("-aquariumPlayed"),
             rareFish: arguments.contains("-rareFish"),
-            sharedDemo: inMemory && arguments.contains("-sharedDemo")
+            sharedDemo: inMemory && arguments.contains("-sharedDemo"),
+            bidDemo: bidDemo,
+            oldAquarium: arguments.contains("-oldAquarium"),
+            museumDemo: museumDemo
         )
     }()
 }

@@ -150,7 +150,10 @@ private struct SavingsRectangular: View {
                     .privacySensitive()
             } else {
                 Text(SavingsText.title).font(.headline).widgetAccentable()
-                Text(SavingsWidgetWords.notStarted).font(.body).lineLimit(1)
+                Text(SavingsWidgetWords.notStarted)
+                    .font(.body)
+                    .lineLimit(1)
+                    .minimumScaleFactor(WidgetLook.minScale)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -175,5 +178,5 @@ private struct SavingsInline: View {
 enum SavingsWidgetWords {
     static let name = "存錢"
     static let about = "看存錢還差多少。中的那一種左邊是還能花。"
-    static let notStarted = "打開白菜開始存錢"
+    static let notStarted = "打開記帳水族館開始存錢"
 }

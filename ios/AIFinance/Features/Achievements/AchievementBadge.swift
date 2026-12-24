@@ -15,8 +15,9 @@ extension Achievement.Category {
 }
 
 /// 一個成就的圖章（多米 2026-12-15）。成就頁的格子、詳情、橫幅共用，大小用 size 給。
-/// Assets 裡有這個成就的貼紙圖（Achievement.imageName）就用圖；還沒有就自己畫：
-/// 拿到的是分類色的圓章，裡面一圈亮邊、中間一個符號；沒拿到的是灰色剪影，累積型外面一圈進度環，秘密的中間是問號。
+/// 平面貼紙（多米 2026-12-24 選的）：拿到的是彩色那張，沒拿到的是灰色虛線那張，累積型外面一圈進度環。
+/// 秘密的沒拿到時一律用問號那張，不先露出圖。圖由 design/stickers 產生。
+/// 之後新加的成就還沒有圖時自己畫：拿到的是分類色的圓章，沒拿到的是灰色剪影。
 /// 圖不給讀螢幕念，名稱和狀態由外面那一層念。
 struct AchievementBadge: View {
     let achievement: Achievement
@@ -30,13 +31,15 @@ struct AchievementBadge: View {
     private static let ringRatio: CGFloat = 0.06
     /// 灰色剪影往內縮多少，讓出進度環的位置。沒有進度環的也一樣縮，同一排才會一樣大。
     private static let silhouetteInsetRatio: CGFloat = 0.11
+    private static let stickerInsetRatio: CGFloat = 0.14
     private static let edgeRatio: CGFloat = 0.03
     private static let edgeInsetRatio: CGFloat = 0.07
     private static let edgeOpacity: Double = 0.7
 
     private var color: Color { Theme.tint(achievement.category.tint) }
 
-    private var hasSticker: Bool { UIImage(named: achievement.imageName) != nil }
+    private var stickerName: String { achievement.stickerName(earned: earned) }
+    private var hasSticker: Bool { UIImage(named: stickerName) != nil }
 
     var body: some View {
         ZStack {
@@ -52,22 +55,14 @@ struct AchievementBadge: View {
         .accessibilityHidden(true)
     }
 
-    /// 有貼紙圖：拿到的是原圖，沒拿到的把同一張圖壓成灰色剪影。
+    /// 沒拿到的往內縮，讓出進度環的位置；貼紙有四個角，比圓章多縮一點才不會碰到環。
     @ViewBuilder private var sticker: some View {
-        if earned {
-            Image(achievement.imageName)
-                .resizable()
-                .scaledToFit()
-        } else {
-            Image(achievement.imageName)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(Theme.disabled)
-                .padding(size * Self.silhouetteInsetRatio)
-            if let ring {
-                progressRing(ring)
-            }
+        Image(stickerName)
+            .resizable()
+            .scaledToFit()
+            .padding(earned ? 0 : size * Self.stickerInsetRatio)
+        if !earned, let ring {
+            progressRing(ring)
         }
     }
 

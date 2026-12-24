@@ -65,7 +65,7 @@ final class UpdateNoticeTests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 30), "從選單進得了設定")
     }
 
@@ -91,7 +91,7 @@ final class UpdateNoticeTests: XCTestCase {
 
         app.buttons["entryCancel"].tap()
         XCTAssertTrue(any("whatsNewTitle").waitForExistence(timeout: 30), "記一筆收了才出現新功能頁")
-        XCTAssertTrue(any("whatsNewVersion").label.contains("白菜記帳"), "寫是哪個 app 的哪一版")
+        XCTAssertTrue(any("whatsNewVersion").label.contains("記帳水族館"), "寫是哪個 app 的哪一版")
         XCTAssertTrue(any("whatsNewLine").exists, "至少有一條新功能")
         settledShot("190-新功能頁")
 

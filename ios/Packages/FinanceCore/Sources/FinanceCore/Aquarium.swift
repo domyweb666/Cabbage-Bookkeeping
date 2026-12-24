@@ -81,6 +81,10 @@ public struct AquariumState: Codable, Hashable, Sendable {
     public var moves: [String]
     /// 儲蓄深海最深到過百分之幾（0 到 100）。
     public var deepest: Int
+    /// 每週喊價的進度（WeeklyBid.swift）。
+    public var bids: WeeklyBidState
+    /// 經營水族館的進度（Museum.swift）。nil 是還沒從舊的換過去。
+    public var museum: MuseumState?
     public var schemaVersion: Int
 
     public init() {
@@ -103,13 +107,15 @@ public struct AquariumState: Codable, Hashable, Sendable {
         decorTank = [:]
         moves = []
         deepest = 0
+        bids = WeeklyBidState()
+        museum = nil
         schemaVersion = Self.currentSchema
     }
 
     private enum CodingKeys: String, CodingKey {
         case startedOn, feedEarned, feedSpent, pearlsEarned, pearlsSpent, lastFedDay, lastPearlWeek
         case closedMonths, visits, clues, bait, lastNight, guests, opened, decor, decorTank, moves, deepest
-        case schemaVersion
+        case bids, museum, schemaVersion
         case settled = "hatched"
     }
 
@@ -147,6 +153,10 @@ public struct AquariumState: Codable, Hashable, Sendable {
         decorTank = try box.decodeIfPresent([String: String].self, forKey: .decorTank) ?? [:]
         moves = try box.decodeIfPresent([String].self, forKey: .moves) ?? []
         deepest = try box.decodeIfPresent(Int.self, forKey: .deepest) ?? 0
+        // 舊存檔沒有這一欄。讀壞了只丟喊價，其他進度照留。
+        bids = (try? box.decodeIfPresent(WeeklyBidState.self, forKey: .bids)) ?? WeeklyBidState()
+        // 讀壞了當作還沒換，下次打開再從舊進度換一次。
+        museum = try? box.decodeIfPresent(MuseumState.self, forKey: .museum)
         schemaVersion = try box.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         guard schemaVersion < Self.currentSchema else { return }
         let old = try decoder.container(keyedBy: OldKeys.self)

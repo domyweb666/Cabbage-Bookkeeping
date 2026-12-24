@@ -1,6 +1,15 @@
 import FinanceCore
 import SwiftUI
 
+extension Theme.Part {
+    /// 記一筆的內容比這個矮，喊價那一行就要跟別的地方借高度，數字鍵盤才不會被推出去。
+    /// 算法：上緣 8＋白卡 106＋分類標題 44＋分類兩排加圓點 204＋日期 52＋鍵盤最矮 200 加上下 24＝638，
+    /// 再加喊價那一行 28 是 666、水族館材料那一行 34 是 672，留一點給大一號的字。
+    static let entrySnug: CGFloat = 680
+    /// 比上面算的 638 還矮（摺疊機的外螢幕），分類改成一次一排，數字鍵盤才整塊看得到。
+    static let entryShort: CGFloat = 638
+}
+
 /// 記一筆最上面那張白卡：第一列是選了哪一類、多少錢，第二列是備註。
 /// 多米 2026-12-15：備註原本在最下面，一點就要把數字鍵盤收掉、把整排推到系統鍵盤上面，版面一直跳。
 /// 搬到最上面之後，系統鍵盤直接蓋住下半部，這張卡一個點都不用動。
@@ -14,6 +23,15 @@ struct EntryTopCard: View {
     /// 連續記帳剛記下的那一筆。有的話蓋在金額那一列上。
     let justSaved: Toast?
     let onUndo: (Toast) -> Void
+    /// 喊價那一組這週還剩多少（LedgerModel.bidLeft）。nil 不畫那一行。
+    var bidLeft: Int?
+    /// 這一筆記下會拿到幾份水族館材料（LedgerModel.nextMuseumGain）。0 不畫那一行。跟喊價不會同時出現。
+    var materials = 0
+    /// 高度不夠：有喊價或材料那一行時，別的地方擠一點，整張卡幾乎不長高。
+    var isSnug = false
+
+    /// 真的有那一行、又沒位置，才擠。
+    private var isTight: Bool { isSnug && (bidLeft != nil || materials > 0) }
 
     private var isTyping: Bool { noteFocused.wrappedValue }
 
@@ -21,8 +39,16 @@ struct EntryTopCard: View {
         VStack(spacing: 0) {
             amountRow
                 .overlay { savedNotice }
-            RowDivider()
-                .padding(.horizontal, Gap.cardPad)
+            // 有喊價或材料那一行時，色帶自己就把上下隔開了，不再疊一條線。
+            if let bidLeft {
+                bidLine(bidLeft)
+            } else if materials > 0 {
+                MuseumEntryLine(count: materials, category: category, isTight: isTight)
+                    .transition(.opacity)
+            } else {
+                RowDivider()
+                    .padding(.horizontal, Gap.cardPad)
+            }
             noteRow
         }
         .background(Theme.card)
@@ -50,7 +76,25 @@ struct EntryTopCard: View {
             .layoutPriority(1)
         }
         .padding(.horizontal, Gap.cardPad)
-        .padding(.vertical, Gap.item)
+        .padding(.vertical, isTight ? Gap.tight : Gap.item)
+    }
+
+    /// 花錢之前先看到這週還能花多少（多米 2026-12-23）。超過是淡橘，不用紅。
+    /// 固定一排、字放大到這裡為止：再高就會吃掉下面的分類和數字鍵盤。讀屏念得到完整的一句。
+    private func bidLine(_ left: Int) -> some View {
+        Text(Words.Bid.entryLine(left: left, amount: amount))
+            .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
+            .foregroundStyle(left < 0 ? Theme.crowdText : Theme.onAccentSoft)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Gap.cardPad)
+            .padding(.vertical, isTight ? 0 : Gap.tight)
+            .background(left < 0 ? Theme.crowdSoft : Theme.accentSoft)
+            .accessibilityLabel(Words.Bid.entrySpoken(left: left, amount: amount))
+            .accessibilityIdentifier("entryBidLine")
+            .transition(.opacity)
     }
 
     /// 連續記帳時視窗不收，明細上的提示條看不到，所以剛記下的那一筆（含復原）蓋在金額那一列上。
@@ -109,7 +153,7 @@ struct EntryTopCard: View {
         .padding(.leading, Gap.cardPad)
         // 有清除鈕時，它自己 44 寬的觸控區就是右邊的留白。
         .padding(.trailing, note.isEmpty ? Gap.cardPad : Gap.tight)
-        .frame(minHeight: Metric.field)
+        .frame(minHeight: isTight ? Metric.touch : Metric.field)
         .contentShape(Rectangle())
         .onTapGesture { noteFocused.wrappedValue = true }
     }

@@ -4,7 +4,7 @@ import UIKit
 import UpdateNotice
 import VeggieKit
 
-/// 設定頁照蔬菜家族的順序：app 專屬 → 一般 → 資料 →（購買還沒有）→ 支援 → 關於 → 頁尾。
+/// 設定頁的順序：app 專屬 → 一般 → 資料 →（購買還沒有）→ 支援 → 關於 → 頁尾。
 /// 只放現在真的能用的列。寄信回饋、評分、分享、隱私權政策等 Veggie.swift 填了值再加。
 struct SettingsView: View {
     @Environment(LedgerModel.self) private var model
@@ -188,10 +188,10 @@ struct SettingsView: View {
         RowCard(VeggieText.about) {
             if !VeggieApp.others(excluding: config.slug).isEmpty {
                 NavigationLink {
-                    VeggieFamilyView(config: config)
+                    OtherAppsView(apps: VeggieApp.others(excluding: config.slug))
                         .toolbar(.visible, for: .navigationBar)
                 } label: {
-                    VeggieRow(icon: "carrot", title: VeggieText.family, accessory: .push)
+                    VeggieRow(icon: "square.grid.2x2", title: Words.Settings.otherApps, accessory: .push)
                 }
                 .buttonStyle(.row)
                 .accessibilityIdentifier("familyRow")

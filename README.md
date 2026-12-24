@@ -1,6 +1,6 @@
-# 白菜記帳
+# 記帳水族館
 
-按金額、點分類就記好一筆的 iOS 記帳 App。「白菜」取「百財」的諧音。
+按金額、點分類就記好一筆的 iOS 記帳 App。
 
 紀錄存在手機上，不用登入，App 也不連網路。設定頁有幾個連結會跳出去開 App Store 或瀏覽器，點了才會開。
 
@@ -16,7 +16,7 @@ App 現在有三個分頁：
   - 記帳：常用分類、固定支出。
   - 一般：外觀（跟隨系統、淺色、深色）、觸覺回饋。
   - 資料：匯出資料、清除所有資料。
-  - 關於：蔬菜家族的其他 app、隱私說明。
+  - 關於：多米的其他 app、隱私說明。
   - 頁尾：版本號（長按可以複製版本資訊），網站、Facebook、Instagram 的連結。
 
 意見回饋、評分、分享、隱私權政策這幾列要等信箱、網址和 Apple ID 定了才會放。
@@ -99,7 +99,7 @@ ios/
 .analytics/               分析頁的設計檔
 .uiux/                    對多米 iOS 開發準則的對照、閘門紀錄
 docs/                     設定指南、開發紀錄、決策、隱私文件草稿
-design/                   App 圖示原稿（AppIcon.svg）、算顏色對比的 contrast.py
+design/                   App 圖示原稿（AppIcon.svg，深色和著色版是 AppIcon-dark.svg、AppIcon-tinted.svg）、成就貼紙（stickers/）、算顏色對比的 contrast.py
 supabase/、eval/          AI 版的後端與評測，App 沒有用到
 ```
 
@@ -138,7 +138,7 @@ gh run list --workflow ci.yml --branch build-mvp --limit 3
 ```
 
 ```bash
-gh run download <執行編號> -n ios-screenshots
+gh run download <執行編號> -p "ios-screenshots-*"
 ```
 
 截圖保留 14 天。畫面測試會把今天固定在 2026-11-25（月初回顧那個測試用 11-03），並用 `-demo fresh`、`-demo steady`、`-demo returning` 放進假資料，所以每次跑出來的數字都一樣。這幾個啟動參數列在 `ios/AIFinance/App/AppConfig.swift`，Debug 版才認，Release 版一律當沒看到。
@@ -147,4 +147,4 @@ gh run download <執行編號> -n ios-screenshots
 
 ## 改圖示
 
-換掉 `design/AppIcon.svg` 之後，要重新產生 `ios/AIFinance/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png`：1024×1024、不能有透明通道。
+原稿有三張：`design/AppIcon.svg`、`AppIcon-dark.svg`（底透明，系統會補深底）、`AppIcon-tinted.svg`（灰階）。改完各出一張 1024×1024 的 PNG，換掉 `ios/AIFinance/Resources/Assets.xcassets/AppIcon.appiconset/` 裡的 `icon-1024.png`、`icon-1024-dark.png`、`icon-1024-tinted.png`。`icon-1024.png` 不能有透明通道。設定頁頁尾的小圖是 `AppLogo.imageset/AppLogo.png`，要一起換。

@@ -67,7 +67,7 @@ final class AIFinanceUITests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -89,7 +89,7 @@ final class AIFinanceUITests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(disappears(item), "點了選單要收起來")
     }
 
@@ -496,7 +496,7 @@ final class AIFinanceUITests: XCTestCase {
         any("observationLink").tap()
         XCTAssertTrue(wait("categoryDetailHeader", contains: "37 筆，共 NT$6,670"))
         shot("13-分類明細")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
 
         scrollTo(any("biggestAnswer"))
         app.swipeUp()
@@ -710,20 +710,30 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["意見回饋"].exists, "信箱還沒定，不放這一列")
         shot("19-設定")
 
+        let others = app.buttons["familyRow"]
+        for _ in 0..<4 where !others.isHittable { app.swipeUp(velocity: .slow) }
+        shot("19-設定-下半")
+        others.tap()
+        XCTAssertTrue(app.navigationBars["多米的其他 app"].waitForExistence(timeout: 30))
+        shot("19-多米的其他app")
+        app.backButton.tap()
+        XCTAssertTrue(others.waitForExistence(timeout: 30))
+        for _ in 0..<4 where !any("appearanceRow").isHittable { app.swipeDown(velocity: .slow) }
+
         any("appearanceRow").tap()
         XCTAssertTrue(app.buttons["深色"].waitForExistence(timeout: 10))
         app.buttons["深色"].tap()
-        XCTAssertTrue(wait("appearanceRow", contains: "深色", timeout: 10))
+        XCTAssertTrue(wait("appearanceRow", contains: "深色"))
         shot("28-設定-深色")
         any("appearanceRow").tap()
         XCTAssertTrue(app.buttons["跟隨系統"].waitForExistence(timeout: 10))
         app.buttons["跟隨系統"].tap()
-        XCTAssertTrue(wait("appearanceRow", contains: "跟隨系統", timeout: 10))
+        XCTAssertTrue(wait("appearanceRow", contains: "跟隨系統"))
 
         app.buttons["隱私說明"].firstMatch.tap()
         XCTAssertTrue(text(containing: "都存在這支手機上").waitForExistence(timeout: 30))
         shot("20-隱私說明")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
 
         app.buttons["deleteAllButton"].tap()
         XCTAssertTrue(app.alerts.buttons["先匯出"].waitForExistence(timeout: 10))

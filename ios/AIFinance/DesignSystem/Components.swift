@@ -104,7 +104,7 @@ private struct PrimaryFill: ViewModifier {
         content
             .font(Typo.headline.font)
             .foregroundStyle(isEnabled ? Theme.onAccent : Theme.secondaryText)
-            .background(isEnabled ? Theme.accent : Theme.disabled)
+            .background(isEnabled ? Theme.accentFill : Theme.disabled)
     }
 }
 

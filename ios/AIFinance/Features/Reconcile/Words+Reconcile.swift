@@ -19,7 +19,7 @@ extension Words {
         static let balance = "現在的餘額"
         /// 輸入格還沒填的時候裡面的灰字。
         static let balancePrompt = "輸入餘額"
-        static let expected = "白菜記帳算出來的"
+        static let expected = "記帳水族館算出來的"
         static let difference = "差額"
         static let matched = "對上了"
 

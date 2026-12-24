@@ -25,7 +25,7 @@ extension Theme.Part {
 extension Theme {
     /// 選單打開時蓋在主畫面上的暗幕。
     static let scrim = DomyTokens.Neutral.shadow.opacity(0.38)
-    /// 記一筆按鈕底下的陰影，用深梅紫，讓它看得出浮在清單上面。深色時看不太到，靠底色區分。
+    /// 記一筆按鈕底下的陰影，用深褐，讓它看得出浮在清單上面。深色時看不太到，靠底色區分。
     static let entryShadow = DomyShadow(y: 8, radius: 10, opacity: 0.28)
 }
 
@@ -122,10 +122,10 @@ struct EntryButton: View {
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, Gap.cardPad)
             .frame(maxWidth: .infinity, minHeight: Theme.Part.entryButton)
-            .background(Theme.accent, in: Capsule())
+            .background(Theme.accentFill, in: Capsule())
             .contentShape(Capsule())
             .shadow(
-                color: Theme.accentStrong.opacity(Theme.entryShadow.opacity),
+                color: Theme.onAccent.opacity(Theme.entryShadow.opacity),
                 radius: Theme.entryShadow.radius,
                 y: Theme.entryShadow.y
             )

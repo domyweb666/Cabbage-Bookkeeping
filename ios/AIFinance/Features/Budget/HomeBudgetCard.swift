@@ -6,7 +6,7 @@ struct BudgetBar: View {
     /// 用掉的。
     let used: Int
     let budget: Int
-    /// 沒超出時的顏色。分析頁的圖都用字的顏色，明細頁那張卡用主色。
+    /// 沒超出時的顏色。分析頁的圖都用字的顏色，明細頁那張卡用深藍綠。
     var tint: Color = Theme.primaryText
 
     private var fraction: Double {
@@ -163,7 +163,7 @@ struct HomeBudgetCard: View {
             .minimumScaleFactor(0.6)
     }
 
-    /// 還能花用深梅紫；超出用淡橘（以前是警示紅），一眼看得出來。
+    /// 還能花用深藍綠；超出用淡橘（以前是警示紅），一眼看得出來。
     private var leftAmount: some View {
         let amount = AnalysisText.homeBudgetAmount(status)
         let color = status.isOver ? Theme.overBudgetText : Theme.accentStrong

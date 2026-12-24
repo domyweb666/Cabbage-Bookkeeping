@@ -16,6 +16,8 @@ struct Toast: Identifiable, Equatable {
     let id = UUID()
     let message: String
     var undo: Undo?
+    /// 記這一筆拿到的水族館材料，主畫面卡片的動畫用。沒拿到是空的。
+    var gains: [MuseumGain] = []
 }
 
 /// 全部畫面共用的資料與動作。所有數字都從 transactions 當場算出來，不另外存總數。
@@ -78,6 +80,10 @@ final class LedgerModel {
     @ObservationIgnored private var cachedHome: HomeFigures?
     /// 「如果少花一點」的起點。外層 nil 是還沒算過。
     @ObservationIgnored private var cachedWhatIf: WhatIfBase??
+    /// 每週喊價現在是哪個階段（LedgerModel+WeeklyBid.swift）。
+    @ObservationIgnored var cachedBid: WeeklyBidCache?
+    /// 今天自己記了幾筆（LedgerModel+Museum.swift）。
+    @ObservationIgnored var cachedMuseumEntries: MuseumEntryCache?
 
     /// saved 是開 app 時在背景讀好的（AIFinanceApp.load）。讀失敗就是 failure，整個不給記。
     init(store: LocalStore, saved: Result<SavedData, any Error>) {
@@ -188,6 +194,8 @@ final class LedgerModel {
         cachedRange = nil
         cachedHome = nil
         cachedWhatIf = nil
+        cachedBid = nil
+        cachedMuseumEntries = nil
         onChange?()
     }
 
@@ -211,7 +219,7 @@ final class LedgerModel {
     func add(_ fields: TxnFields, to ledger: UUID? = nil) -> Bool {
         let target = ledger ?? currentLedgerId
         guard ledgerList.contains(where: { $0.id == target }) else { return false }
-        let row = Txn(fields: fields, createdAt: Date(), timeZone: days.timeZone.identifier, ledgerId: target)
+        let row = Txn(fields: fields, createdAt: museumWrittenAt, timeZone: days.timeZone.identifier, ledgerId: target)
         // 記下去之前有沒有超出預算：這一筆剛好讓它超出的話，震動換成超出的那一下（一個動作只震一次）。
         let wasOver = home.isOver
         guard write(row) else { return false }
@@ -221,10 +229,13 @@ final class LedgerModel {
         )
         let inThisMonth = row.occurredOn.hasPrefix(String(today.prefix(7)))
         // 補記以前月份的，不說「這個月共多少」。
-        let message = target == currentLedgerId && (inThisMonth || category.kind == .income)
+        let plain = target == currentLedgerId && (inThisMonth || category.kind == .income)
             ? AnalysisText.saved(category: category, amount: row.amount, monthTotal: total)
             : Words.Ledger.savedEarlier(category, row.amount)
-        show(Toast(message: message, undo: .added(row)))
+        // 帳已經存好了。材料沒拿到就說原本那一句。
+        let gains = takeMuseumGains()
+        let message = gains.isEmpty ? plain : Words.MuseumHome.saved(category, row.amount, gains)
+        show(Toast(message: message, undo: .added(row), gains: gains))
         Haptics.saved(wentOver: !wasOver && home.isOver)
         return true
     }
@@ -278,10 +289,13 @@ final class LedgerModel {
             fields: TxnFields(
                 type: .expense, amount: amount, occurredOn: range.to, categoryId: Categories.named(Words.Ledger.otherCategory).id
             ),
-            createdAt: Date(), timeZone: days.timeZone.identifier, estimate: range, ledgerId: currentLedgerId
+            createdAt: museumWrittenAt, timeZone: days.timeZone.identifier, estimate: range, ledgerId: currentLedgerId
         )
         guard write(row) else { return false }
-        show(Toast(message: Words.Analysis.savedEstimate(amount), undo: .added(row)))
+        let gains = takeMuseumGains()
+        let message = gains.isEmpty
+            ? Words.Analysis.savedEstimate(amount) : Words.MuseumHome.saved(book.category(of: row), amount, gains)
+        show(Toast(message: message, undo: .added(row), gains: gains))
         Haptics.saved()
         return true
     }

@@ -31,6 +31,8 @@ enum Preferences {
         AchievementCenter.shared.forget()
         // 水位換方向的說明看過沒有也清掉。
         UserDefaults.standard.removeObject(forKey: WaterNote.storageKey)
+        // 「水族館改版了」那一頁看過沒有也清掉。
+        UserDefaults.standard.removeObject(forKey: MuseumLayer.welcomeKey)
         // 水族館數到的深度也清掉（進度本身跟紀錄一起清）。
         AquariumCenter.shared.forget()
         // 遇到過哪幾種記帳小魚、看過哪幾張小卡也清掉。

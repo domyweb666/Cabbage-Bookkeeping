@@ -9,15 +9,22 @@ typealias Metric = DomyTokens.Size
 typealias Typo = DomyTokens.TypeScale
 
 enum Theme {
-    // 產品色：梅紫。
+    // 產品色：金幣黃配館的深藍綠（多米 2026-12-24 選的，之前是梅紫）。
+    // 黃色只當底，不當字色（對白底只有 1.7）；字、圖示、線用深藍綠。
+    // 設計系統沒有這組，色值寫在這裡，對比用 design/contrast.py 算過。
     static let background = DomyTheme.plum.canvas
-    static let accent = DomyTheme.plum.accent
-    /// 放在主色上面的字。
-    static let onAccent = DomyTheme.plum.onAccent
+    /// 主要按鈕、選中的膠囊的底。上面的字和圖示用 onAccent。
+    static let accentFill = Color(domyLight: 0xF7BD2F, domyDark: 0xF7BD2F)
+    /// 放在 accentFill 上面的字和圖示。不要放在 accent 上，深藍綠配深色字看不清楚。
+    static let onAccent = Color(domyLight: 0x2B2006, domyDark: 0x2B2006)
+    /// 文字連結、小圖示、.tint、進度線、外框、分頁小點。不拿來當按鈕的底。
+    static let accent = Color(domyLight: 0x17616D, domyDark: 0x7CC7D1)
     /// 卡片上要跳出來的數字。
-    static let accentStrong = DomyTheme.plum.strong
-    /// 分頁列選中那格的淡底。
-    static let accentSoft = DomyTheme.plum.soft
+    static let accentStrong = Color(domyLight: 0x17616D, domyDark: 0x9AD6DE)
+    /// 淡底：次要按鈕、提示列、選單現在這一列。上面的字和圖示用 onAccentSoft。
+    static let accentSoft = Color(domyLight: 0xFDF0CC, domyDark: 0x3A2E10)
+    /// 放在 accentSoft 上面的字和圖示。
+    static let onAccentSoft = Color(domyLight: 0x7A5600, domyDark: 0xF3D27A)
 
     // 中性色。
     static let card = DomyTokens.Neutral.surface

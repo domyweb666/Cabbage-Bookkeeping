@@ -2,7 +2,7 @@ import FinanceCore
 import SwiftUI
 
 // 水族館地圖（多米 2026-12-22 選 A「往下潛的海」，規劃在 docs/水族館地圖佈局規劃-2026-12-22.md）。
-// 一張直的海，往下捲就是下潛：海面（小船是造景、燈塔是圖鑑）→ 淺海的日常缸 → 岩石區的固定缸 → 儲蓄深海 → 最底下的月結。
+// 一張直的海，往下捲就是下潛：海面（小船是造景、燈塔是圖鑑）→ 這週的缸、今晚的飼料 → 淺海的日常缸 → 岩石區的固定缸 → 儲蓄深海 → 最底下的月結。
 // 這裡只管排版，數字和規則都沿用原本的。新加的東西都不會動；會動的只有缸裡的魚（TankView 自己管，減少動態時不游）。
 
 /// 整張海。放在水族館頁的 ScrollView 裡。
@@ -20,15 +20,20 @@ struct AquariumMap: View {
     let onOpen: (SpecialTank) -> Void
     /// 去看昨晚誰來過。
     let onReveal: () -> Void
+    /// 這週的缸按了鈕：喊價、改喊、揭曉。
+    let onBid: (BidSheetKind) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             MapSurface()
-            NightCard(onReveal: onReveal)
-                .padding(.horizontal, Gap.screenMargin)
-                .padding(.top, Gap.group)
-                .frame(maxWidth: .infinity)
-                .background(Theme.mapSea)
+            VStack(spacing: Gap.section) {
+                BidTankCard(onOpen: onBid)
+                NightCard(onReveal: onReveal)
+            }
+            .padding(.horizontal, Gap.screenMargin)
+            .padding(.top, Gap.group)
+            .frame(maxWidth: .infinity)
+            .background(Theme.mapSea)
             shallow
             MapFixedSection(onOpen: { onOpen(.fixed) })
             MapDeepSection(depth: depth, onOpen: { onOpen(.deep) })

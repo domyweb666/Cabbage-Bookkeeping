@@ -170,13 +170,22 @@ public enum AquariumNight {
         guard let fish = guest.fish.flatMap(Fish.named) else {
             return NightReveal(guest: guest, fish: nil, times: 0, movedIn: false)
         }
-        var visit = state.visits[fish.id] ?? FishVisit(times: 0, first: guest.night, last: guest.night)
+        let visit = record(fish, on: guest.night, state: &state, params: params)
+        return NightReveal(guest: guest, fish: fish, times: visit.times, movedIn: visit.movedIn)
+    }
+
+    /// 記一次「來過」：次數加一，來滿 params.homeAt 次就住下來。每週喊價的寄居蟹也走這裡。
+    /// 回傳連這次一共來過幾次、是不是這次住下來的。
+    static func record(
+        _ fish: Fish, on day: String, state: inout AquariumState, params: AquariumParams = .standard
+    ) -> (times: Int, movedIn: Bool) {
+        var visit = state.visits[fish.id] ?? FishVisit(times: 0, first: day, last: day)
         visit.times += 1
-        visit.last = max(visit.last, guest.night)
+        visit.last = max(visit.last, day)
         state.visits[fish.id] = visit
         let movedIn = visit.times >= params.homeAt && !state.livesHere(fish)
-        if movedIn { state.settled[fish.id] = guest.night }
-        return NightReveal(guest: guest, fish: fish, times: visit.times, movedIn: movedIn)
+        if movedIn { state.settled[fish.id] = day }
+        return (visit.times, movedIn)
     }
 
     // MARK: - 誰來、補哪一條

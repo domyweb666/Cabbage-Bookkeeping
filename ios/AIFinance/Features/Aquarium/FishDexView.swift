@@ -2,7 +2,7 @@ import FinanceCore
 import SwiftUI
 
 /// 圖鑑（白菜水族館，多米 2026-12-20；2026-12-22 改成晚上放飼料的玩法）：上面一行見過幾種，記帳小魚另開一頁，
-/// 下面照缸分三區的格子，一排三條（字放很大時兩條）。還沒來過的是灰色剪影，點一格看牠喜歡什麼。
+/// 下面照缸分三區的格子，一排三條（字放很大時兩條），最後一區是喊價來的魚（BidDexSection）。還沒來過的是灰色剪影，點一格看牠喜歡什麼。
 /// 從水族館頁推進來。版面照成就頁（AchievementsView）。
 struct FishDexView: View {
     @Environment(LedgerModel.self) private var model
@@ -27,6 +27,7 @@ struct FishDexView: View {
                 ForEach(Fish.Tank.allCases, id: \.self) { tank in
                     section(tank, night: night)
                 }
+                BidDexSection(columns: columns)
             }
             .padding(Gap.screenMargin)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,17 +84,7 @@ struct FishDexView: View {
         let items = Fish.of(tank)
         let met = items.filter { state.hasMet($0) }.count
         return VStack(alignment: .leading, spacing: Gap.item) {
-            HStack(alignment: .firstTextBaseline, spacing: Gap.item) {
-                Text(Words.AquariumDex.tankTitle(tank))
-                    .font(Typo.title3.font)
-                    .foregroundStyle(Theme.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: Gap.item)
-                Text(Words.AquariumDex.metScore(met, of: items.count))
-                    .font(Typo.footnote.font.monospacedDigit())
-                    .foregroundStyle(Theme.secondaryText)
-            }
+            DexSectionHead(title: Words.AquariumDex.tankTitle(tank), met: met, total: items.count)
             LazyVGrid(columns: columns, spacing: Gap.cardPad) {
                 ForEach(items) { fish in
                     cell(fish, night: night)

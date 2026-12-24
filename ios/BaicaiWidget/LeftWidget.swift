@@ -133,7 +133,7 @@ struct AddPill: View {
         if renderingMode == .fullColor {
             label
                 .foregroundStyle(Theme.onAccent)
-                .background(Theme.accent, in: Capsule())
+                .background(Theme.accentFill, in: Capsule())
         } else {
             label
                 .widgetAccentable()
@@ -200,5 +200,5 @@ enum WidgetWords {
     static let name = "還能花多少"
     static let about = "看這個月還能花多少，點一下就記一筆。"
     static let add = "記一筆"
-    static let openApp = "打開白菜看"
+    static let openApp = "打開記帳水族館看"
 }

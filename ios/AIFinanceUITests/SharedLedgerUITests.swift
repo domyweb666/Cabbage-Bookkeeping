@@ -66,7 +66,7 @@ final class SharedLedgerUITests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 30))
         home.tap()
         for _ in 0..<3 where !app.buttons["menuButton"].isHittable {
-            app.navigationBars.buttons.firstMatch.tap()
+            app.backButton.tap()
             _ = app.buttons["menuButton"].waitForExistence(timeout: 3)
         }
         XCTAssertTrue(text("全聯").waitForExistence(timeout: 30))

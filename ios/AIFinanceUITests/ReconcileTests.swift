@@ -17,6 +17,7 @@ final class ReconcileTests: XCTestCase {
         app = XCUIApplication()
         // 水族館在畫面測試預設不出現，要看珍珠和設定頁的開關帶 -aquarium。
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast", "-today", "2026-11-25",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
             "-noAutoEntry",
@@ -75,7 +76,7 @@ final class ReconcileTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -100,7 +101,7 @@ final class ReconcileTests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(disappears(item), "點了選單要收起來")
     }
 

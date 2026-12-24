@@ -50,8 +50,14 @@ public struct Achievement: Identifiable, Hashable, Sendable {
     /// 累積型：沒拿到時剪影外面一圈進度環。
     public var isCumulative: Bool { goal > 1 }
 
-    /// 貼紙圖在 Assets 裡的名字。之後請人畫了放進去就會換上，沒有這張圖時畫面自己畫圖章。
+    /// 貼紙圖在 Assets 裡的名字。沒有這張圖時畫面自己畫圖章。
     public var imageName: String { "Achievement-" + id }
+
+    /// 沒拿到用灰色那張；秘密的沒拿到時一律用問號那張，不先露出圖。
+    public func stickerName(earned: Bool) -> String {
+        if earned { return imageName }
+        return (secret ? "Achievement-secret" : imageName) + "-locked"
+    }
 }
 
 extension Achievement {

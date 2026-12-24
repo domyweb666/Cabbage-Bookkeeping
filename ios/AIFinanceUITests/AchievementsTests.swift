@@ -63,7 +63,7 @@ final class AchievementsTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -85,7 +85,7 @@ final class AchievementsTests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(disappears(item), "點了選單要收起來")
     }
 
@@ -154,7 +154,7 @@ final class AchievementsTests: XCTestCase {
         // 下面三個都在最上面「記帳」那一區，先點完再往下捲。
         // 拿到的：名稱、條件、哪天拿到。
         openDetail("R03")
-        XCTAssertTrue(wait("achievementName", contains: "一籃菜"))
+        XCTAssertTrue(wait("achievementName", contains: "一大缸"))
         XCTAssertTrue(wait("achievementCondition", contains: "記了 100 筆"))
         XCTAssertTrue(wait("achievementStatus", contains: "2026/11/25 拿到"))
         settledShot("163-詳情-拿到的")
@@ -162,7 +162,7 @@ final class AchievementsTests: XCTestCase {
 
         // 累積到一半的：寫數到哪。
         openDetail("R04")
-        XCTAssertTrue(wait("achievementName", contains: "一攤菜"))
+        XCTAssertTrue(wait("achievementName", contains: "一間館"))
         XCTAssertTrue(wait("achievementStatus", contains: "244／500 筆"))
         settledShot("164-詳情-進行中")
         closeDetail()
@@ -178,7 +178,7 @@ final class AchievementsTests: XCTestCase {
         settledShot("162-成就頁-下半")
 
         // 看過了，回主畫面再打開選單，小紅點收掉。
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
         let again = achievementsRow()
         let cleared = NSPredicate(format: "NOT (label CONTAINS %@)", "有新拿到的")
         let expectation = XCTNSPredicateExpectation(predicate: cleared, object: again)

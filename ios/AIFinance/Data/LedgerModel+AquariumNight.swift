@@ -42,11 +42,12 @@ extension LedgerModel {
         return saved
     }
 
-    /// 今天沒花錢：今晚照樣有飼料。沒存成回 false。
+    /// 今天沒花錢：今晚照樣有飼料，每週喊價也算這天有記。沒存成回 false。
     func feedWithoutSpending() -> Bool {
         let day = today
         let saved = updateAquarium { state in
             _ = AquariumRules.feedWithoutSpending(&state, today: day)
+            WeeklyBidRules.markNoSpend(&state.bids, on: day)
         }
         if saved { Haptics.saved() } else { Haptics.failed() }
         return saved

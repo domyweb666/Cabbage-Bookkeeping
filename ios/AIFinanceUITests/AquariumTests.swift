@@ -19,6 +19,7 @@ final class AquariumTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast", "-today", "2026-11-25",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
             "-noAutoEntry",
@@ -88,7 +89,7 @@ final class AquariumTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -115,7 +116,7 @@ final class AquariumTests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(disappears(item), "點了選單要收起來")
     }
 
@@ -177,6 +178,9 @@ final class AquariumTests: XCTestCase {
         // 入口在海面上：小船是造景、燈塔是圖鑑，一進來就按得到。
         XCTAssertTrue(any("aquariumDecor").isHittable, "有造景入口")
         XCTAssertTrue(any("aquariumDex").isHittable, "有圖鑑入口")
+        // 這週沒喊、缸裡也沒有魚：只留一行小字，不擺空缸。
+        XCTAssertTrue(wait("bidNextWeek", contains: "下週一可以喊價"))
+        XCTAssertFalse(any("bidTank").exists, "沒有魚就不擺空缸")
         settledShot("221-水族館-上半")
 
         // 往下潛到深海。還沒有固定支出、還沒開始存錢：兩塊礁石都說要先有什麼，沒有打開的按鈕。
@@ -222,6 +226,7 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(wait("tank_month", contains: "訂了預算，缸裡才有水位"))
         XCTAssertFalse(app.buttons["aquariumMove"].isEnabled, "沒訂預算不能調缸")
         settledShot("224-水族館-沒訂預算")
+        scrollTo(any("tank_month"))
         any("tank_month").tap()
         XCTAssertTrue(any("budgetHint").waitForExistence(timeout: 30), "點那一缸要打開預算視窗")
         app.buttons["budgetCancel"].tap()
@@ -350,7 +355,7 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(any("tankInside").exists, "下面是那一缸")
         settledShot("276-缸內頁")
 
-        let named = app.navigationBars.buttons["BackButton"]
+        let named = app.buttons["BackButton"].firstMatch
         let back = named.exists ? named : app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()
@@ -457,7 +462,7 @@ final class AquariumTests: XCTestCase {
         openInside("居住")
         let huge = any("tankFish_0").frame.width
         settledShot("291-缸內頁-特大的魚與快花完")
-        let named = app.navigationBars.buttons["BackButton"]
+        let named = app.buttons["BackButton"].firstMatch
         let back = named.exists ? named : app.navigationBars.buttons.firstMatch
         back.tap()
         XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "退回水族館頁")

@@ -21,6 +21,7 @@ final class AquariumDexTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast", "-today", "2026-11-25",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
             "-noAutoEntry", "-demo", "byCategory", "-aquarium",
@@ -63,7 +64,7 @@ final class AquariumDexTests: XCTestCase {
     }
 
     private func scrollTo(_ element: XCUIElement) {
-        for _ in 0..<6 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) || isUnderBottomBar(element) {
             app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(element.exists, "捲到底還是找不到")
@@ -87,7 +88,7 @@ final class AquariumDexTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -108,7 +109,7 @@ final class AquariumDexTests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(disappears(item), "點了選單要收起來")
     }
 
@@ -139,7 +140,7 @@ final class AquariumDexTests: XCTestCase {
 
     /// 從圖鑑、造景退回水族館頁（按左上角的返回一次）。
     private func backToAquarium() {
-        let named = app.navigationBars.buttons["BackButton"]
+        let named = app.buttons["BackButton"].firstMatch
         let back = named.exists ? named : app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()

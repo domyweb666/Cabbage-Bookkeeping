@@ -145,7 +145,7 @@ struct MoveSheet: View {
         let count = AquariumRules.moves(inMonthOf: model.today, state: model.aquarium)
         return Text(Words.Aquarium.moveTip(count: count))
             .font(Typo.subheadline.font.monospacedDigit())
-            .foregroundStyle(Theme.accentStrong)
+            .foregroundStyle(Theme.onAccentSoft)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Gap.cardPad)

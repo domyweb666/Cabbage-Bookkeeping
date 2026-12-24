@@ -23,6 +23,6 @@ struct AddEntryControl: ControlWidget {
             }
         }
         .displayName("記一筆")
-        .description("打開白菜記帳，直接記一筆。")
+        .description("打開記帳水族館，直接記一筆。")
     }
 }

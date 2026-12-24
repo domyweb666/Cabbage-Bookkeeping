@@ -18,6 +18,9 @@ struct CategoryEditView: View {
     private let target: CategoryTarget
     @State private var name: String
     @State private var icon: String
+    /// 算在哪一類，拿那一類的水族館材料。nil 是都不是（拿自選材料）。
+    @State private var bidGroup: WeeklyBidGroup?
+    @AppStorage(GameLayer.storageKey) private var aquariumOn = true
     @State private var saveFailed = false
     @State private var confirmDelete = false
 
@@ -27,6 +30,7 @@ struct CategoryEditView: View {
         self.target = target
         _name = State(initialValue: target.category?.name ?? "")
         _icon = State(initialValue: target.category?.icon ?? Categories.icons[0])
+        _bidGroup = State(initialValue: target.category?.bidGroup)
     }
 
     private var categoryID: UUID? { target.category?.id }
@@ -37,6 +41,7 @@ struct CategoryEditView: View {
     /// 動過的內容不給滑掉，要走就按「取消」。
     private var isDirty: Bool {
         name != (target.category?.name ?? "") || icon != (target.category?.icon ?? Categories.icons[0])
+            || bidGroup != target.category?.bidGroup
     }
 
     private var problem: CategoryNameProblem? {
@@ -55,6 +60,11 @@ struct CategoryEditView: View {
 
     private var isCustom: Bool { categoryID.map { model.book.isCustom($0) } ?? false }
 
+    /// 內建分類本來就有，不用選。收入固定拿自選材料；水族館關著時也不出現。
+    private var showsBidGroup: Bool {
+        GameLayer.shows(aquariumOn) && target.kind == .expense && (target.category == nil || isCustom)
+    }
+
     private var isLastShown: Bool {
         guard let id = categoryID else { return false }
         return model.book.isShown(id) && model.book.shown(of: target.kind).count == 1
@@ -63,6 +73,7 @@ struct CategoryEditView: View {
     var body: some View {
         List {
             nameSection
+            if showsBidGroup { bidGroupSection }
             iconSection
             if let id = categoryID, let builtIn, model.book.isRenamed(id) { restoreSection(builtIn) }
             if isCustom { deleteSection }
@@ -119,6 +130,25 @@ struct CategoryEditView: View {
                     .foregroundStyle(Theme.secondaryText)
                     .accessibilityIdentifier("cardBillHint")
             }
+        }
+    }
+
+    /// 記在這一類時拿哪一種水族館材料。
+    private var bidGroupSection: some View {
+        Section {
+            Picker(Words.MuseumHome.categoryGroup, selection: $bidGroup) {
+                Text(Words.MuseumHome.categoryNone).tag(WeeklyBidGroup?.none)
+                ForEach(WeeklyBidGroup.allCases, id: \.self) { group in
+                    Text(Words.Bid.name(group)).tag(WeeklyBidGroup?.some(group))
+                }
+            }
+            .pickerStyle(.menu)
+            .font(Typo.body.font)
+            .accessibilityIdentifier("categoryBidGroup")
+        } footer: {
+            Text(Words.MuseumHome.categoryNote)
+                .font(Typo.footnote.font)
+                .foregroundStyle(Theme.secondaryText)
         }
     }
 
@@ -187,8 +217,12 @@ struct CategoryEditView: View {
     private func save() {
         guard problem == nil else { return }
         let saved = model.changeBook { book in
-            if let id = categoryID { return book.edit(id, name: name, icon: icon, moved: 0) }
-            return book.add(name, icon: icon, kind: target.kind, at: Date())
+            let id: UUID = categoryID ?? UUID()
+            let changed: Bool = categoryID == nil
+                ? book.add(name, icon: icon, kind: target.kind, id: id, at: Date())
+                : book.edit(id, name: name, icon: icon, moved: 0)
+            if changed, bidGroup != target.category?.bidGroup { book.setBidGroup(bidGroup, for: id) }
+            return changed
         }
         guard saved else {
             saveFailed = true

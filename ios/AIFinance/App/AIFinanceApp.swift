@@ -26,7 +26,7 @@ struct AIFinanceApp: App {
         if let demo = config.demo {
             let days = Days.local
             let today = config.today ?? days.day(of: Date())
-            try? store.save(demo.transactions(today: today, days: days))
+            if config.bidDemo == nil { try? store.save(demo.transactions(today: today, days: days)) }
             demo.budgets(today: today, days: days).forEach { try? store.save($0) }
             demo.fixed(today: today, days: days).forEach { try? store.save($0) }
             if config.aquariumPlayed {
@@ -37,6 +37,19 @@ struct AIFinanceApp: App {
                 played.reconciliations.forEach { try? store.save($0, with: nil) }
                 try? store.save(played.state)
             }
+        }
+        if let bids = config.bidDemo {
+            let days = Days.local
+            let today = config.today ?? bids.today
+            try? store.save(bids.transactions(today: today, days: days))
+            try? store.save(bids.state(today: today, days: days))
+        }
+        if let museum = config.museumDemo {
+            let content = museum.content(today: config.today ?? MuseumDemo.today, days: Days.local)
+            try? store.save(content.transactions)
+            try? store.save(content.budgets)
+            content.reconciliations.forEach { try? store.save($0, with: nil) }
+            try? store.save(content.state)
         }
         // 畫面測試互不影響：設定從頭開始，要的話連手機上的資料庫也清掉。
         if config.inMemory || config.wipe { Preferences.forget() }
@@ -61,10 +74,22 @@ struct AIFinanceApp: App {
         boot = .ready(model)
     }
 
+    private static var showsSample: Bool {
+        #if DEBUG
+        return MuseumSampleView.hall != nil
+        #else
+        return false
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
-                switch boot {
+                #if DEBUG
+                // 水族館 3D 樣張（-museumSample 0）：整個畫面換成樣張。
+                if MuseumSampleView.hall != nil { MuseumSampleView() }
+                #endif
+                if !Self.showsSample { switch boot {
                 case .ready(let model):
                     // 主畫面 B：一個主畫面就是明細，選單在左上（Features/Home/RootView.swift）。
                     RootView()
@@ -82,7 +107,7 @@ struct AIFinanceApp: App {
                 case .failed:
                     EmptyMessage(title: Words.Failure.storeTitle, message: Words.Failure.storeMessage)
                         .background(Theme.background.ignoresSafeArea())
-                }
+                } }
             }
             .onOpenURL { url in
                 // 小工具按下去的網址。認得這一個，其他不理。還在讀資料時也先記著，畫面出來就開。

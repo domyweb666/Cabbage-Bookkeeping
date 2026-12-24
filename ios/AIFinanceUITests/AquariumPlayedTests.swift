@@ -9,6 +9,7 @@ final class AquariumPlayedTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
+            "-oldAquarium",
             "-memoryStore", "-slowToast",
             "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
             "-noAutoEntry", "-demo", "byCategory", "-aquarium", "-aquariumPlayed",
@@ -75,7 +76,7 @@ final class AquariumPlayedTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -96,7 +97,7 @@ final class AquariumPlayedTests: XCTestCase {
         // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
         let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
         for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tap()
+        item.tapMenuRow()
         XCTAssertTrue(disappears(item), "點了選單要收起來")
     }
 
@@ -153,10 +154,12 @@ final class AquariumPlayedTests: XCTestCase {
         openAquarium()
         XCTAssertTrue(any("waterNote").waitForExistence(timeout: 10), "舊玩法玩過的人要看到水位換方向的說明")
         settledShot("251-水族館-水位說明與昨晚")
+        scrollTo(app.buttons["waterNoteClose"])
         app.buttons["waterNoteClose"].tap()
         XCTAssertTrue(disappears(any("waterNote")), "按知道了就收掉")
         settledShot("252-水族館-昨晚有魚來過")
 
+        scrollTo(app.buttons["nightReveal"])
         app.buttons["nightReveal"].tap()
         XCTAssertTrue(any("revealName").waitForExistence(timeout: 30), "要看得到是誰")
         XCTAssertTrue(wait("revealTimes", contains: "第一次來"), "挑還沒來過的先來")
@@ -182,12 +185,15 @@ final class AquariumPlayedTests: XCTestCase {
     func testChooseTank() {
         launch(extra: ["-today", "2026-11-25"])
         openAquarium()
+        scrollTo(app.buttons["waterNoteClose"])
         app.buttons["waterNoteClose"].tap()
+        scrollTo(app.buttons["nightReveal"])
         app.buttons["nightReveal"].tap()
         XCTAssertTrue(any("revealName").waitForExistence(timeout: 30))
         app.buttons["revealClose"].tap()
         let feed = any("aquariumFeed")
         XCTAssertTrue(feed.waitForExistence(timeout: 30))
+        scrollTo(feed)
         feed.tap()
         let traffic = app.buttons["交通缸，水剩 9%"].firstMatch
         XCTAssertTrue(traffic.waitForExistence(timeout: 10), "清單寫每一缸的水剩多少")
@@ -201,7 +207,9 @@ final class AquariumPlayedTests: XCTestCase {
     func testRevealInDark() {
         launch(extra: ["-today", "2026-11-25", "-forceDark"])
         openAquarium()
+        scrollTo(app.buttons["waterNoteClose"])
         app.buttons["waterNoteClose"].tap()
+        scrollTo(app.buttons["nightReveal"])
         app.buttons["nightReveal"].tap()
         XCTAssertTrue(any("revealName").waitForExistence(timeout: 30))
         settledShot("246-深色-揭曉")

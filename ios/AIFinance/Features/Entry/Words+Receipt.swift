@@ -23,7 +23,7 @@ extension Words {
 
     enum Camera {
         static let offTitle = "相機沒有打開"
-        static let offMessage = "到設定打開白菜記帳的相機，就能拍收據和掃發票。"
+        static let offMessage = "到設定打開記帳水族館的相機，就能拍收據和掃發票。"
         static let openSettings = "打開設定"
         static let missing = "這台裝置沒有相機，沒辦法掃發票。"
     }

@@ -96,7 +96,7 @@ struct ReconcileGapCard: View {
             Button(action: onRemember) {
                 Text(Words.Reconcile.remember)
                     .font(Typo.subheadline.font.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.onAccentSoft)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Gap.group)
@@ -134,7 +134,7 @@ struct ReconcileButtonLabel: View {
 }
 
 /// 對帳完成後留在視窗裡的結果：對上了（第一次是記下了）、這次的餘額；
-/// 水族館開著而且這一週第一次，多一列珍珠；儲蓄深海打開了，再多一列深度。下面一顆「好」收掉視窗。
+/// 水族館開著而且這一週第一次，多一張自選材料（舊的水族館是珍珠）；儲蓄深海打開了，再多一列深度。下面一顆「好」收掉視窗。
 struct ReconcileResult: View {
     let outcome: ReconcileOutcome
     let onClose: () -> Void
@@ -145,6 +145,11 @@ struct ReconcileResult: View {
                 summary
                 if outcome.pearls > 0 {
                     PearlGain(pearls: outcome.pearls)
+                }
+                if outcome.materials > 0 {
+                    MuseumGainCard(
+                        count: outcome.materials, label: Words.Reconcile.earned, id: "museum-reconcile-gain"
+                    )
                 }
                 if let before = outcome.depthBefore, let after = outcome.depthAfter {
                     DepthChange(before: before, after: after)
