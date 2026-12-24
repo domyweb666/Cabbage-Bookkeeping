@@ -26,9 +26,10 @@ workflows:
           runs = [r for r in data if 'iOS' in r]
           runs.sort(key=lambda r: [int(n) for n in re.findall(r'\d+', r)], reverse=True)
           for r in runs:
-              phones = [d for d in data[r] if d['name'].startswith('iPhone') and 'SE' not in d['name']]
+              # 只挑一般手機：iPhone 17 這種，沒有就 Pro。摺疊機（iPhone Duo）的返回鍵在旁邊，測試認不得。
+              phones = [d for d in data[r] if re.match(r'iPhone \d+( Pro)?$', d['name'])]
               if phones:
-                  pick = next((d for d in phones if not any(w in d['name'] for w in ('Pro', 'Plus', 'Air'))), phones[0])
+                  pick = next((d for d in phones if 'Pro' not in d['name']), phones[0])
                   print(pick['udid'])
                   break
           PY
@@ -54,6 +55,13 @@ workflows:
           failed=0
           run() {
             slug=$1; shift
+            # 叫的時候可以用 ONLY_stickers、ONLY_looks、ONLY_flow 指定要跑的測試（空白隔開），填 skip 就不跑這份。
+            name="ONLY_$slug"; only="${!name:-}"
+            [ "$only" = skip ] && return
+            if [ -n "$only" ]; then
+              set --
+              for one in $only; do set -- "$@" "-only-testing:AIFinanceUITests/$one"; done
+            fi
             # 每段從乾淨的模擬器開始
             U=$(cat /tmp/udid)
             xcrun simctl shutdown "$U" || true
