@@ -8,7 +8,7 @@ extension VeggieConfig {
         name: "記帳水族館",
         slug: "baicai",
         // 分享列要有 Apple ID 才出現，這句現在還看不到。等多米定。
-        tagline: "按金額、點分類就記好一筆",
+        tagline: "打上多少錢，選一類，就記好了",
         appStoreID: nil,
         supportEmail: nil,
         privacyURL: nil

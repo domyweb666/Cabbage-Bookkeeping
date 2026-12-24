@@ -177,6 +177,6 @@ private struct SavingsInline: View {
 
 enum SavingsWidgetWords {
     static let name = "存錢"
-    static let about = "看存錢還差多少。中的那一種左邊是還能花。"
+    static let about = "看存錢還差多少。中的那一種，左邊會寫還能花多少。"
     static let notStarted = "打開記帳水族館開始存錢"
 }

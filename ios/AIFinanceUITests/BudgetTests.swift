@@ -5,8 +5,8 @@ import XCTest
 ///
 /// 數字從 FinanceCore 的 DemoData 來，今天固定 11/25（CategoryBudgetTests 有對過）：
 /// - steady：這個月花 23,090，預算 24,000，還能花 910。
-/// - over：一樣的紀錄，預算 20,000，超出 3,090。
-/// - byCategory：沒訂總預算，飲食 6,000（超出 670）、交通 6,000（還剩 550）、居住 9,000、購物 2,000，加起來 23,000，超出 90。
+/// - over：一樣的紀錄，預算 20,000，超過 3,090。
+/// - byCategory：沒訂總預算，飲食 6,000（超過 670）、交通 6,000（還剩 550）、居住 9,000、購物 2,000，加起來 23,000，超過 90。
 /// - fresh：這個月花 7,005，其中飲食 185、交通 5,150。
 final class BudgetTests: XCTestCase {
     private var app: XCUIApplication!
@@ -95,11 +95,11 @@ final class BudgetTests: XCTestCase {
 
     /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
     private func showTab(_ label: String) {
-        if label == "明細" { backToHome() } else { openMenu(label) }
+        if label == "紀錄" { backToHome() } else { openMenu(label) }
     }
 
     private func showLedger() {
-        showTab("明細")
+        showTab("紀錄")
         XCTAssertTrue(any("monthTotal").waitForExistence(timeout: 30))
     }
 
@@ -175,7 +175,7 @@ final class BudgetTests: XCTestCase {
     func testLedgerCardShowsWhatIsLeft() {
         launch(demo: "steady")
         showLedger()
-        XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,090"))
+        XCTAssertTrue(wait("monthTotal", contains: "這個月花了 NT$23,090"))
         XCTAssertTrue(wait("monthTotal", contains: "還能花 NT$910"))
         XCTAssertTrue(wait("monthTotal", contains: "預算 NT$24,000"))
         XCTAssertTrue(app.buttons["homeBudgetEdit"].waitForExistence(timeout: 10), "卡片上要有改預算")
@@ -187,7 +187,7 @@ final class BudgetTests: XCTestCase {
     func testOverBudgetThenCategoryBudgets() {
         launch(demo: "over")
         showLedger()
-        XCTAssertTrue(wait("monthTotal", contains: "超出 NT$3,090"), "超出時要講超出多少，不是只寫預算")
+        XCTAssertTrue(wait("monthTotal", contains: "超過 NT$3,090"), "超出時要講超出多少，不是只寫預算")
         XCTAssertTrue(wait("monthTotal", contains: "預算 NT$20,000"))
         settledShot("141-明細-預算-超出")
 
@@ -202,12 +202,12 @@ final class BudgetTests: XCTestCase {
         saveSheet()
 
         // 整個月有訂 20,000，分類加起來比較少，明細頁照整個月的算，數字不變。
-        XCTAssertTrue(wait("monthTotal", contains: "超出 NT$3,090"))
+        XCTAssertTrue(wait("monthTotal", contains: "超過 NT$3,090"))
 
         openBudgetMode()
         let food = any("categoryBudget_飲食")
         scrollTo(food)
-        XCTAssertTrue(wait("categoryBudget_飲食", contains: "超出 NT$670"))
+        XCTAssertTrue(wait("categoryBudget_飲食", contains: "超過 NT$670"))
         XCTAssertTrue(wait("categoryBudget_交通", contains: "還剩 NT$550"))
         XCTAssertTrue(app.buttons["categoryBudgetEdit"].exists, "看這個月時可以改預算")
         XCTAssertFalse(app.buttons["categoryBudgetHint"].exists, "訂了分類預算就不用再引導")
@@ -243,7 +243,7 @@ final class BudgetTests: XCTestCase {
 
         fill("飲食", "3000")
         fill("交通", "5000")
-        XCTAssertTrue(wait("budgetMonthNote", contains: "沒填就用分類加起來的 NT$8,000"))
+        XCTAssertTrue(wait("budgetMonthNote", contains: "沒寫的話，就用每一類加起來的 NT$8,000"))
         closeKeyboard()
         scrollTo(any("budgetMonthNote"))
         settledShot("145-預算視窗-只訂分類")
@@ -262,7 +262,7 @@ final class BudgetTests: XCTestCase {
         let clear = app.buttons["budgetClear"]
         scrollTo(clear)
         clear.tap()
-        let confirm = app.buttons["都清掉"]
+        let confirm = app.buttons["全部清掉"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 30), "不訂預算要先問一次")
         settledShot("147-預算視窗-不訂預算確認")
         confirm.tap()
@@ -287,18 +287,18 @@ final class BudgetTests: XCTestCase {
     func testBudgetInDark() {
         launch(demo: "byCategory", extra: ["-forceDark"])
         showLedger()
-        XCTAssertTrue(wait("monthTotal", contains: "超出 NT$90"))
+        XCTAssertTrue(wait("monthTotal", contains: "超過 NT$90"))
         settledShot("148-深色-明細-超出")
         openBudgetMode()
         scrollTo(any("categoryBudget_飲食"))
-        XCTAssertTrue(wait("categoryBudget_飲食", contains: "超出 NT$670"))
+        XCTAssertTrue(wait("categoryBudget_飲食", contains: "超過 NT$670"))
         settledShot("149-深色-分析-分類預算卡")
     }
 
     func testBudgetInLargeText() {
         launch(demo: "byCategory", extra: largeText)
         showLedger()
-        XCTAssertTrue(wait("monthTotal", contains: "超出 NT$90"))
+        XCTAssertTrue(wait("monthTotal", contains: "超過 NT$90"))
         settledShot("150-大字-明細-超出")
         openSheetFromCard()
         settledShot("151-大字-預算視窗")

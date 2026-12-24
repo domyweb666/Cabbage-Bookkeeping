@@ -25,7 +25,7 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertEqual(guest, .date)
         XCTAssertEqual(museum.tank(at: 7)?.hasShip, true, "沉船一定要放成")
         XCTAssertEqual(museum.freeShips, 0)
-        XCTAssertFalse(MuseumIncome.starHits(guest, state: museum), "招牌沒對上")
+        XCTAssertFalse(MuseumIncome.starHits(guest, state: museum), "明星沒選對")
         XCTAssertTrue(
             museum.sites.compactMap { $0 }.contains { MuseumIncome.wants(guest, tank: $0) }, "有別缸可以換"
         )

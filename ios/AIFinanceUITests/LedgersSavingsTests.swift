@@ -100,7 +100,7 @@ final class LedgersSavingsTests: XCTestCase {
 
     /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
     private func showTab(_ label: String) {
-        if label == "明細" { backToHome() } else { openMenu(label) }
+        if label == "紀錄" { backToHome() } else { openMenu(label) }
     }
 
     /// 月份、總額卡、換帳本、存錢那一條在主畫面。
@@ -117,7 +117,7 @@ final class LedgersSavingsTests: XCTestCase {
         if !app.buttons["entrySave"].waitForExistence(timeout: 10), add.exists, add.isHittable { add.tap() }
         XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
         if income {
-            app.buttons["收入"].tap()
+            app.buttons["收錢"].tap()
             XCTAssertTrue(app.buttons["category_\(category)"].waitForExistence(timeout: 10))
         }
         for key in keys { press(key) }
@@ -176,7 +176,7 @@ final class LedgersSavingsTests: XCTestCase {
         showLedger()
         XCTAssertTrue(app.buttons["ledgerChip"].waitForExistence(timeout: 30))
         XCTAssertTrue(wait("ledgerChip", contains: "旅行"))
-        XCTAssertTrue(shows("還沒有紀錄"), "新的一本是空的")
+        XCTAssertTrue(shows("還沒有記帳"), "新的一本是空的")
         XCTAssertFalse(row("飲食", "NT$188").exists)
         shot("83-新帳本-空的")
 
@@ -223,11 +223,11 @@ final class LedgersSavingsTests: XCTestCase {
         XCTAssertTrue(wait("savingsPreview", contains: "就到"))
         shot("85-開始存錢")
         app.buttons["savingsSave"].tap()
-        XCTAssertTrue(wait("savingsHeadline", contains: "記一筆收入就會開始算"))
+        XCTAssertTrue(wait("savingsHeadline", contains: "記一筆收到的錢，就會開始算"))
         shot("86-存錢頁-還沒有收入")
 
         showLedger()
-        XCTAssertTrue(wait("savingsBar", contains: "記一筆收入就會開始算"))
+        XCTAssertTrue(wait("savingsBar", contains: "記一筆收到的錢，就會開始算"))
 
         record(["5", "00", "0"], category: "薪水", income: true)
         XCTAssertTrue(wait("savingsBar", contains: "還差 NT$25,000"), "記了收入，那一條跟著變")

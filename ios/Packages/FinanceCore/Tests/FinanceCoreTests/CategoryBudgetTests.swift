@@ -205,11 +205,11 @@ final class CategoryBudgetTests: XCTestCase {
             part("飲食", 6000), part("交通", 6000), part("居住", 9000), part("購物", 2000), part("日用", 1000),
         ]
         let rows = [
-            tx(6670, "2026-11-02"),          // 超出 670
+            tx(6670, "2026-11-02"),          // 超過 670
             tx(5450, "2026-11-03", "交通"),   // 剩 550，不到一成
             tx(9000, "2026-11-01", "居住"),   // 剛好用完，剩 0
             tx(800, "2026-11-12", "購物"),    // 剩 1,200，六成
-            tx(2500, "2026-11-07", "日用"),   // 超出 1,500
+            tx(2500, "2026-11-07", "日用"),   // 超過 1,500
         ]
         let r = report(rows, budgets: budgets)
         XCTAssertEqual(r.categoryBudgets.map(\.category.name), ["日用", "飲食", "居住", "交通", "購物"])
@@ -276,9 +276,9 @@ final class CategoryBudgetTests: XCTestCase {
         // 多米截圖上的數字：本月支出 38,259、預算 20,000。
         let status = report([tx(38259, "2026-11-02")], budgets: [total(20000)]).budget
         XCTAssertNotNil(status)
-        XCTAssertEqual(status.map(AnalysisText.homeBudgetLabel), "超出")
+        XCTAssertEqual(status.map(AnalysisText.homeBudgetLabel), "超過")
         XCTAssertEqual(status.map(AnalysisText.homeBudgetAmount), 18259)
-        XCTAssertEqual(status.map(AnalysisText.homeBudget), "超出 NT$18,259")
+        XCTAssertEqual(status.map(AnalysisText.homeBudget), "超過 NT$18,259")
         XCTAssertEqual(status.map(AnalysisText.homeBudgetTotal), "預算 NT$20,000")
         XCTAssertEqual(status?.used, 38259)
 
@@ -292,15 +292,15 @@ final class CategoryBudgetTests: XCTestCase {
         let food = Categories.named("飲食")
         let over = CategoryBudgetStatus(category: food, budget: 6000, spent: 6670)
         let fine = CategoryBudgetStatus(category: food, budget: 6000, spent: 4000)
-        XCTAssertEqual(AnalysisText.categoryBudgetLeft(over), "超出 NT$670")
+        XCTAssertEqual(AnalysisText.categoryBudgetLeft(over), "超過 NT$670")
         XCTAssertEqual(AnalysisText.categoryBudgetLeft(fine), "還剩 NT$2,000")
         XCTAssertEqual(AnalysisText.categoryBudgetDetail(over), "花了 NT$6,670／預算 NT$6,000")
-        XCTAssertEqual(AnalysisText.categoryBudgetSpoken(over), "飲食，超出 NT$670，花了 NT$6,670，預算 NT$6,000")
+        XCTAssertEqual(AnalysisText.categoryBudgetSpoken(over), "飲食，超過 NT$670，花了 NT$6,670，預算 NT$6,000")
         XCTAssertEqual(AnalysisText.budgetSpent(6670), "這個月花了 NT$6,670")
         XCTAssertEqual(AnalysisText.budgetSpent(0), "這個月還沒花")
-        XCTAssertEqual(AnalysisText.budgetFromCategories(18000), "沒填就用分類加起來的 NT$18,000。")
+        XCTAssertEqual(AnalysisText.budgetFromCategories(18000), "沒寫的話，就用每一類加起來的 NT$18,000。")
         XCTAssertEqual(
-            AnalysisText.budgetBelowCategories(sum: 22000, over: 2000), "分類加起來 NT$22,000，比整個月多 NT$2,000。"
+            AnalysisText.budgetBelowCategories(sum: 22000, over: 2000), "每一類加起來 NT$22,000，比整個月多 NT$2,000。"
         )
 
         let lines = [

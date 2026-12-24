@@ -30,14 +30,14 @@ public enum AnalysisText {
     public static func comparison(_ report: MonthReport) -> String {
         switch report.comparison {
         case .empty:
-            return "還沒有支出紀錄。"
+            return "還沒有花錢的紀錄。"
         case .tooEarly:
-            return "月初先不比，\(Analysis.compareFromDay) 號開始跟平常比。"
+            return "這個月剛開始，\(Analysis.compareFromDay) 號再跟平常比。"
         case .gap:
             // 不講斷了幾天。
             return "中間有幾天沒記，先不跟平常比。"
         case .notEnough(let needed):
-            return "再有 \(needed) 個記完整的月份，就能跟平常比。"
+            return "再記好 \(needed) 個月，就能跟平常比。"
         case .ready(let range):
             let period = report.isCurrent ? "平常到 \(report.throughDay) 號" : "平常一個月"
             let usual = "\(period)是 \(money(range))。"
@@ -53,31 +53,31 @@ public enum AnalysisText {
 
     /// A3
     public static func oneOff(_ amount: Int) -> String {
-        "其中一次性 \(Money.format(amount))，比較時不算。"
+        "有 \(Money.format(amount)) 是偶爾花一次的，比的時候不算。"
     }
 
     /// A4 預算那一行。
     public static func budget(_ status: BudgetStatus) -> String {
         if let perDay = status.perDay {
-            return "預算還剩 \(Money.format(status.left))，每天 \(Money.format(perDay))。"
+            return "預算還剩 \(Money.format(status.left))，一天可以花 \(Money.format(perDay))。"
         }
         if status.spent > status.budget {
             return "預算 \(Money.format(status.budget))，多花了 \(Money.format(status.spent - status.budget))。"
         }
         if status.left < 0 {
-            return "預算 \(Money.format(status.budget))，固定支出還差 \(Money.format(-status.left))。"
+            return "預算 \(Money.format(status.budget))，固定要付的錢還差 \(Money.format(-status.left))。"
         }
         return "預算 \(Money.format(status.budget))，剩 \(Money.format(status.left))。"
     }
 
     /// A6 還能花裡面先扣掉的。
     public static func reserved(_ status: BudgetStatus) -> String? {
-        status.reserved > 0 ? "已經先留 \(Money.format(status.reserved)) 給固定支出。" : nil
+        status.reserved > 0 ? "已經先留 \(Money.format(status.reserved)) 給固定要付的錢。" : nil
     }
 
     /// A7 每年一次的那筆記了，總數跟預算對不起來時說明。
     public static func yearlyPaid(_ status: BudgetStatus) -> String? {
-        status.yearlyPaid > 0 ? "其中一年一次的 \(Money.format(status.yearlyPaid))，預算分 12 個月算。" : nil
+        status.yearlyPaid > 0 ? "有 \(Money.format(status.yearlyPaid)) 一年付一次，分成 12 個月算。" : nil
     }
 
     /// A8 補一個大概的數字。
@@ -103,7 +103,7 @@ public enum AnalysisText {
     public static func categoryAnswer(_ report: MonthReport) -> String? {
         if let seen = report.observation {
             let period = report.isCurrent ? "到 \(report.throughDay) 號" : "這個月"
-            let usual = report.isCurrent ? "平常同期" : "平常"
+            let usual = report.isCurrent ? "平常這時候" : "平常"
             return "\(seen.category.name)\(period) \(Money.format(seen.amount))，\(usual)是 \(money(seen.usual))。"
         }
         guard let top = report.categories.first else { return nil }
@@ -118,13 +118,13 @@ public enum AnalysisText {
     /// B4 分類那一列下面的小字。
     public static func usual(_ line: CategoryLine, isCurrent: Bool) -> String? {
         guard let range = line.usual else { return nil }
-        return "\(isCurrent ? "平常同期" : "平常") \(money(range))"
+        return "\(isCurrent ? "平常這時候" : "平常") \(money(range))"
     }
 
     // MARK: - 最大的幾筆（C）
 
     /// C1
-    public static let biggestTitle = "最大的三筆"
+    public static let biggestTitle = "花最多的三筆"
 
     /// C2 最大三筆佔了多少。
     public static func biggestAnswer(_ report: MonthReport) -> String {
@@ -147,12 +147,12 @@ public enum AnalysisText {
 
     /// E1
     public static func recapTitle(_ report: MonthReport) -> String {
-        "\(Days.shortMonth(of: report.month))回顧"
+        "看看 \(Days.shortMonth(of: report.month))"
     }
 
     /// E2 最多三個事實。
     public static func recapFacts(_ report: MonthReport) -> [String] {
-        var facts = ["支出 \(Money.format(report.expense))，\(report.expenseCount) 筆。"]
+        var facts = ["花了 \(Money.format(report.expense))，\(report.expenseCount) 筆。"]
         if let top = report.categories.first {
             facts.append("最多的是\(top.category.name)，\(Money.format(top.total))。")
         }
@@ -177,7 +177,7 @@ public enum AnalysisText {
     public static func posted(_ rows: [(title: String, amount: Int)]) -> String? {
         guard let first = rows.first else { return nil }
         if rows.count == 1 { return "記好了。\(first.title) \(Money.format(first.amount))" }
-        return "記好了 \(rows.count) 筆固定支出，共 \(Money.format(rows.reduce(0) { $0 + $1.amount }))"
+        return "記好了 \(rows.count) 筆固定要付的錢，共 \(Money.format(rows.reduce(0) { $0 + $1.amount }))"
     }
 
     /// F4 明細上的小字：這一筆怎麼來的。手動照實記的沒有。
@@ -216,7 +216,7 @@ public enum AnalysisText {
 
     /// 明細頁把標籤和數字分開排。
     public static func homeBudgetLabel(_ status: BudgetStatus) -> String {
-        status.isOver ? "超出" : "還能花"
+        status.isOver ? "超過" : "還能花"
     }
 
     /// 還能花多少，或超出多少。都是正的數字。
@@ -234,7 +234,7 @@ extension AnalysisText {
     public static func headline(_ report: MonthReport) -> String {
         let name = monthName(report)
         guard let range = report.comparison.range else {
-            return report.expenseCount == 0 ? "\(name)還沒有支出紀錄。" : "\(name)花了 \(Money.format(report.expense))。"
+            return report.expenseCount == 0 ? "\(name)還沒有花錢的紀錄。" : "\(name)花了 \(Money.format(report.expense))。"
         }
         if report.routine > range.high { return "\(name)比平常多 \(Money.format(report.routine - range.high))。" }
         if report.routine < range.low { return "\(name)比平常少 \(Money.format(range.low - report.routine))。" }
@@ -259,14 +259,14 @@ extension AnalysisText {
     /// I1 大字下面那一句。月份過完或沒有剩就改講預算那一句（A4）。
     public static func budgetDays(_ status: BudgetStatus) -> String {
         guard let perDay = status.perDay else { return budget(status) }
-        return "剩 \(status.daysLeft) 天，每天 \(Money.format(perDay))。"
+        return "剩 \(status.daysLeft) 天，一天可以花 \(Money.format(perDay))。"
     }
 
     /// I2 進度條下面的小字：預算、花了多少、先留多少。
     public static func budgetDetail(_ status: BudgetStatus) -> String {
         let base = "預算 \(Money.format(status.budget))，花了 \(Money.format(status.spent))"
         return status.reserved > 0
-            ? "\(base)，已經先留 \(Money.format(status.reserved)) 給固定支出。"
+            ? "\(base)，已經先留 \(Money.format(status.reserved)) 給固定要付的錢。"
             : "\(base)。"
     }
 
@@ -281,7 +281,7 @@ extension AnalysisText {
 
     /// I5 沒畫進去的。
     public static func dailyHidden(_ amount: Int) -> String? {
-        amount > 0 ? "固定支出和補的大概數字不畫，共 \(Money.format(amount))。" : nil
+        amount > 0 ? "固定要付的錢和大概補的沒有畫，共 \(Money.format(amount))。" : nil
     }
 
     // MARK: 月曆（J）
@@ -300,9 +300,9 @@ extension AnalysisText {
     public static func week(_ comparison: WeekComparison, todayName: String) -> String {
         let head = "這週到週\(todayName) \(Money.format(comparison.thisAmount))"
         let difference = comparison.thisAmount - comparison.lastAmount
-        if difference > 0 { return "\(head)，比上週同幾天多 \(Money.format(difference))。" }
-        if difference < 0 { return "\(head)，比上週同幾天少 \(Money.format(-difference))。" }
-        return "\(head)，跟上週同幾天一樣。"
+        if difference > 0 { return "\(head)，比上週這幾天多 \(Money.format(difference))。" }
+        if difference < 0 { return "\(head)，比上週這幾天少 \(Money.format(-difference))。" }
+        return "\(head)，跟上週這幾天一樣。"
     }
 
     /// J5 兩條的標籤。
@@ -314,7 +314,7 @@ extension AnalysisText {
 
     /// K1 合起來的那一塊。不叫「其他」，免得跟「其他」這個分類搞混。
     public static func restSlice(_ count: Int) -> String {
-        "其餘 \(count) 類"
+        "其他 \(count) 類"
     }
 }
 
@@ -328,7 +328,7 @@ extension AnalysisText {
 
     /// L2 分類預算那一列右邊：還剩多少，或超出多少。
     public static func categoryBudgetLeft(_ status: CategoryBudgetStatus) -> String {
-        status.isOver ? "超出 \(Money.format(-status.left))" : "還剩 \(Money.format(status.left))"
+        status.isOver ? "超過 \(Money.format(-status.left))" : "還剩 \(Money.format(status.left))"
     }
 
     /// L3 進度條下面的小字。
@@ -350,11 +350,11 @@ extension AnalysisText {
 
     /// L6 預算視窗「整個月」沒填，但有填分類時。
     public static func budgetFromCategories(_ sum: Int) -> String {
-        "沒填就用分類加起來的 \(Money.format(sum))。"
+        "沒寫的話，就用每一類加起來的 \(Money.format(sum))。"
     }
 
     /// L7 整個月填得比各類加起來少。提醒一句，不擋。
     public static func budgetBelowCategories(sum: Int, over: Int) -> String {
-        "分類加起來 \(Money.format(sum))，比整個月多 \(Money.format(over))。"
+        "每一類加起來 \(Money.format(sum))，比整個月多 \(Money.format(over))。"
     }
 }

@@ -123,7 +123,7 @@ struct SettingsView: View {
                 value.apply()
             }
             RowDivider()
-            VeggieToggleRow(icon: "iphone.radiowaves.left.and.right", title: VeggieText.haptics, isOn: $haptics)
+            VeggieToggleRow(icon: "iphone.radiowaves.left.and.right", title: Words.Settings.haptics, isOn: $haptics)
             RowDivider()
             VeggieToggleRow(icon: "bell.badge", title: UpdateNoticeText.settingsTitle, isOn: $productUpdates)
             if GameLayer.allowed {
@@ -139,7 +139,7 @@ struct SettingsView: View {
             Button {
                 export()
             } label: {
-                VeggieRow(icon: "square.and.arrow.up", title: VeggieText.exportData)
+                VeggieRow(icon: "square.and.arrow.up", title: Words.Settings.exportData)
                     .opacity(canExport ? 1 : Motion.pressOpacity / 2)
             }
             .buttonStyle(.row)
@@ -149,7 +149,7 @@ struct SettingsView: View {
             Button {
                 confirmDelete = true
             } label: {
-                VeggieRow(icon: "trash", title: VeggieText.eraseAll, destructive: true)
+                VeggieRow(icon: "trash", title: Words.Settings.eraseAll, destructive: true)
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("deleteAllButton")

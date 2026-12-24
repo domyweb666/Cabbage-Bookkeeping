@@ -171,7 +171,7 @@ final class AquariumPlayedTests: XCTestCase {
         settledShot("268-水族館-今晚的飼料")
 
         push("aquariumDex", until: "dexTotal")
-        XCTAssertTrue(wait("dexTotal", contains: "見過 4／21 種"))
+        XCTAssertTrue(wait("dexTotal", contains: "看過 4／21 種"))
         let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "\(name)，來過 1 次")).firstMatch
         scrollTo(row)
         settledShot("269-圖鑑-玩了一陣子")
@@ -259,7 +259,7 @@ final class AquariumPlayedTests: XCTestCase {
     /// 儲蓄深海打開了：對完帳的結果多一列「25% → 72%」。
     func testReconcileShowsDepth() {
         launch(extra: ["-today", "2026-11-25"])
-        openMenu("對帳")
+        openMenu("錢對不對")
         let field = app.textFields["reconcileBalance"]
         XCTAssertTrue(field.waitForExistence(timeout: 30))
         field.tap()

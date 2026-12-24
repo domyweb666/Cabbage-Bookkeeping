@@ -13,14 +13,14 @@ import FinanceCore
 
 extension Words {
     enum Reconcile {
-        static let title = "對帳"
-        static let intro = "打開銀行 app 看一眼餘額，輸入這裡就好"
+        static let title = "錢對不對"
+        static let intro = "打開銀行 app，看看還剩多少錢，把數字打在這裡"
         /// 輸入格上面的小標；結果畫面的餘額上面也用這個。
-        static let balance = "現在的餘額"
+        static let balance = "現在還剩多少錢"
         /// 輸入格還沒填的時候裡面的灰字。
-        static let balancePrompt = "輸入餘額"
+        static let balancePrompt = "打上數字"
         static let expected = "記帳水族館算出來的"
-        static let difference = "差額"
+        static let difference = "差多少"
         static let matched = "對上了"
 
         static func missing(_ amount: Int) -> String { "少了 \(Money.format(amount))" }
@@ -40,7 +40,7 @@ extension Words {
 
         static func missingTitle(_ amount: Int) -> String { "這 \(Money.grouped(amount)) 元可能是忘了記的" }
         static let missingBody = "補一筆「其他」就對上了。"
-        static func extraTitle(_ amount: Int) -> String { "多了 \(Money.format(amount))，可能有收入忘了記" }
+        static func extraTitle(_ amount: Int) -> String { "多了 \(Money.format(amount))，可能有收到的錢忘了記" }
         static let extraBody = "補一筆「其他收入」就對上了。"
         /// 收掉對帳，打開記一筆，讓人自己把忘記的那筆記回來。
         static let remember = "我想起來了，自己補記"
@@ -48,17 +48,17 @@ extension Words {
         // 最下面的主要按鈕。
 
         static let saveFirst = "記下這個數字"
-        static let finish = "完成對帳"
-        static let fixMissing = "補一筆其他並完成對帳"
-        static let fixExtra = "補一筆其他收入並完成對帳"
+        static let finish = "對好了"
+        static let fixMissing = "補一筆「其他」，對好了"
+        static let fixExtra = "補一筆「其他收入」，對好了"
 
         /// 補差額那一筆的備註。明細上那一列的標題就是這個。
-        static let adjustmentNote = "對帳差額"
+        static let adjustmentNote = "對錢時補的"
 
         // 完成之後留在視窗裡的結果。
 
         /// 珍珠那一列上面的小字。
-        static let earned = "對帳後拿到"
+        static let earned = "對完拿到"
         /// 深度那一列：「儲蓄深海」「38% → 39%」。
         static let depth = "儲蓄深海"
         static func depthChange(from before: Int, to after: Int) -> String {
@@ -68,7 +68,7 @@ extension Words {
             before == after ? "\(depth)，\(after)%" : "\(depth)，從 \(before)% 到 \(after)%"
         }
         static let savedFirst = "記下了"
-        static let firstNext = "下次打開就能對了。"
+        static let firstNext = "下次打開，就能看錢對不對。"
 
         static func fixedMissing(_ amount: Int) -> String { "補了一筆「其他」\(Money.format(amount))。" }
         static func fixedExtra(_ amount: Int) -> String { "補了一筆「其他收入」\(Money.format(amount))。" }

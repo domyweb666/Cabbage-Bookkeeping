@@ -102,7 +102,7 @@ final class SharedLedgerUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 30))
         name.tap()
         name.typeText("Trip")
-        app.buttons["建立帳本"].firstMatch.tap()
+        app.buttons["加這一本"].firstMatch.tap()
         XCTAssertTrue(any("ledgerRow_Trip").waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["ledgerShare_Trip"].exists)
     }

@@ -12,8 +12,8 @@ extension Words {
         static func photo(_ number: Int) -> String { "收據照片 \(number)" }
         static let viewTitle = "收據照片"
         static let delete = "刪除"
-        static let deleteTitle = "刪除這張照片？"
-        static let deleteConfirm = "刪除照片"
+        static let deleteTitle = "要刪掉這張照片嗎？"
+        static let deleteConfirm = "刪掉照片"
         static let failedTitle = "照片沒有存成"
         static let failedMessage = "紀錄沒有變。手機空間可能不夠，清出空間後再試一次。"
         static let loadFailedTitle = "照片讀不出來"
@@ -23,14 +23,14 @@ extension Words {
 
     enum Camera {
         static let offTitle = "相機沒有打開"
-        static let offMessage = "到設定打開記帳水族館的相機，就能拍收據和掃發票。"
+        static let offMessage = "到手機的設定，讓記帳水族館用相機，就能拍收據和掃發票。"
         static let openSettings = "打開設定"
-        static let missing = "這台裝置沒有相機，沒辦法掃發票。"
+        static let missing = "這台沒有相機，不能掃發票。"
     }
 
     enum Invoice {
         static let scan = "掃發票"
-        static let hint = "對準發票左邊的 QR 碼"
+        static let hint = "對準發票左邊那個黑白方塊"
         static let seenTitle = "這張發票記過了"
         /// 哪一天、多少錢，認得出是哪一張。
         static func seenMessage(_ invoice: InvoiceQR) -> String {

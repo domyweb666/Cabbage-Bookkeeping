@@ -19,7 +19,7 @@ extension Words {
     enum Aquarium {
         static let title = "水族館"
         /// 設定頁「一般」那一區下面的一句：關掉會怎樣。
-        static let settingsNote = "水族館關掉後，記帳、預算、分析都照舊。"
+        static let settingsNote = "關掉水族館，還是可以記帳、訂預算、看分析。"
         static let pearls = "珍珠"
 
         /// 「+5」：這次拿到幾顆、幾份。

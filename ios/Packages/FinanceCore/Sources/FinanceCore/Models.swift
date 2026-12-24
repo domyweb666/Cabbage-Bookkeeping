@@ -6,7 +6,7 @@ public enum TxType: String, Codable, CaseIterable, Sendable {
     case expense
     case income
 
-    public var label: String { self == .expense ? "支出" : "收入" }
+    public var label: String { self == .expense ? "花錢" : "收錢" }
 }
 
 /// 一筆紀錄被改之前的樣子。修改不覆蓋掉原值。

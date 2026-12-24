@@ -233,7 +233,7 @@ final class AnalysisTests: XCTestCase {
         XCTAssertEqual(seen?.count, 25)
         XCTAssertEqual(
             AnalysisText.categoryAnswer(report(baseline + high)),
-            "飲食到 25 號 NT$5,000，平常同期是 NT$2,500 到 3,000。"
+            "飲食到 25 號 NT$5,000，平常這時候是 NT$2,500 到 3,000。"
         )
 
         // 超出不到三成。
@@ -257,15 +257,15 @@ final class AnalysisTests: XCTestCase {
         XCTAssertEqual(r.budget?.left, 4200)
         XCTAssertEqual(r.budget?.daysLeft, 6, "25 號到 30 號，今天也算")
         XCTAssertEqual(r.budget?.perDay, 700)
-        XCTAssertEqual(AnalysisText.budget(r.budget!), "預算還剩 NT$4,200，每天 NT$700。")
+        XCTAssertEqual(AnalysisText.budget(r.budget!), "預算還剩 NT$4,200，一天可以花 NT$700。")
         XCTAssertEqual(AnalysisText.homeBudget(r.budget!), "還能花 NT$4,200")
 
         let over = report([tx(21000, "2026-11-01")], budgets: [budget])
         XCTAssertNil(over.budget?.perDay)
         XCTAssertEqual(AnalysisText.budget(over.budget!), "預算 NT$20,000，多花了 NT$1,000。")
         // 超出時直接講超出多少（多米 2026-12-15），不再改顯示預算金額。
-        XCTAssertEqual(AnalysisText.homeBudget(over.budget!), "超出 NT$1,000")
-        XCTAssertEqual(AnalysisText.homeBudgetLabel(over.budget!), "超出")
+        XCTAssertEqual(AnalysisText.homeBudget(over.budget!), "超過 NT$1,000")
+        XCTAssertEqual(AnalysisText.homeBudgetLabel(over.budget!), "超過")
         XCTAssertEqual(AnalysisText.homeBudgetAmount(over.budget!), 1000)
         XCTAssertNil(report([tx(1, "2026-10-01")], month: "2026-10", budgets: [budget]).budget, "訂之前的月份沒有預算")
     }
@@ -370,7 +370,7 @@ final class AnalysisTextTests: XCTestCase {
         let rows = DemoData.steady.transactions(today: "2026-11-25", days: days)
         let r = report(rows, month: "2026-10", today: "2026-11-03")
         XCTAssertLessThanOrEqual(AnalysisText.recapFacts(r).count, 3)
-        XCTAssertEqual(AnalysisText.recapTitle(r), "10 月回顧")
+        XCTAssertEqual(AnalysisText.recapTitle(r), "看看 10 月")
     }
 
     func testSavedLine() {

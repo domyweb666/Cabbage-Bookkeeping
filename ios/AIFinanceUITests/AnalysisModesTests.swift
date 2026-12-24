@@ -84,7 +84,7 @@ final class AnalysisModesTests: XCTestCase {
 
     /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
     private func showTab(_ label: String) {
-        if label == "明細" { backToHome() } else { openMenu(label) }
+        if label == "紀錄" { backToHome() } else { openMenu(label) }
     }
 
     /// 主畫面右上的「分析」直接推進分析頁。CI 偶爾吃掉第一下，還沒進去就再點。
@@ -144,7 +144,7 @@ final class AnalysisModesTests: XCTestCase {
         shot("76-看法-月曆-點一天")
         app.buttons["daySheetDone"].tap()
 
-        choose("圓餅")
+        choose("圓圖")
         XCTAssertTrue(wait("pieAnswer", contains: "NT$"))
         shot("73-看法-圓餅")
 
@@ -173,7 +173,7 @@ final class AnalysisModesTests: XCTestCase {
     func testPieLargeText() {
         launch(demo: "steady", extra: largeText)
         openAnalysis()
-        choose("圓餅")
+        choose("圓圖")
         XCTAssertTrue(any("pieAnswer").waitForExistence(timeout: 30))
         shot("75-看法-圓餅-大字")
     }

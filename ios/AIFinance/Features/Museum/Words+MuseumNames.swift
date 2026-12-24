@@ -19,7 +19,7 @@ extension Words {
             case .ride?: "礁石"
             case .fun?: "珊瑚"
             case .shop?: "貝殼"
-            case nil: "自選材料"
+            case nil: "萬用材料"
             }
         }
 
@@ -33,7 +33,7 @@ extension Words {
             }
         }
 
-        private static let halls = ["淺海館", "珊瑚館", "洄游館", "夜行館", "深海館"]
+        private static let halls = ["淺海館", "珊瑚館", "大洋館", "夜晚館", "深海館"]
 
         /// 第幾個館，0 是淺海館。
         static func hall(_ index: Int) -> String {
@@ -52,7 +52,7 @@ extension Words {
         static func guest(_ guest: MuseumGuest) -> String {
             switch guest {
             case .school: "校外教學"
-            case .photo: "攝影社"
+            case .photo: "拍照社"
             case .date: "約會的人"
             }
         }

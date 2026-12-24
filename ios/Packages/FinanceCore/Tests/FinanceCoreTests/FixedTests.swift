@@ -140,7 +140,7 @@ final class LeftToSpendTests: XCTestCase {
         XCTAssertEqual(status?.pending, 12000)
         XCTAssertEqual(status?.yearlyShare, 2000)
         XCTAssertEqual(status?.left, 9500)
-        XCTAssertEqual(status.flatMap(AnalysisText.reserved), "已經先留 NT$14,000 給固定支出。")
+        XCTAssertEqual(status.flatMap(AnalysisText.reserved), "已經先留 NT$14,000 給固定要付的錢。")
     }
 
     func testLeftDoesNotJumpWhenTheRentIsRecorded() {
@@ -159,7 +159,7 @@ final class LeftToSpendTests: XCTestCase {
         let r = report(rows, budget: 30000, fixed: [car])
         XCTAssertEqual(r.expense, 30500, "總額照實算")
         XCTAssertEqual(r.budget?.left, 21500)
-        XCTAssertEqual(r.budget.flatMap(AnalysisText.yearlyPaid), "其中一年一次的 NT$24,000，預算分 12 個月算。")
+        XCTAssertEqual(r.budget.flatMap(AnalysisText.yearlyPaid), "有 NT$24,000 一年付一次，分成 12 個月算。")
     }
 
     func testShareRoundsUpAndFollowsThePastAmount() {
@@ -182,8 +182,8 @@ final class LeftToSpendTests: XCTestCase {
     func testWordsWhenTheReservedPartIsTooMuch() {
         let rent = item(12000, .monthly(day: 28), from: "2026-11-01")
         let status = report([tx(9000, "2026-11-01")], budget: 20000, fixed: [rent]).budget
-        XCTAssertEqual(status.map(AnalysisText.budget), "預算 NT$20,000，固定支出還差 NT$1,000。")
-        XCTAssertEqual(status.map(AnalysisText.homeBudget), "超出 NT$1,000")
+        XCTAssertEqual(status.map(AnalysisText.budget), "預算 NT$20,000，固定要付的錢還差 NT$1,000。")
+        XCTAssertEqual(status.map(AnalysisText.homeBudget), "超過 NT$1,000")
     }
 
     func testPastMonthHasNothingPending() {
@@ -317,7 +317,7 @@ final class EstimateTests: XCTestCase {
         XCTAssertEqual(AnalysisText.estimateTitle(gap), "11/4 到 11/16 大概花了多少")
         XCTAssertEqual(AnalysisText.nextDue("2026-12-05"), "下一次記在 2026 年 12 月 5 日。")
         XCTAssertEqual(AnalysisText.posted([("房租", 12000)]), "記好了。房租 NT$12,000")
-        XCTAssertEqual(AnalysisText.posted([("房租", 12000), ("網路", 699)]), "記好了 2 筆固定支出，共 NT$12,699")
+        XCTAssertEqual(AnalysisText.posted([("房租", 12000), ("網路", 699)]), "記好了 2 筆固定要付的錢，共 NT$12,699")
     }
 }
 
@@ -362,7 +362,7 @@ final class WidgetSnapshotTests: XCTestCase {
         fields.note = "秘密"
         let row = Txn(fields: fields, createdAt: epoch, timeZone: "Asia/Taipei")
         let snapshot = WidgetSnapshot(today: "2026-11-03", transactions: [row], budgets: [], fixed: [rent])
-        XCTAssertEqual(snapshot.figures(today: "2026-11-03", days: days).label, "本月支出")
+        XCTAssertEqual(snapshot.figures(today: "2026-11-03", days: days).label, "這個月花了")
         let json = try XCTUnwrap(String(data: JSONEncoder().encode(snapshot), encoding: .utf8))
         XCTAssertFalse(json.contains("秘密"))
         XCTAssertFalse(json.contains("房租"))

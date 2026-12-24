@@ -95,7 +95,7 @@ final class AquariumFeelTests: XCTestCase {
             XCTAssertTrue(wait("homeTanks", contains: name), "\(name)有訂預算，要有一缸")
         }
         XCTAssertTrue(wait("homeTanks", contains: "退潮了"))
-        XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,090"))
+        XCTAssertTrue(wait("monthTotal", contains: "這個月花了 NT$23,090"))
         settledShot("255-主畫面小魚缸")
 
         openEntry()
@@ -106,7 +106,7 @@ final class AquariumFeelTests: XCTestCase {
         settledShot("256-記一筆-亮出缸的顏色")
         saveEntry()
         XCTAssertTrue(row("飲食", "NT$377").waitForExistence(timeout: 10), "剛記的那一筆要在清單裡")
-        XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,467"))
+        XCTAssertTrue(wait("monthTotal", contains: "這個月花了 NT$23,467"))
         XCTAssertTrue(any("homeTanks").exists, "記完小魚缸還在")
         XCTAssertTrue(app.buttons["undoButton"].firstMatch.waitForExistence(timeout: 10), "記下後照樣可以復原")
         settledShot("257-小魚缸-記下之後")
@@ -116,9 +116,9 @@ final class AquariumFeelTests: XCTestCase {
         // 滑得不夠遠只會露出「刪除」，那就再點它；滑到底就直接刪了。
         let delete = app.buttons["刪除"].firstMatch
         if delete.waitForExistence(timeout: 3) { delete.tap() }
-        XCTAssertTrue(wait("toastText", contains: "已刪除「飲食」"), "刪掉當下就有提示")
+        XCTAssertTrue(wait("toastText", contains: "「飲食」刪掉了"), "刪掉當下就有提示")
         XCTAssertTrue(disappears(row("飲食", "NT$377")), "那一列揉完要不見")
-        XCTAssertTrue(wait("monthTotal", contains: "本月支出 NT$23,090"))
+        XCTAssertTrue(wait("monthTotal", contains: "這個月花了 NT$23,090"))
         XCTAssertTrue(any("homeTanks").exists, "刪完小魚缸還在")
     }
 
@@ -146,7 +146,7 @@ final class AquariumFeelTests: XCTestCase {
         press("1", "00", "0")
         app.buttons["category_飲食"].tap()
         saveEntry()
-        XCTAssertTrue(wait("monthTotal", contains: "超出 NT$90"))
+        XCTAssertTrue(wait("monthTotal", contains: "超過 NT$90"))
         XCTAssertTrue(wait("homeTanks", contains: "退潮了"))
         XCTAssertTrue(app.buttons["homeBudgetEdit"].isHittable, "「改預算」照樣按得到")
         settledShot("259-小魚缸-只訂總預算")
@@ -164,7 +164,7 @@ final class AquariumFeelTests: XCTestCase {
     /// 水族館關著：沒有小魚缸，記一筆照舊。
     func testNoTanksWhenAquariumIsOff() {
         launch(demo: "byCategory", extra: [])
-        XCTAssertTrue(wait("monthTotal", contains: "超出 NT$90"))
+        XCTAssertTrue(wait("monthTotal", contains: "超過 NT$90"))
         XCTAssertFalse(any("homeTanks").exists, "沒帶 -aquarium 就沒有小魚缸")
         openEntry()
         press("3", "7", "7")

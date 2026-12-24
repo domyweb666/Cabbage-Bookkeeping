@@ -114,7 +114,7 @@ final class UpdateNoticeTests: XCTestCase {
         XCTAssertFalse(any("updatePromptTitle").exists)
 
         openSettings()
-        let toggle = app.switches["產品更新"].firstMatch
+        let toggle = app.switches["新版本提醒"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 30), "一般那一區要有「產品更新」")
         XCTAssertEqual(toggle.value as? String, "1", "預設開著")
         shot("191-設定-產品更新")

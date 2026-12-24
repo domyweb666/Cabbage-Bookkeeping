@@ -19,7 +19,7 @@ extension Words {
 
         // 月結視窗。
 
-        static let closeTitle = "月結"
+        static let closeTitle = "上個月花了多少"
         static let tanks = "每一缸花了多少"
         static let release = "把這個月的魚放回大海"
         /// 有好幾本帳的時候，寫下面是哪一本的缸。
@@ -40,7 +40,7 @@ extension Words {
         /// 缸下面那一句：有沒有花超過。
         static func result(_ tank: TankStatus) -> String {
             guard tank.hasBudget else { return "沒有訂預算" }
-            if tank.left < 0 { return "花超過了，超出 \(Money.grouped(-tank.left))" }
+            if tank.left < 0 { return "花超過了，多花 \(Money.grouped(-tank.left))" }
             return "沒有花超過，還剩 \(Money.grouped(tank.left))"
         }
 
@@ -57,7 +57,7 @@ extension Words {
         static let released = "魚都回到大海了"
         /// 「11 月的紀錄都還在。」
         static func kept(_ month: String) -> String { "\(Days.shortMonth(of: month))的紀錄都還在。" }
-        static let earned = "月結拿到"
+        static let earned = "看完拿到"
         static let saveFailed = "什麼都沒有變。手機空間可能不夠，清出空間後再按一次。"
     }
 }

@@ -91,7 +91,7 @@ final class AchievementsTests: XCTestCase {
 
     /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
     private func showTab(_ label: String) {
-        if label == "明細" { backToHome() } else { openMenu(label) }
+        if label == "紀錄" { backToHome() } else { openMenu(label) }
     }
 
     /// 選單裡「成就」那一列（設定頁那列 2026-12-22 拿掉了）。選單還沒開就先打開；大字時可能在畫面外，先捲到按得到。
@@ -206,7 +206,7 @@ final class AchievementsTests: XCTestCase {
 
         let banner = app.buttons["achievementBanner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 30), "視窗收了之後橫幅要出來")
-        XCTAssertTrue(wait("achievementBanner", contains: "另起一本"))
+        XCTAssertTrue(wait("achievementBanner", contains: "再開一本"))
         XCTAssertFalse(app.textFields["ledgerName"].exists, "橫幅出來時新增帳本的視窗已經收了")
         settledShot("166-橫幅")
 

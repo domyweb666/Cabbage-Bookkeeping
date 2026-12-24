@@ -6,7 +6,7 @@ extension Words {
     enum Home {
         static let menu = "選單"
         static let closeMenu = "關掉選單"
-        static let menuHint = "明細、分析、預算、成就和設定都在這裡"
+        static let menuHint = "紀錄、分析、預算、成就和設定都在這裡"
         static let analysisHint = "看這個月花在哪裡"
         static let budget = "預算"
 

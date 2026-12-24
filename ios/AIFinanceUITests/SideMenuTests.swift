@@ -73,7 +73,7 @@ final class SideMenuTests: XCTestCase {
     /// 打開左上選單，等「明細」那一列出來。CI 的模擬器偶爾吃掉第一下，沒出來就再點，最多三次。
     private func openMenu() {
         backToHome()
-        let first = app.buttons["menu_明細"]
+        let first = app.buttons["menu_紀錄"]
         for _ in 0..<3 {
             menuButton.tap()
             if first.waitForExistence(timeout: 5) { break }
@@ -101,19 +101,19 @@ final class SideMenuTests: XCTestCase {
         XCTAssertTrue(app.buttons["分析"].exists, "右上分析念得出「分析」")
 
         openMenu()
-        for label in ["分析", "預算", "成就", "固定支出", "常用分類", "存錢", "設定"] {
+        for label in ["分析", "預算", "成就", "固定要付的錢", "常用分類", "存錢", "設定"] {
             XCTAssertTrue(app.buttons["menu_\(label)"].exists, "選單裡要有「\(label)」")
         }
         XCTAssertTrue(wait("menu_成就", contains: "／"), "成就右邊寫拿到幾個")
         let budget = app.buttons["menu_預算"].label
-        XCTAssertTrue(budget.contains("還能花") || budget.contains("超出"), "有訂預算時，預算右邊寫還能花或超出多少")
+        XCTAssertTrue(budget.contains("還能花") || budget.contains("超過"), "有訂預算時，預算右邊寫還能花或超出多少")
         let spent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "月花了")).firstMatch
         XCTAssertTrue(spent.exists, "選單最上面寫這個月花了多少")
         settledShot("173-選單-打開")
 
         // 明細就是主畫面：選單收起來而已。
-        app.buttons["menu_明細"].tapMenuRow()
-        XCTAssertTrue(disappears(app.buttons["menu_明細"]), "點明細選單要收起來")
+        app.buttons["menu_紀錄"].tapMenuRow()
+        XCTAssertTrue(disappears(app.buttons["menu_紀錄"]), "點明細選單要收起來")
         XCTAssertTrue(app.buttons["monthTitle"].waitForExistence(timeout: 10))
         XCTAssertTrue(menuButton.isHittable, "還在主畫面")
 
@@ -134,7 +134,7 @@ final class SideMenuTests: XCTestCase {
         settledShot("176-選單-成就")
         backToHome()
 
-        pick("固定支出")
+        pick("固定要付的錢")
         XCTAssertTrue(app.buttons["fixedAdd"].waitForExistence(timeout: 30), "選單點固定支出要到固定支出頁")
         settledShot("177-選單-固定支出")
         backToHome()
@@ -170,7 +170,7 @@ final class SideMenuTests: XCTestCase {
         let entry = app.buttons["entryButton"]
         XCTAssertFalse(entry.exists && entry.isHittable, "選單開著，後面的記一筆按不到")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertTrue(disappears(app.buttons["menu_明細"]), "點暗幕要收起選單")
+        XCTAssertTrue(disappears(app.buttons["menu_紀錄"]), "點暗幕要收起選單")
         XCTAssertTrue(menuButton.waitForExistence(timeout: 10))
         XCTAssertTrue(menuButton.isHittable, "收起來後停在主畫面")
     }
@@ -194,7 +194,7 @@ final class SideMenuTests: XCTestCase {
         // 字很大時選單放不下，捲得到最下面的設定。
         let settings = app.buttons["menu_設定"]
         for _ in 0..<4 where !(settings.exists && settings.isHittable) {
-            app.buttons["menu_明細"].swipeUp(velocity: .slow)
+            app.buttons["menu_紀錄"].swipeUp(velocity: .slow)
         }
         XCTAssertTrue(settings.isHittable, "大字時也點得到設定")
         settledShot("185-大字-選單-捲到底")

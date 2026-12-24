@@ -22,7 +22,7 @@ public enum CSVExport {
             .map { t -> String in
                 let columns: [String] = [
                     t.occurredOn,
-                    t.type.label,
+                    t.type == .expense ? "支出" : "收入", // 檔案裡的字不跟畫面改，以前存的檔才對得起來。
                     String(t.amount),
                     book.category(of: t).name,
                     t.note,
