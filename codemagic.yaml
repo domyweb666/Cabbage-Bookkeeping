@@ -90,3 +90,45 @@ workflows:
       - ios/screenshots-*.zip
       - ios/build.log
       - ios/test-*.log
+
+  # GitHub 排不到時先確認編得過：套件測試、編譯，加上 ONLY 指定的那支（預設同意框）。步驟照 .github/workflows/ci.yml
+  ios-check:
+    name: 套件測試、編譯、指定的測試
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: "26.3"
+      vars:
+        ONLY: "AIFinanceUITests/SupportChatConsentTests"
+        SIMULATOR: "platform=iOS Simulator,name=iPhone 17"
+    scripts:
+      - name: 套件測試
+        script: |
+          set -e
+          swift test --package-path ios/Packages/FinanceCore
+          swift test --package-path ios/Packages/UpdateNotice
+      - name: 產生 Xcode 專案
+        script: |
+          set -e
+          mkdir -p "$CM_BUILD_DIR/out"
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd ios && xcodegen generate
+      - name: 編譯
+        script: |
+          cd ios
+          L="$CM_BUILD_DIR/out/build.log"
+          xcodebuild build-for-testing -project AIFinance.xcodeproj -scheme AIFinance \
+            -destination "$SIMULATOR" -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > "$L" 2>&1 || true
+          grep -E "error:|TEST BUILD" "$L" | sort -u | head -100
+          grep -q "TEST BUILD SUCCEEDED" "$L"
+      - name: 跑指定的測試
+        script: |
+          cd ios
+          L="$CM_BUILD_DIR/out/test.log"
+          xcodebuild test-without-building -project AIFinance.xcodeproj -scheme AIFinance \
+            -destination "$SIMULATOR" -derivedDataPath build/DerivedData "-only-testing:$ONLY" > "$L" 2>&1 || true
+          grep -E "error:|failed|SupportChatConsent|Executed|TEST EXECUTE" "$L" | head -100
+          grep -q "TEST EXECUTE SUCCEEDED" "$L"
+    artifacts:
+      - out/*.log

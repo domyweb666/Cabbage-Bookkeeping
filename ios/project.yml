@@ -149,6 +149,8 @@ targets:
     platform: iOS
     sources:
       - path: AIFinanceUITests
+      # 支援對話的同意記錄只用 Foundation，直接編進來測（這款沒有單元測試 target）。
+      - path: AIFinance/Features/SupportChat/SupportChatConsent.swift
     dependencies:
       - target: AIFinance
     settings:

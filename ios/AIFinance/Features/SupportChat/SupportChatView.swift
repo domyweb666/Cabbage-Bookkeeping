@@ -33,10 +33,14 @@ struct SupportChatView: View {
     /// 上方的提示（沒網路、沒送出去的原因）；點一下收起，連線恢復、送成功也會收起
     @State private var notice: String?
     @State private var draft = ""
+    /// 上次打到一半的字放回來了。放回來之前不存，免得用空的蓋掉
+    @State private var draftRestored = false
     @State private var attachment: SupportChatAttachment?
     @State private var pickedItem: PhotosPickerItem?
     @State private var preparingImage = false
     @State private var viewing: SupportChatViewedImage?
+    /// 第一次傳送前的同意框
+    @State private var askingConsent = false
     /// 算「今天」「昨天」用的現在時間；每次撈到、送出時更新，開著跨過午夜也會對
     @State private var now = Date()
     @FocusState private var typing: Bool
@@ -49,6 +53,14 @@ struct SupportChatView: View {
         _ticketNo = State(initialValue: ticketNo)
         // 新的一張沒東西好撈，直接顯示說明
         _phase = State(initialValue: conversationID == nil ? .ready : .loading)
+    }
+
+    private var draftBox: SupportChatDraftBox {
+        SupportChatDraftBox(appSlug: config.appSlug)
+    }
+
+    private var consent: SupportChatConsent {
+        SupportChatConsent(appSlug: config.appSlug)
     }
 
     private var client: SupportChatClient {
@@ -90,10 +102,18 @@ struct SupportChatView: View {
             }
             .onAppear {
                 SupportChatUnread.chatIsOpen = true
+                restoreDraft()
+            }
+            .onChange(of: draft) {
+                keepDraft()
             }
             .onDisappear {
                 SupportChatUnread.chatIsOpen = false
             }
+            .modifier(SupportChatConsentAlert(asking: $askingConsent) {
+                consent.give()
+                send()
+            })
             .fullScreenCover(item: $viewing) { viewed in
                 SupportChatImageViewer(image: viewed.image)
             }
@@ -255,6 +275,27 @@ struct SupportChatView: View {
 // MARK: - 撈訊息、送訊息
 
 private extension SupportChatView {
+    /// 打開時把上次沒送出的字放回輸入框，只做一次
+    func restoreDraft() {
+        guard !draftRestored else {
+            return
+        }
+        draftRestored = true
+        let saved = draftBox.text(for: conversationID)
+        if draft.isEmpty, !saved.isEmpty {
+            draft = saved
+        }
+    }
+
+    /// 存下還沒送成功的字。delivered 是剛送成功的那一則，不算在內
+    func keepDraft(except delivered: String? = nil) {
+        guard draftRestored else {
+            return
+        }
+        let waiting = thread.outgoing.filter { $0.clientID != delivered }.map(\.text)
+        draftBox.save(SupportChatDraftBox.pending(outgoing: waiting, draft: draft), for: conversationID)
+    }
+
     /// 先撈一次，之後隔幾秒一次。task 被取消（離開畫面、app 不在前景）迴圈就停
     func poll() async {
         guard scenePhase == .active else {
@@ -279,6 +320,7 @@ private extension SupportChatView {
         do {
             let page = try await client.messages(conversationID: conversationID, after: thread.cursor)
             thread.merge(fetched: page.messages)
+            keepDraft()
             if let ticket = page.conversation {
                 ticketNo = ticket.ticketNo
             }
@@ -305,11 +347,15 @@ private extension SupportChatView {
         }
     }
 
-    /// 按下傳送：先放上畫面標「傳送中」，清掉輸入框，再送
+    /// 按下傳送：還沒同意過就先問；同意過的先放上畫面標「傳送中」，清掉輸入框，再送
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let picked = attachment
         guard !text.isEmpty || picked != nil, text.count <= SupportChatText.maxLength, !waitingForTicket else {
+            return
+        }
+        guard consent.given else {
+            askingConsent = true
             return
         }
         let item = thread.enqueue(text: text, jpeg: picked?.jpeg, preview: picked?.preview, at: Date())
@@ -329,6 +375,8 @@ private extension SupportChatView {
             let response = try await client.send(item.draft, conversationID: conversationID)
             let message = response.message
             if conversationID == nil {
+                // 之後的草稿改存在這張工單底下
+                draftBox.save("", for: nil)
                 conversationID = response.conversation.id
                 ticketNo = response.conversation.ticketNo
             }
@@ -336,6 +384,7 @@ private extension SupportChatView {
                 SupportChatImageCache.store(preview, for: path)
             }
             thread.markSent(clientID: item.clientID, as: message)
+            keepDraft(except: item.clientID)
             notice = nil
         } catch {
             thread.markFailed(clientID: item.clientID)

@@ -21,18 +21,22 @@ API 契約在官網 repo 的 `docs/支援對話-API.md`。
 | `SupportChatImages.swift` | 選圖壓成 JPEG、縮圖、帶代碼讀圖、全螢幕看圖 |
 | `SupportChatRows.swift` | 泡泡、訊息列 |
 | `SupportChatInputBar.swift` | 輸入列 |
+| `SupportChatDraftBox.swift` | 打到一半的字：每張工單各存一份 |
+| `SupportChatConsent.swift`、`SupportChatView+Consent.swift` | 第一次傳送前的同意：記在哪、框裡的字、系統 alert |
 | `SupportChatListView.swift` | 「我的回報」清單頁、清單的一列 |
 | `SupportChatView.swift` | 一張工單的對話頁 |
 
 ## 幾個規則
 
 - 裝置代碼第一次送訊息時才產生，存在 Keychain（`kSecAttrAccessibleAfterFirstUnlock`，不同步到 iCloud，不放 App Group）。還沒送過訊息的人，撈清單、撈訊息、查未讀都不連網。
+- 第一次按傳送前跳同意框，講明文字會交給 Anthropic 的 Claude 分類；沒同意就不送，也不連網。同意存在 `UserDefaults.standard`，鍵是 `supportChat.aiConsent.<app 代號>`。App Store 審查準則 5.1.2(i) 要求，搬到別款 app 不能拿掉。
 - 一個代碼可以開好幾張工單。工單清單每次都向官網撈，app 不另外存。
 - 開新工單：送第一則時不帶 `conversation_id`，官網回的 `conversation.id` 就是新的那張，之後在這頁送、撈都帶它。第一則還沒送成功前，傳送鈕按不下去，免得多開一張。
 - 第一則沒送出去，點一下重送，一樣不帶 `conversation_id`、用同一個 `client_id`，官網認得出來，不會多開一張。
 - 同一個代碼 24 小時最多開 5 張。超過時官網回 429，`message` 是寫好的中文，直接顯示在對話頁上面。
 - 送出時帶 app 版本、build、iOS 版本、機型代號、語言，沒有別的。
 - 每則訊息帶一個 `client_id`（UUID），沒送出去時點一下重送，用的是同一個。
+- 打到一半的字、沒送出去的那幾則的字，存在 `UserDefaults.standard`，鍵是 `supportChat.draft.<app 代號>.<工單 id，新的一張是 new>`。下次打開同一張會放回輸入框，送成功就清掉。附的圖不存。
 - 撈訊息的 `after` 帶上一次「撈到」的最後一則的 `created_at` 原字串，不用自己送出去拿回來的那則。
 - 撈某張的訊息時，官網把那一張記成讀過，所以只在對話頁打開時撈。清單頁每次出現（包括從對話頁返回）撈一次清單，開著時每 10 秒重撈，也可以往下拉。
 - 對話頁開著時每 3 秒撈一次（安靜 5 分鐘後 10 秒、撈失敗後 15 秒），離開畫面或 app 不在前景就停。
