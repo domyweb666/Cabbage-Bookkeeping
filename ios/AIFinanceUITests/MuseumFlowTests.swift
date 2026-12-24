@@ -313,7 +313,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         enterMuseum()
         openSite(site("人氣"), "museum-tank-close")
         tap("museum-look-open", opens: "museum-look-back")
-        XCTAssertFalse(any("museum-tank-close").exists, "看魚時視窗要收起來")
+        XCTAssertTrue(disappears("museum-tank-close"), "看魚時視窗要收起來")
         let page = try readNumber("museum-look-page")
         tap("museum-look-next") { number("museum-look-page").map { $0 != page } ?? false }
         tap("museum-look-previous") { number("museum-look-page") == page }
@@ -333,7 +333,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         XCTAssertTrue(wait("museum-dex-home", contains: "海藻林"))
         XCTAssertTrue(any("museum-dex-own").exists, "館裡有，要寫你有幾條")
         tapAway("museum-dex-close")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
         XCTAssertTrue(any("museum-tickets").waitForExistence(timeout: patience), "從圖鑑回到館")
     }
 

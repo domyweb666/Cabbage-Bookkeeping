@@ -89,7 +89,7 @@ struct MuseumView: View {
     private func page(_ state: MuseumState, size: CGSize, safe: EdgeInsets) -> some View {
         if let look {
             MuseumLookView(
-                state: state, site: look, top: safe.top, bottom: safe.bottom, isMoving: isMoving,
+                state: state, site: look, safe: safe, isMoving: isMoving,
                 onSite: { self.look = $0 }, onClose: endLook
             )
         } else {
@@ -106,6 +106,9 @@ struct MuseumView: View {
                 .accessibilityHidden(true)
             hud(state)
                 .padding(.top, safe.top)
+                // 摺疊機右邊有一條時間和鏡頭，圖鑑和材料要讓開。一般手機左右是 0。
+                .padding(.leading, safe.leading)
+                .padding(.trailing, safe.trailing)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudBottom = $0 }
                 // 不對讀屏藏起來：藏過再放出來，系統給讀屏的按鈕位置會跑掉。讀屏按了就先收視窗再做。
                 .allowsHitTesting(!showsPanel)
@@ -120,6 +123,8 @@ struct MuseumView: View {
                 .allowsHitTesting(!showsPanel)
             if showsPanel, canLook(panel, state) { lookButton(size) }
             noteView
+                .padding(.leading, safe.leading)
+                .padding(.trailing, safe.trailing)
         }
         .frame(width: size.width, height: size.height)
         .coordinateSpace(.named(MuseumSpace.page))

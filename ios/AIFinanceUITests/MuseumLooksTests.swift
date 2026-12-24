@@ -325,7 +325,7 @@ class MuseumUITestCase: XCTestCase {
     /// 慢慢往下捲到點得到為止。從這個高度拖，視窗只開一半時拖得到視窗裡面，主畫面也不會拖到最下面的「記一筆」。
     @discardableResult
     func reach(_ element: XCUIElement, _ name: String) -> XCUIElement {
-        for _ in 0..<25 {
+        for _ in 0..<60 {
             if element.exists, element.isHittable { return element }
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74))
             let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.54))
@@ -347,7 +347,7 @@ class MuseumUITestCase: XCTestCase {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
             let back = any("museum-back")
-            let bar = app.navigationBars.buttons.firstMatch
+            let bar = app.backButton
             if back.exists {
                 back.tapMenuRow()
             } else if bar.exists {
@@ -417,5 +417,13 @@ class MuseumUITestCase: XCTestCase {
         field.tap()
         field.typeText(balance)
         tap("reconcileDone", opens: "reconcileResultTitle")
+    }
+}
+
+extension XCUIApplication {
+    /// 系統的返回鍵。摺疊機放在右邊那一條，不在導覽列裡，所以先照名字找。
+    var backButton: XCUIElement {
+        let named = buttons["BackButton"].firstMatch
+        return named.exists ? named : navigationBars.buttons.firstMatch
     }
 }

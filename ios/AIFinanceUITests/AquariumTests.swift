@@ -89,7 +89,7 @@ final class AquariumTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -355,7 +355,7 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(any("tankInside").exists, "下面是那一缸")
         settledShot("276-缸內頁")
 
-        let named = app.navigationBars.buttons["BackButton"]
+        let named = app.buttons["BackButton"].firstMatch
         let back = named.exists ? named : app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()
@@ -462,7 +462,7 @@ final class AquariumTests: XCTestCase {
         openInside("居住")
         let huge = any("tankFish_0").frame.width
         settledShot("291-缸內頁-特大的魚與快花完")
-        let named = app.navigationBars.buttons["BackButton"]
+        let named = app.buttons["BackButton"].firstMatch
         let back = named.exists ? named : app.navigationBars.buttons.firstMatch
         back.tap()
         XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "退回水族館頁")

@@ -223,7 +223,8 @@ struct EntrySheet: View {
                     categories: model.book.choices(type, keeping: original?.categoryId),
                     selection: $categoryId,
                     resetKey: "\(savedCount)-\(type)",
-                    showsMaterials: materials > 0
+                    showsMaterials: materials > 0,
+                    rows: isShort ? 1 : 2
                 )
                 .padding(.horizontal, Gap.screenMargin)
                 // 系統鍵盤蓋著一部分格子，一滑格子就收鍵盤。
@@ -264,7 +265,13 @@ struct EntrySheet: View {
                 if !noteFocused || layoutHeight == nil { layoutHeight = height }
             }
             .overlay(alignment: .top) {
-                content.frame(height: layoutHeight, alignment: .top)
+                if isShort, original != nil, !isLarge {
+                    // 又矮、又多一排收據照片：一排分類也放不下，整頁可以捲，才按得到「記下」。
+                    ScrollView { content }
+                        .frame(height: layoutHeight, alignment: .top)
+                } else {
+                    content.frame(height: layoutHeight, alignment: .top)
+                }
             }
     }
 
@@ -425,6 +432,12 @@ extension EntrySheet {
         model.bidLeft(
             adding: pad.value, to: categoryId, on: model.days.day(of: date), ledger: ledgerId, editing: original
         )
+    }
+
+    /// 矮到兩排分類加數字鍵盤放不下。還沒量到高度時先當作放得下。
+    private var isShort: Bool {
+        guard let layoutHeight else { return false }
+        return layoutHeight < Theme.Part.entryShort
     }
 
     /// 高度不夠多放一行。改一筆多一排收據照片，一律算不夠；字放大一號以上也是。

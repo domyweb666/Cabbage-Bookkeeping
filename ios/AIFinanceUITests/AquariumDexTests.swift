@@ -88,7 +88,7 @@ final class AquariumDexTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -140,7 +140,7 @@ final class AquariumDexTests: XCTestCase {
 
     /// 從圖鑑、造景退回水族館頁（按左上角的返回一次）。
     private func backToAquarium() {
-        let named = app.navigationBars.buttons["BackButton"]
+        let named = app.buttons["BackButton"].firstMatch
         let back = named.exists ? named : app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()

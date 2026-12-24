@@ -56,7 +56,7 @@ final class AnalysisModesTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -153,7 +153,7 @@ final class AnalysisModesTests: XCTestCase {
         scrollTo(food)
         food.tap()
         XCTAssertTrue(any("categoryDetailHeader").waitForExistence(timeout: 30))
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
 
         // 切月份之後看法不變。
         app.buttons["previousMonth"].tap()

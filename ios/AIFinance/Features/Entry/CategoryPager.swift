@@ -11,6 +11,8 @@ struct CategoryPager: View {
     let resetKey: String
     /// 現在記一筆拿得到水族館的材料：前面那幾格右下角掛材料圖示（MuseumCategoryBadge）。
     var showsMaterials = false
+    /// 一頁幾排。手機太矮才是一排（EntrySheet.isShort）。
+    var rows = 2
 
     @Environment(LedgerModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,8 +22,10 @@ struct CategoryPager: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
 
+    private var pageSize: Int { Theme.Part.cellsPerPage / 2 * rows }
+
     private var pages: [[TxCategory]] {
-        let size = Theme.Part.cellsPerPage
+        let size = pageSize
         return stride(from: 0, to: categories.count, by: size).map { start in
             Array(categories[start ..< min(start + size, categories.count)])
         }
@@ -58,6 +62,8 @@ struct CategoryPager: View {
         // 改一筆：打開就翻到選好的那一格所在的頁。記新的還沒選，停在第一頁。
         .onAppear { page = pageOf(selection) }
         .onChange(of: resetKey) { _, _ in turn(to: 0) }
+        // 打開才量得到高度、改成一排：頁數重算過，再翻到選好的那一格。
+        .onChange(of: rows) { _, _ in page = pageOf(selection) }
         // 分類變少（常用分類拿掉幾個），停在已經不存在的頁就退回最後一頁。
         .onChange(of: pages.count) { _, count in
             if (page ?? 0) >= count { turn(to: max(count - 1, 0)) }
@@ -104,7 +110,7 @@ struct CategoryPager: View {
 
     private func pageOf(_ id: UUID?) -> Int {
         guard let id, let index = categories.firstIndex(where: { $0.id == id }) else { return 0 }
-        return index / Theme.Part.cellsPerPage
+        return index / pageSize
     }
 
     private func turn(to index: Int) {

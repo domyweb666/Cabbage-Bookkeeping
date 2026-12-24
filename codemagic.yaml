@@ -21,19 +21,22 @@ workflows:
         script: |
           set -e
           cat > /tmp/pick.py <<'PY'
-          import json, re, sys
+          import json, os, re, sys
           data = json.load(sys.stdin)['devices']
           runs = [r for r in data if 'iOS' in r]
           runs.sort(key=lambda r: [int(n) for n in re.findall(r'\d+', r)], reverse=True)
           for r in runs:
               # 只挑一般手機：iPhone 17 這種，沒有就 Pro。摺疊機（iPhone Duo）的返回鍵在旁邊，測試認不得。
-              phones = [d for d in data[r] if re.match(r'iPhone \d+( Pro)?$', d['name'])]
+              # 叫的時候給 PHONE（例如 iPhone Duo）就用那一支。
+              want = os.environ.get('PHONE')
+              phones = [d for d in data[r] if d['name'] == want] if want else [d for d in data[r] if re.match(r'iPhone \d+( Pro)?$', d['name'])]
               if phones:
                   pick = next((d for d in phones if 'Pro' not in d['name']), phones[0])
                   print(pick['udid'])
                   break
           PY
           UDID=$(xcrun simctl list devices available -j | python3 /tmp/pick.py)
+          [ -n "$UDID" ]
           echo "$UDID" > /tmp/udid
           xcrun simctl list devices available | grep "$UDID"
           xcrun simctl boot "$UDID" || true

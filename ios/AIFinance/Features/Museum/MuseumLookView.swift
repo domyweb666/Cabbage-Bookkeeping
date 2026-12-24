@@ -10,9 +10,8 @@ struct MuseumLookView: View {
 
     let state: MuseumState
     let site: Int
-    /// 上下的安全距離，這一頁鋪滿整個畫面。
-    let top: CGFloat
-    let bottom: CGFloat
+    /// 四邊的安全距離，這一頁鋪滿整個畫面。左右只有摺疊機才不是 0。
+    let safe: EdgeInsets
     /// false 就整個停住，按鈕也不淡掉（減少動態、畫面測試）。
     let isMoving: Bool
     let onSite: (Int) -> Void
@@ -69,6 +68,8 @@ struct MuseumLookView: View {
     private func controls(_ fish: [String]) -> some View {
         VStack(spacing: Gap.group) {
             header
+                .padding(.leading, safe.leading)
+                .padding(.trailing, safe.trailing)
             if voiceOver {
                 spokenFish(fish)
             } else {
@@ -82,8 +83,8 @@ struct MuseumLookView: View {
             if sites.count > 1 { pager }
         }
         .padding(.horizontal, Gap.group)
-        .padding(.top, top)
-        .padding(.bottom, max(Gap.group, bottom))
+        .padding(.top, safe.top)
+        .padding(.bottom, max(Gap.group, safe.bottom))
     }
 
     private var header: some View {

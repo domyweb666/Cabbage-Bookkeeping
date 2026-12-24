@@ -63,7 +63,7 @@ final class AchievementsTests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -178,7 +178,7 @@ final class AchievementsTests: XCTestCase {
         settledShot("162-成就頁-下半")
 
         // 看過了，回主畫面再打開選單，小紅點收掉。
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
         let again = achievementsRow()
         let cleared = NSPredicate(format: "NOT (label CONTAINS %@)", "有新拿到的")
         let expectation = XCTNSPredicateExpectation(predicate: cleared, object: again)

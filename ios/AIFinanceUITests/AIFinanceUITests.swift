@@ -67,7 +67,7 @@ final class AIFinanceUITests: XCTestCase {
     private func backToHome() {
         for _ in 0..<5 {
             if menuButton.exists, menuButton.isHittable { return }
-            let named = app.navigationBars.buttons["BackButton"]
+            let named = app.buttons["BackButton"].firstMatch
             let back = named.exists ? named : app.navigationBars.buttons.firstMatch
             guard back.exists else { break }
             back.tap()
@@ -496,7 +496,7 @@ final class AIFinanceUITests: XCTestCase {
         any("observationLink").tap()
         XCTAssertTrue(wait("categoryDetailHeader", contains: "37 筆，共 NT$6,670"))
         shot("13-分類明細")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
 
         scrollTo(any("biggestAnswer"))
         app.swipeUp()
@@ -716,7 +716,7 @@ final class AIFinanceUITests: XCTestCase {
         others.tap()
         XCTAssertTrue(app.navigationBars["多米的其他 app"].waitForExistence(timeout: 30))
         shot("19-多米的其他app")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
         XCTAssertTrue(others.waitForExistence(timeout: 30))
         for _ in 0..<4 where !any("appearanceRow").isHittable { app.swipeDown(velocity: .slow) }
 
@@ -733,7 +733,7 @@ final class AIFinanceUITests: XCTestCase {
         app.buttons["隱私說明"].firstMatch.tap()
         XCTAssertTrue(text(containing: "都存在這支手機上").waitForExistence(timeout: 30))
         shot("20-隱私說明")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.backButton.tap()
 
         app.buttons["deleteAllButton"].tap()
         XCTAssertTrue(app.alerts.buttons["先匯出"].waitForExistence(timeout: 10))
