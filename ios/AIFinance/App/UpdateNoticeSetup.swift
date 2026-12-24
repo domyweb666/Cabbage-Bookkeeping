@@ -29,8 +29,10 @@ enum UpdateNoticeSetup {
     static let style = UpdateNoticeStyle(
         canvas: Theme.background,
         surface: Theme.card,
+        // 這一包的 accent 同時當按鈕的底和字、圖示的顏色，黃色當字看不清楚，所以傳深藍綠；
+        // 按鈕上的字跟著傳 onTint（淺色白字、深色深字），不能傳 onAccent（那是放在黃底上的）。
         accent: Theme.accent,
-        onAccent: Theme.onAccent,
+        onAccent: Theme.onTint,
         textPrimary: Theme.primaryText,
         textSecondary: Theme.secondaryText,
         titleFont: Typo.title2.font,

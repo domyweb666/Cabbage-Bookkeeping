@@ -73,10 +73,10 @@ extension Words {
 }
 
 extension LedgerColor {
-    /// 帳本的顏色。全部從 Theme 拿，深色模式跟著變。
+    /// 帳本的顏色，深色模式跟著變。梅紫固定是梅紫，不跟 app 的主色走。
     var color: Color {
         switch self {
-        case .plum: Theme.accent
+        case .plum: DomyTheme.plum.accent
         case .terracotta: Theme.tint(.food)
         case .blue: Theme.tint(.transport)
         case .olive: Theme.tint(.home)

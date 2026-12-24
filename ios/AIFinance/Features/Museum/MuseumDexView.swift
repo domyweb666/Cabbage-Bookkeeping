@@ -212,7 +212,7 @@ struct MuseumDexCellText: View {
     let name: String
     let note: String
     let isKnown: Bool
-    /// 小字用主色。
+    /// 小字用深藍綠。
     let isStrong: Bool
 
     var body: some View {

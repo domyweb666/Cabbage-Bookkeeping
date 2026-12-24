@@ -191,7 +191,7 @@ private struct SideMenuPanel: View {
     }
 
     /// 選單的一列：圖示、名稱，右邊有的話放小字（還能花多少、成就幾個）。
-    /// 明細是現在所在的主畫面，整列用淡梅紫標起來。字放大排不下時，小字換到名稱下面。
+    /// 明細是現在所在的主畫面，整列用淡黃標起來。字放大排不下時，小字換到名稱下面。
     private func row(_ item: MenuItem) -> some View {
         let isCurrent = item == .ledger
         let value = detail(of: item)
@@ -213,7 +213,7 @@ private struct SideMenuPanel: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .foregroundStyle(isCurrent ? Theme.accentStrong : Theme.primaryText)
+            .foregroundStyle(isCurrent ? Theme.onAccentSoft : Theme.primaryText)
             .padding(.horizontal, Gap.group)
             .padding(.vertical, Gap.item)
             .frame(maxWidth: .infinity, minHeight: Metric.row, alignment: .leading)

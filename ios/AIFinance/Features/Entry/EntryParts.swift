@@ -117,7 +117,7 @@ struct ContinuousToggle: View {
             .imageScale(.small)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .foregroundStyle(isOn ? Theme.accent : Theme.secondaryText)
+            .foregroundStyle(isOn ? Theme.onAccentSoft : Theme.secondaryText)
             .padding(.horizontal, Gap.group)
             .frame(minHeight: Metric.buttonCompact)
             .background(isOn ? Theme.accentSoft : Theme.card, in: Capsule())

@@ -90,6 +90,7 @@ struct DayLookupSheet: View {
                     // 色塊大小固定，圖示放大到這裡為止，不撐出去。
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(width: Theme.Part.badge, height: Theme.Part.badge)
+                    .foregroundStyle(Theme.onAccentSoft)
                     .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous))
                     .accessibilityHidden(true)
                 Text(Words.DayLookup.add)

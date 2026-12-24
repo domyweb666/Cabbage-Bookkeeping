@@ -82,7 +82,7 @@ struct EntryTopCard: View {
     private func bidLine(_ left: Int) -> some View {
         Text(Words.Bid.entryLine(left: left, amount: amount))
             .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
-            .foregroundStyle(left < 0 ? Theme.crowdText : Theme.accentStrong)
+            .foregroundStyle(left < 0 ? Theme.crowdText : Theme.onAccentSoft)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)

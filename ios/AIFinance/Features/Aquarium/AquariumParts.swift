@@ -60,7 +60,7 @@ struct TankOpener: View {
     }
 }
 
-/// 「用 30 顆珍珠打開」的樣子：淡梅紫的一塊，不能按的時候變灰。白卡片和深海卡上都用這個。
+/// 「用 30 顆珍珠打開」的樣子：淡黃的一塊，不能按的時候變灰。白卡片和深海卡上都用這個。
 private struct TankOpenLabel: View {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -69,7 +69,7 @@ private struct TankOpenLabel: View {
     var body: some View {
         Text(title)
             .font(Typo.subheadline.font.weight(.semibold).monospacedDigit())
-            .foregroundStyle(isEnabled ? Theme.accentStrong : Theme.secondaryText)
+            .foregroundStyle(isEnabled ? Theme.onAccentSoft : Theme.secondaryText)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Gap.cardPad)

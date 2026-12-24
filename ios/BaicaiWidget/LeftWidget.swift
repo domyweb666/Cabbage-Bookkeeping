@@ -133,7 +133,7 @@ struct AddPill: View {
         if renderingMode == .fullColor {
             label
                 .foregroundStyle(Theme.onAccent)
-                .background(Theme.accent, in: Capsule())
+                .background(Theme.accentFill, in: Capsule())
         } else {
             label
                 .widgetAccentable()

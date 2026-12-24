@@ -167,7 +167,7 @@ private struct MuseumNoSpendRow: View {
             Image(systemName: isDone ? "checkmark" : "checkmark.circle")
                 .font(Typo.body.font.weight(.semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.onAccentSoft)
                 .frame(width: Theme.Part.badge, height: Theme.Part.badge)
                 .background(
                     Theme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous)

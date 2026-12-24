@@ -130,7 +130,7 @@ struct MuseumSampleView: View {
 
     private func pill(_ tag: Tag) -> some View {
         let isEmpty = tag.popularity == nil
-        let ink = tag.isStar ? Theme.onAccent : isEmpty ? Theme.accentStrong : Theme.primaryText
+        let ink = tag.isStar ? Theme.onAccent : isEmpty ? Theme.onAccentSoft : Theme.primaryText
         return HStack(spacing: Gap.tight) {
             Text(tag.text).font(.subheadline.weight(.semibold))
             if let popularity = tag.popularity {
@@ -143,7 +143,7 @@ struct MuseumSampleView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 3)
         .modifier(Lifted(
-            fill: tag.isStar ? Theme.accent : isEmpty ? Theme.accentSoft : Theme.card, shape: .capsule
+            fill: tag.isStar ? Theme.accentFill : isEmpty ? Theme.accentSoft : Theme.card, shape: .capsule
         ))
         .fixedSize()
     }
@@ -198,7 +198,7 @@ struct MuseumSampleView: View {
                 .foregroundStyle(hall == index ? Theme.onAccent : Theme.primaryText)
                 .frame(maxWidth: .infinity)
                 .frame(height: Metric.buttonCompact)
-                .background(hall == index ? Theme.accent : .clear, in: .capsule)
+                .background(hall == index ? Theme.accentFill : .clear, in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("museum-hall-\(index)")
@@ -228,7 +228,7 @@ struct MuseumSampleView: View {
                 Spacer(minLength: 0)
                 Text("換招牌")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.accentStrong)
+                    .foregroundStyle(Theme.onAccentSoft)
                     .padding(.horizontal, 14)
                     .frame(height: Metric.touch)
                     .background(Theme.accentSoft, in: .capsule)
@@ -245,7 +245,7 @@ struct MuseumSampleView: View {
                 .foregroundStyle(Theme.onAccent)
                 .frame(maxWidth: .infinity)
                 .frame(height: Metric.button)
-                .background(Theme.accent, in: .capsule)
+                .background(Theme.accentFill, in: .capsule)
         }
         .padding(Gap.cardPad)
         .modifier(Lifted(fill: Theme.card, shape: .rect(cornerRadius: Self.dockRadius)))

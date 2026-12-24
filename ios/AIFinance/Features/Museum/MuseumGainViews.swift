@@ -48,7 +48,7 @@ struct MuseumEntryLine: View {
             MuseumMaterialIcon(kind, size: isTight ? Theme.Part.museumEntryIconTight : Theme.Part.museumEntryIcon)
             Text(text)
                 .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
-                .foregroundStyle(Theme.accentStrong)
+                .foregroundStyle(Theme.onAccentSoft)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }

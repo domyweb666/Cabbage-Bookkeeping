@@ -80,7 +80,7 @@ private struct MuseumHallTabs: View {
             .foregroundStyle(isOn ? Theme.onAccent : isLocked ? Theme.secondaryText : Theme.primaryText)
             .padding(.horizontal, Gap.item)
             .frame(maxWidth: .infinity, minHeight: Metric.buttonCompact)
-            .background(isOn ? Theme.accent : Color.clear, in: .capsule)
+            .background(isOn ? Theme.accentFill : Color.clear, in: .capsule)
             .frame(minWidth: Metric.touch, minHeight: Metric.touch)
             .contentShape(Rectangle())
         }

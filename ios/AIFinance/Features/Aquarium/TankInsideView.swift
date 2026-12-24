@@ -290,7 +290,7 @@ private struct TankInsideRoom: View {
     private var strip: some View {
         Text(Words.Aquarium.tankLeft(status))
             .font(Typo.headline.font.monospacedDigit())
-            .foregroundStyle(Theme.accentStrong)
+            .foregroundStyle(Theme.onAccentSoft)
             .padding(.horizontal, Gap.group)
             .padding(.vertical, Gap.tight)
             .background(Theme.accentSoft, in: Capsule())

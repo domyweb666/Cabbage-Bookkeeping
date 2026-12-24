@@ -156,7 +156,7 @@ struct MuseumPill: View {
     private var ink: Color {
         switch tag.look {
         case .star, .held: Theme.onAccent
-        case .can: Theme.accentStrong
+        case .can: Theme.onAccentSoft
         case .plain, .aim: Theme.primaryText
         case .void, .off: Theme.secondaryText
         }
@@ -164,7 +164,7 @@ struct MuseumPill: View {
 
     private var fill: Color {
         switch tag.look {
-        case .star, .held: Theme.accent
+        case .star, .held: Theme.accentFill
         case .can: Theme.accentSoft
         case .plain, .aim: Theme.card
         case .void, .off: Theme.background

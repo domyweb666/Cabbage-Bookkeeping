@@ -114,7 +114,7 @@ struct BidSheet: View {
         } label: {
             Text(Words.Bid.name(group))
                 .font(Typo.subheadline.font.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Theme.accentStrong : Theme.primaryText)
+                .foregroundStyle(isSelected ? Theme.onAccentSoft : Theme.primaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: Metric.touch)
@@ -253,7 +253,7 @@ private struct BidLevelCell: View {
 
     private var amountColor: Color {
         guard isOpen else { return Theme.disabledText }
-        return isSelected ? Theme.accentStrong : Theme.primaryText
+        return isSelected ? Theme.onAccentSoft : Theme.primaryText
     }
 
     var body: some View {
@@ -307,7 +307,7 @@ private struct BidLevelCell: View {
     }
 }
 
-/// 可以選的一格：平常白底；選中是淡主色底加一圈主色。
+/// 可以選的一格：平常白底；選中是淡黃底加一圈深藍綠。
 private struct BidChoiceBox: ViewModifier {
     let isSelected: Bool
 

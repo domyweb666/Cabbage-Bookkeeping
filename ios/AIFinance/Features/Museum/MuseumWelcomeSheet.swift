@@ -185,7 +185,7 @@ struct MuseumWelcomeSheet: View {
             icon()
                 .font(Typo.title3.font)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.onAccentSoft)
                 .frame(width: Theme.Part.museumWelcomeIcon, height: Theme.Part.museumWelcomeIcon)
                 .background(
                     Theme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.badgeRadius, style: .continuous)

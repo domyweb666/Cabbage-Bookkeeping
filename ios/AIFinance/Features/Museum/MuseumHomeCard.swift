@@ -236,7 +236,15 @@ private struct MuseumCardPill: View {
 
     var body: some View {
         HStack(spacing: Gap.tight) {
-            if status.isDue { MuseumTicketIcon(size: Theme.Part.museumCardTicket) }
+            if status.isDue {
+                // 黃底上看不清楚黃色的門票，用同一個字色的符號。
+                Image(systemName: "ticket.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: Theme.Part.museumCardTicket, height: Theme.Part.museumCardTicket)
+                    .foregroundStyle(Theme.onAccent)
+                    .accessibilityHidden(true)
+            }
             Text(status.text)
                 .font(Typo.subheadline.font.weight(status.isDue ? .semibold : .medium).monospacedDigit())
                 .foregroundStyle(status.isDue ? Theme.onAccent : Theme.primaryText)
@@ -246,7 +254,7 @@ private struct MuseumCardPill: View {
         .padding(.horizontal, Gap.group)
         .padding(.vertical, Gap.tight)
         .modifier(MuseumLifted(
-            fill: status.isDue ? Theme.accent : Theme.card, shape: .rect(cornerRadius: Theme.badgeRadius)
+            fill: status.isDue ? Theme.accentFill : Theme.card, shape: .rect(cornerRadius: Theme.badgeRadius)
         ))
     }
 }

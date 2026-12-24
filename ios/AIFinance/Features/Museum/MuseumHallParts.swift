@@ -140,12 +140,12 @@ struct MuseumMainLabel: View {
 
     private var ink: Color {
         guard isEnabled else { return Theme.secondaryText }
-        return isSoft ? Theme.accentStrong : Theme.onAccent
+        return isSoft ? Theme.onAccentSoft : Theme.onAccent
     }
 
     private var fill: Color {
         guard isEnabled else { return Theme.disabled }
-        return isSoft ? Theme.accentSoft : Theme.accent
+        return isSoft ? Theme.accentSoft : Theme.accentFill
     }
 }
 
@@ -166,7 +166,7 @@ struct MuseumSoftLabel: View {
                 .fixedSize(horizontal: !fills, vertical: false)
         }
         .font(Typo.subheadline.font.weight(.semibold))
-        .foregroundStyle(isEnabled ? Theme.accentStrong : Theme.secondaryText)
+        .foregroundStyle(isEnabled ? Theme.onAccentSoft : Theme.secondaryText)
         .padding(.horizontal, 14)
         .padding(.vertical, Gap.tight)
         .frame(minWidth: 72, maxWidth: fills ? .infinity : nil, minHeight: Metric.touch)

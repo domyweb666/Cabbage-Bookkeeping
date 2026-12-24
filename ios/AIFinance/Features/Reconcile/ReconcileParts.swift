@@ -96,7 +96,7 @@ struct ReconcileGapCard: View {
             Button(action: onRemember) {
                 Text(Words.Reconcile.remember)
                     .font(Typo.subheadline.font.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.onAccentSoft)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Gap.group)

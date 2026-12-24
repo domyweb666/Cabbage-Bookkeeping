@@ -118,7 +118,7 @@ struct AquariumView: View {
         return Button(action: openReconcile) {
             Text(text)
                 .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
-                .foregroundStyle(Theme.accentStrong)
+                .foregroundStyle(Theme.onAccentSoft)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Gap.cardPad)

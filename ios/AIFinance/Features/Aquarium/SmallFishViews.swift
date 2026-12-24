@@ -193,7 +193,7 @@ struct SmallFishRareBadge: View {
     var body: some View {
         Text(Words.SmallFish.rareTag)
             .font(Typo.caption.font)
-            .foregroundStyle(Theme.accentStrong)
+            .foregroundStyle(Theme.onAccentSoft)
             .padding(.horizontal, Gap.item)
             .padding(.vertical, Gap.tight)
             .background(Theme.accentSoft, in: Capsule())
@@ -207,7 +207,7 @@ private struct SmallFishRareMark: View {
         Image(systemName: "sparkles")
             .font(Typo.caption.font)
             .imageScale(.small)
-            .foregroundStyle(Theme.accentStrong)
+            .foregroundStyle(Theme.onAccentSoft)
             .frame(width: Theme.Part.smallFishRareMark, height: Theme.Part.smallFishRareMark)
             .background(Theme.accentSoft, in: Circle())
             .accessibilityHidden(true)
