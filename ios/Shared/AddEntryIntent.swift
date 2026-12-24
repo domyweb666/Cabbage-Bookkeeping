@@ -18,7 +18,7 @@ final class EntryRequest {
 /// 控制中心的「記一筆」。會打開 App 的動作要同時編進 App 和小工具，按了才會正常打開。
 struct AddEntryIntent: AppIntent {
     static let title: LocalizedStringResource = "記一筆"
-    static let description = IntentDescription("打開白菜記帳，直接記一筆。")
+    static let description = IntentDescription("打開記帳水族館，直接記一筆。")
     static let openAppWhenRun: Bool = true
 
     @MainActor

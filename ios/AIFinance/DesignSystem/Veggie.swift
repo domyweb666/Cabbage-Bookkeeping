@@ -5,7 +5,7 @@ import VeggieKit
 
 extension VeggieConfig {
     static let baicai = VeggieConfig(
-        name: "白菜記帳",
+        name: "記帳水族館",
         slug: "baicai",
         // 分享列要有 Apple ID 才出現，這句現在還看不到。等多米定。
         tagline: "按金額、點分類就記好一筆",

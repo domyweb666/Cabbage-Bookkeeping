@@ -221,8 +221,8 @@ enum Words {
         static let privacyLines = (SharedLedgers.isOffered ? Words.Shared.privacyLines : [Words.Shared.localOnly]) + [
             "在設定的「支援對話」寫訊息給多米時，你寫的字、附上的截圖、App 版本、iOS 版本、機型代號和手機語言"
                 + "會送到多米的網站 domyweb.org。記帳的紀錄不會跟著送。",
-            "設定的「產品更新」開著時，白菜記帳每天最多一次向 Apple 的 App Store 查有沒有新版本。"
-                + "查的時候只送白菜記帳在 App Store 的代號，不帶你的任何資料；關掉就不查。",
+            "設定的「產品更新」開著時，記帳水族館每天最多一次向 Apple 的 App Store 查有沒有新版本。"
+                + "查的時候只送記帳水族館在 App Store 的代號，不帶你的任何資料；關掉就不查。",
             "分析頁的數字全部在手機上算。",
             "收據照片和掃過的發票號碼也只存在這支手機上。按「掃發票」或拍收據時才會問相機權限；"
                 + "選照片走系統的畫面，App 看不到相簿裡其他照片。",
@@ -234,10 +234,10 @@ enum Words {
             "小工具放在鎖定畫面，別人拿起手機可能看得到數字。",
             "在「蔬菜家族的其他 app」點一個 App，手機會打開 App Store 或網頁。"
                 + "點設定頁最下面的圖示，手機會打開 DOMYWEB 的網站、Facebook 或 Instagram。",
-            "在設定頁最下面長按版本號，白菜記帳會把 App 版本、iOS 版本、機型代號和手機語言放進剪貼簿，"
-                + "裡面沒有紀錄。白菜記帳不會把這段字傳出去。",
+            "在設定頁最下面長按版本號，記帳水族館會把 App 版本、iOS 版本、機型代號和手機語言放進剪貼簿，"
+                + "裡面沒有紀錄。記帳水族館不會把這段字傳出去。",
         ]
 
-        static func exportName(_ day: String) -> String { "白菜記帳_\(day).csv" }
+        static func exportName(_ day: String) -> String { "記帳水族館_\(day).csv" }
     }
 }

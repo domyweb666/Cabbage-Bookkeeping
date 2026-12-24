@@ -51,7 +51,7 @@ targets:
     info:
       path: AIFinance/Resources/Info.plist
       properties:
-        CFBundleDisplayName: 白菜記帳
+        CFBundleDisplayName: 記帳水族館
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -119,7 +119,7 @@ targets:
     info:
       path: BaicaiWidget/Info.plist
       properties:
-        CFBundleDisplayName: 白菜記帳
+        CFBundleDisplayName: 記帳水族館
         CFBundleDevelopmentRegion: zh-Hant
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
