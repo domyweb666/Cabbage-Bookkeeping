@@ -154,7 +154,7 @@ final class AchievementsTests: XCTestCase {
         // 下面三個都在最上面「記帳」那一區，先點完再往下捲。
         // 拿到的：名稱、條件、哪天拿到。
         openDetail("R03")
-        XCTAssertTrue(wait("achievementName", contains: "一籃菜"))
+        XCTAssertTrue(wait("achievementName", contains: "一大缸"))
         XCTAssertTrue(wait("achievementCondition", contains: "記了 100 筆"))
         XCTAssertTrue(wait("achievementStatus", contains: "2026/11/25 拿到"))
         settledShot("163-詳情-拿到的")
@@ -162,7 +162,7 @@ final class AchievementsTests: XCTestCase {
 
         // 累積到一半的：寫數到哪。
         openDetail("R04")
-        XCTAssertTrue(wait("achievementName", contains: "一攤菜"))
+        XCTAssertTrue(wait("achievementName", contains: "一間館"))
         XCTAssertTrue(wait("achievementStatus", contains: "244／500 筆"))
         settledShot("164-詳情-進行中")
         closeDetail()

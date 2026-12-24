@@ -209,6 +209,7 @@ enum Words {
     enum Settings {
         static let title = "設定"
         static let appSection = "記帳"
+        static let otherApps = "多米的其他 app"
         static let privacy = "隱私說明"
         static let eraseTitle = "清除所有資料？"
         static let eraseMessage = "所有紀錄、預算、固定支出和收據照片都會從這支手機刪除，設定也會回到第一次打開的樣子。刪了就救不回來。"
@@ -232,7 +233,7 @@ enum Words {
             "小工具用的數字，App 會在這支手機上另外放一份：這個月支出的金額、日期和分類，預算，固定支出，存錢目標的金額和日期。"
                 + "裡面沒有備註，按「清除所有資料」會一起清空。",
             "小工具放在鎖定畫面，別人拿起手機可能看得到數字。",
-            "在「蔬菜家族的其他 app」點一個 App，手機會打開 App Store 或網頁。"
+            "在「多米的其他 app」點一個 App，手機會打開 App Store 或網頁。"
                 + "點設定頁最下面的圖示，手機會打開 DOMYWEB 的網站、Facebook 或 Instagram。",
             "在設定頁最下面長按版本號，記帳水族館會把 App 版本、iOS 版本、機型代號和手機語言放進剪貼簿，"
                 + "裡面沒有紀錄。記帳水族館不會把這段字傳出去。",

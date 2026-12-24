@@ -40,6 +40,9 @@ jobs:
           - part: 樣子
             slug: looks
             pick: -only-testing:AIFinanceUITests/MuseumLooksTests
+          - part: 成就和設定
+            slug: stickers
+            pick: -only-testing:AIFinanceUITests/AchievementsTests -only-testing:AIFinanceUITests/AIFinanceUITests/testSettingsAndDeleteAll
     steps:
       - uses: actions/checkout@v4
 

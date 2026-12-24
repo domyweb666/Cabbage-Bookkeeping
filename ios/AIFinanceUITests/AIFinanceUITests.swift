@@ -710,6 +710,16 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["意見回饋"].exists, "信箱還沒定，不放這一列")
         shot("19-設定")
 
+        let others = app.buttons["familyRow"]
+        for _ in 0..<4 where !others.isHittable { app.swipeUp(velocity: .slow) }
+        shot("19-設定-下半")
+        others.tap()
+        XCTAssertTrue(app.navigationBars["多米的其他 app"].waitForExistence(timeout: 30))
+        shot("19-多米的其他app")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(others.waitForExistence(timeout: 30))
+        for _ in 0..<4 where !any("appearanceRow").isHittable { app.swipeDown(velocity: .slow) }
+
         any("appearanceRow").tap()
         XCTAssertTrue(app.buttons["深色"].waitForExistence(timeout: 10))
         app.buttons["深色"].tap()
