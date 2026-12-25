@@ -12,6 +12,8 @@ enum Shared {
     /// 存錢的小工具（2026-11-26 新增）。
     static let savingsWidgetKind = "org.domyweb.baicai.widget.savings"
     static let controlKind = "org.domyweb.baicai.control.add"
+    /// 鎖定畫面圓形的「＋」（2026-12-25 新增）。
+    static let addWidgetKind = "org.domyweb.baicai.widget.add"
 }
 
 /// 給小工具的一份快照，放在 App Group 的資料夾。App 寫，小工具讀。

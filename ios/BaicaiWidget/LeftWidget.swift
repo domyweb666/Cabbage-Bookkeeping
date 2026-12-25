@@ -3,7 +3,8 @@ import SwiftUI
 import WidgetKit
 
 // 小工具。讀 App 放在 App Group 的快照，數字交給 FinanceCore 算，跟記帳頁同一套。
-// 主畫面小的：標題、數字、記一筆，點了打開記一筆。鎖定畫面：標題和數字，點了打開 App。
+// 主畫面小的：標題、數字、記一筆。鎖定畫面：長方形是標題、數字、記一筆，時間上面是一行字。
+// 每一種點了都打開記一筆（baicai://entry）。鎖定畫面的句子在 FinanceCore/WidgetText.swift。
 
 struct LeftEntry: TimelineEntry {
     let date: Date
@@ -76,6 +77,10 @@ private struct LeftWidgetView: View {
     let entry: LeftEntry
 
     var body: some View {
+        content.widgetURL(Shared.entryURL)
+    }
+
+    @ViewBuilder private var content: some View {
         switch family {
         case .accessoryInline:
             InlineView(figures: entry.figures)
@@ -86,7 +91,6 @@ private struct LeftWidgetView: View {
         default:
             SmallView(figures: entry.figures)
                 .containerBackground(for: .widget) { Theme.card }
-                .widgetURL(Shared.entryURL)
         }
     }
 }
@@ -142,25 +146,46 @@ struct AddPill: View {
     }
 }
 
-/// 鎖定畫面長方形。
+/// 鎖定畫面長方形。上面一行標題，右邊小小的「記一筆」讓人知道點了會記；下面是數字。
+/// 鎖定畫面只有一個顏色，不放彩色的東西。
 private struct RectangularView: View {
     let figures: HomeFigures?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let figures {
-                Text(figures.label)
-                    .font(.headline)
-                    .widgetAccentable()
+                HStack(spacing: Gap.tight) {
+                    Text(figures.label)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(WidgetLook.minScale)
+                        .widgetAccentable()
+                    Spacer(minLength: 0)
+                    AddHint()
+                        .font(.caption)
+                        .fixedSize()
+                }
                 AmountLabel(amount: figures.amount)
                     .font(.title2.monospacedDigit())
             } else {
-                Text(WidgetWords.openApp)
+                AddHint()
                     .font(.headline)
+                    .minimumScaleFactor(WidgetLook.minScale)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(WidgetText.spoken(figures))
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// 鎖定畫面上的「＋ 記一筆」。還沒有數字時整塊只有這一句。
+private struct AddHint: View {
+    var body: some View {
+        Label(WidgetText.add, systemImage: "plus.circle.fill")
+            .labelStyle(.titleAndIcon)
+            .lineLimit(1)
     }
 }
 
@@ -169,11 +194,11 @@ private struct InlineView: View {
     let figures: HomeFigures?
 
     var body: some View {
-        if let figures {
-            Text("\(figures.label) \(Money.grouped(figures.amount))")
+        if figures != nil {
+            Text(WidgetText.inline(figures))
                 .privacySensitive()
         } else {
-            Text(WidgetWords.openApp)
+            Text(WidgetText.inline(nil))
         }
     }
 }
