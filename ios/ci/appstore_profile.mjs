@@ -1,7 +1,9 @@
 // 向 Apple 申請上架用描述檔，裝到這台機器上，給 archive 和 exportArchive 手動簽章用。
 // 每次都刪掉同名的舊描述檔再建一張，App ID 之後多勾了能力，新的才會帶到。
 //
-// App 和小工具各一張（asc_api.mjs 的 TARGETS）。只碰名字完全一樣、而且綁在那個 App ID 的。
+// App 和小工具各一張，有開手錶（BAICAI_WATCH=1）再多一張手錶的（asc_api.mjs 的 TARGETS）。
+// 手錶的 App ID 後台沒有的話，這裡會先建一個（不用任何能力）；App 和小工具的不會自動建。
+// 只碰名字完全一樣、而且綁在那個 App ID 的。
 // 名字一樣但綁別的 app 就停下來，一張都不刪。憑證只讀，不申請也不撤銷。
 //
 // 環境變數：ASC_KEY_ID、ASC_ISSUER_ID、ASC_KEY_P8_PATH、SIGN_DIR
@@ -52,8 +54,8 @@ async function findOldProfiles(call, { bundleId, profileName }) {
   return sameName;
 }
 
-/// 建一張、核對裡面有 App Group、裝起來。回傳裝到哪裡
-async function createProfile(call, { bundleId, profileName }, bundleResource, certificate) {
+/// 建一張、核對裡面有 App Group（手錶不用）、裝起來。回傳裝到哪裡
+async function createProfile(call, { bundleId, profileName, appGroup }, bundleResource, certificate) {
   const created = await call("POST", "/v1/profiles", {
     data: {
       type: "profiles",
@@ -68,7 +70,7 @@ async function createProfile(call, { bundleId, profileName }, bundleResource, ce
   if (!/^[0-9A-Za-z-]+$/.test(uuid)) throw new Error("Apple 回的描述檔編號格式不對");
   const content = Buffer.from(profileContent, "base64");
   // API 查得到有沒有勾 App Groups，查不到勾了哪一個。描述檔裡的 plist 是明文，直接找
-  if (!content.includes(`<string>${APP_GROUP}</string>`)) {
+  if (appGroup && !content.includes(`<string>${APP_GROUP}</string>`)) {
     throw new Error(
       `${bundleId} 勾了 App Groups，但沒有選 ${APP_GROUP}。到 developer.apple.com → Identifiers → 點它 → ` +
         "App Groups 右邊的 Configure → 勾那一個 → Save，再重跑一次。",
@@ -97,7 +99,7 @@ try {
   const certificate = await findCertificate(call, serial);
   const jobs = [];
   for (const target of TARGETS) {
-    const bundleResource = await findBundleId(call, target.bundleId);
+    const bundleResource = await findBundleId(call, target, { register: true });
     jobs.push({ target, bundleResource, old: await findOldProfiles(call, target) });
   }
   for (const { target, old } of jobs) {

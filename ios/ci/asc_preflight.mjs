@@ -1,13 +1,17 @@
 // 打包前先問 Apple：金鑰能不能用、兩個 App ID 和 App Group 好了沒、app 記錄建了沒、這個 build 號有沒有用過。只讀不寫。
+// 有開手錶（BAICAI_WATCH=1）時多看手錶的 App ID 在不在；不在不算錯，下一步 appstore_profile.mjs 會建。
 // 環境變數：ASC_KEY_ID、ASC_ISSUER_ID、ASC_KEY_P8_PATH、BUILD_NUMBER
-import { ascClient, BUNDLE_ID, findBundleId, reportFailure, requireEnv, TARGETS } from "./asc_api.mjs";
+import { ascClient, BUNDLE_ID, findBundleId, reportFailure, requireEnv, TARGETS, WATCH_ENABLED } from "./asc_api.mjs";
 
 try {
   const [buildNumber] = requireEnv("BUILD_NUMBER");
   if (!/^[1-9][0-9]*$/.test(buildNumber)) throw new Error("BUILD_NUMBER 要是正整數");
   const call = ascClient();
 
-  for (const target of TARGETS) await findBundleId(call, target.bundleId);
+  const missing = [];
+  for (const target of TARGETS) {
+    if (!(await findBundleId(call, target))) missing.push(target.bundleId);
+  }
 
   const apps = await call(
     "GET",
@@ -37,6 +41,15 @@ try {
   console.log(
     `金鑰可用，兩個 App ID 都開了 App Groups，app 記錄在。Apple 那邊最大的 build 是 ${highest}，這次是 ${buildNumber}。`,
   );
+  if (WATCH_ENABLED) {
+    console.log(
+      missing.length > 0
+        ? `這一版帶手錶 app。後台還沒有 App ID ${missing.join("、")}，下一步會自動建。`
+        : "這一版帶手錶 app，手錶的 App ID 在。",
+    );
+  } else {
+    console.log("這一版不帶手錶 app（BAICAI_WATCH 不是 1）。");
+  }
 } catch (error) {
   reportFailure(error);
 }

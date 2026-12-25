@@ -46,6 +46,9 @@ jobs:
     timeout-minutes: 120
     env:
       BUILD_NUMBER: ${{ github.run_number }}
+      # 手錶記帳的開關。"1"：這一版帶手錶 app（多一個 target、多一個 App ID、多一張描述檔）。
+      # 手錶讓出版失敗時改成 "0"，整個流程就跟加手錶以前一樣，別的地方都不用動（說明在 ios/BaicaiWatch/watch.yml）。
+      BAICAI_WATCH: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -123,6 +126,20 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
+      # 有開手錶時，上傳前先看手錶 app 真的包進去了、版本和 build 號跟 iPhone app 一樣（不一樣 Apple 會退）。
+      - name: 手錶 app 有包進去
+        if: env.BAICAI_WATCH == '1'
+        run: |
+          set -euo pipefail
+          APP="$SIGN_DIR/AIFinance.xcarchive/Products/Applications/AIFinance.app"
+          WATCH="$APP/Watch/BaicaiWatch.app"
+          test -d "$WATCH"
+          read_key() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+          test "$(read_key "$WATCH" WKCompanionAppBundleIdentifier)" = "$(read_key "$APP" CFBundleIdentifier)"
+          test "$(read_key "$WATCH" CFBundleShortVersionString)" = "$(read_key "$APP" CFBundleShortVersionString)"
+          test "$(read_key "$WATCH" CFBundleVersion)" = "$(read_key "$APP" CFBundleVersion)"
+          echo "手錶 app 包進去了，版本 $(read_key "$WATCH" CFBundleShortVersionString)（$(read_key "$WATCH" CFBundleVersion)）。"
+
       - name: 上傳 App Store Connect
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -132,6 +149,12 @@ jobs:
           set -euo pipefail
           cp ios/ci/ExportOptions.plist "$SIGN_DIR/ExportOptions.plist"
           plutil -replace teamID -string "$APPLE_TEAM_ID" "$SIGN_DIR/ExportOptions.plist"
+          # 有開手錶才多一項手錶的描述檔。名字跟 ios/ci/asc_api.mjs 的 WATCH_TARGET 要一字不差。
+          if [ "${BAICAI_WATCH:-0}" = "1" ]; then
+            /usr/libexec/PlistBuddy \
+              -c "Add :provisioningProfiles:org.domyweb.baicai.watchkitapp string 'Baicai Watch CI App Store'" \
+              "$SIGN_DIR/ExportOptions.plist"
+          fi
           bash ios/ci/run_logged.sh upload \
             xcodebuild -exportArchive \
             -archivePath "$SIGN_DIR/AIFinance.xcarchive" \

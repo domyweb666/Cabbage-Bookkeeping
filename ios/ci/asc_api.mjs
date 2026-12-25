@@ -6,10 +6,21 @@ import { readFileSync } from "node:fs";
 
 export const BUNDLE_ID = "org.domyweb.baicai";
 export const APP_GROUP = "group.org.domyweb.baicai";
-// 要簽章的兩個 target。描述檔名跟 project.yml 的 PROVISIONING_PROFILE_SPECIFIER、ExportOptions.plist 要一字不差
+// 手錶記帳的開關，跟 testflight.yml 的 BAICAI_WATCH、XcodeGen 的 include 是同一個。不是 "1" 就完全不碰手錶。
+export const WATCH_ENABLED = process.env.BAICAI_WATCH === "1";
+// 手錶 app。它不用 App Group；後台沒有這個 App ID 時 appstore_profile.mjs 會自己建一個（registerAs 是後台顯示的名字）。
+// 描述檔名跟 BaicaiWatch/watch.yml 的 PROVISIONING_PROFILE_SPECIFIER、testflight.yml 加進 ExportOptions 的那一項要一字不差
+export const WATCH_TARGET = {
+  bundleId: `${BUNDLE_ID}.watchkitapp`,
+  profileName: "Baicai Watch CI App Store",
+  appGroup: false,
+  registerAs: "Baicai Watch",
+};
+// 要簽章的 target。描述檔名跟 project.yml 的 PROVISIONING_PROFILE_SPECIFIER、ExportOptions.plist 要一字不差
 export const TARGETS = [
-  { bundleId: BUNDLE_ID, profileName: "Baicai CI App Store" },
-  { bundleId: `${BUNDLE_ID}.widget`, profileName: "Baicai Widget CI App Store" },
+  { bundleId: BUNDLE_ID, profileName: "Baicai CI App Store", appGroup: true },
+  { bundleId: `${BUNDLE_ID}.widget`, profileName: "Baicai Widget CI App Store", appGroup: true },
+  ...(WATCH_ENABLED ? [WATCH_TARGET] : []),
 ];
 
 const API = "https://api.appstoreconnect.apple.com";
@@ -71,13 +82,19 @@ export function ascClient() {
 }
 
 /// 找 App ID，並看 App Group 開了沒。缺的會把名字相近的列出來，多半是登記時打錯一個字。
-export async function findBundleId(call, identifier) {
+/// target 有 registerAs（只有手錶）而且後台沒有：register 是 true 就建一個，不是就回 null（只讀的那一步用）。
+export async function findBundleId(call, target, { register = false } = {}) {
+  const identifier = target.bundleId;
   // filter[identifier] 是開頭比對，所以再比一次全名
   const found = await call(
     "GET",
     `/v1/bundleIds?filter[identifier]=${encodeURIComponent(identifier)}&limit=200`,
   );
-  const bundleId = found.data.find((item) => item.attributes.identifier === identifier);
+  let bundleId = found.data.find((item) => item.attributes.identifier === identifier);
+  if (!bundleId && target.registerAs) {
+    if (!register) return null;
+    bundleId = await registerBundleId(call, target);
+  }
   if (!bundleId) {
     // 紀錄是公開的，別的 app 不列，列開頭一樣的就好
     const near = await call("GET", "/v1/bundleIds?filter[identifier]=org.domyweb.bai&limit=200");
@@ -87,6 +104,7 @@ export async function findBundleId(call, identifier) {
         `名字相近的有：${listed || "一個都沒有"}。`,
     );
   }
+  if (!target.appGroup) return bundleId;
   const capabilities = await call("GET", `/v1/bundleIds/${bundleId.id}/bundleIdCapabilities`);
   if (!capabilities.data.some((item) => item.attributes.capabilityType === "APP_GROUPS")) {
     throw new Error(
@@ -95,6 +113,26 @@ export async function findBundleId(call, identifier) {
     );
   }
   return bundleId;
+}
+
+/// 在後台登記一個不用任何能力的 App ID。只加不改，已經有的不會走到這裡。
+async function registerBundleId(call, { bundleId, registerAs }) {
+  try {
+    const created = await call("POST", "/v1/bundleIds", {
+      data: {
+        type: "bundleIds",
+        attributes: { identifier: bundleId, name: registerAs, platform: "IOS" },
+      },
+    });
+    console.log(`後台原本沒有 App ID ${bundleId}，已經建好了（不用勾任何能力）。`);
+    return created.data;
+  } catch (error) {
+    error.message =
+      `後台沒有 App ID ${bundleId}，自動建立也沒成功。兩條路選一條：` +
+      "到 developer.apple.com → Identifiers → 按＋ → App IDs → App，Bundle ID 填這一串，什麼能力都不用勾，存好再重跑；" +
+      `或把 testflight.yml 的 BAICAI_WATCH 改成 "0"，這一版先不帶手錶。Apple 說的是：${error.message}`;
+    throw error;
+  }
 }
 
 function appleReason(text) {

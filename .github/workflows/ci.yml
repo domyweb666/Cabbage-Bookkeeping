@@ -35,6 +35,85 @@ jobs:
         working-directory: ios/Packages/FinanceCore
         run: swift test
 
+  # 手錶記帳（Apple Watch app）。畫面測試（下面的 ios）產生專案時沒開手錶，手錶編不過不會拖累它們；
+  # 手錶在這裡另外編：模擬器版、實機版（含 32 位元的舊錶）、還有包進 iPhone app 的樣子。
+  # 開關與說明在 ios/BaicaiWatch/watch.yml。
+  watch:
+    name: 手錶 app 編得過
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 90
+    env:
+      BAICAI_WATCH: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 選 Xcode 26
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE_APP"
+
+      - name: 產生 Xcode 專案（有手錶）
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          cd ios && xcodegen generate
+          # 開關沒生效的話專案裡不會有手錶，後面編的就不是手錶了，先擋下來。
+          LIST="$(xcodebuild -list -project AIFinance.xcodeproj)"
+          grep -q BaicaiWatch <<< "$LIST"
+
+      - name: 手錶 app：模擬器版
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild build -project AIFinance.xcodeproj -scheme BaicaiWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath build/WatchDerivedData \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee watch-sim.log | grep -E "error:|warning: unre|\*\* " | tail -100
+
+      # 出版打包時手錶 app 要編兩種晶片，其中一種是 32 位元（舊一點的錶）。這裡不簽章先編一次，免得出版那天才發現。
+      - name: 手錶 app：實機版（不簽章）
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild build -project AIFinance.xcodeproj -scheme BaicaiWatch -configuration Release \
+            -destination 'generic/platform=watchOS' \
+            -derivedDataPath build/WatchDerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee watch-device.log | grep -E "error:|warning: unre|\*\* " | tail -100
+
+      - name: iPhone app 連手錶一起編（模擬器版）
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild build -project AIFinance.xcodeproj -scheme AIFinance \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/WatchDerivedData \
+            ARCHS="$(uname -m)" \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee watch-embed.log | grep -E "error:|warning: unre|\*\* " | tail -100
+
+      - name: 手錶 app 有包進 iPhone app
+        run: |
+          set -euo pipefail
+          APP=ios/build/WatchDerivedData/Build/Products/Debug-iphonesimulator/AIFinance.app
+          WATCH="$APP/Watch/BaicaiWatch.app"
+          test -d "$WATCH"
+          read_key() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+          test "$(read_key "$WATCH" WKCompanionAppBundleIdentifier)" = "$(read_key "$APP" CFBundleIdentifier)"
+          test "$(read_key "$WATCH" WKApplication)" = "true"
+          test "$(read_key "$WATCH" CFBundleShortVersionString)" = "$(read_key "$APP" CFBundleShortVersionString)"
+          test "$(read_key "$WATCH" CFBundleVersion)" = "$(read_key "$APP" CFBundleVersion)"
+          test -d "$APP/PlugIns/BaicaiWidget.appex"
+
+      - name: 上傳紀錄
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-build-logs
+          path: ios/watch-*.log
+          retention-days: 14
+
   ios:
     # 畫面測試一輪要 75 分鐘以上，拆三份同時跑。「其他」跑前兩份沒點名的全部，新增的測試檔不會漏掉。
     name: iOS（${{ matrix.part }}）

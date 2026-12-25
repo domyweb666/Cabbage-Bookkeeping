@@ -2,6 +2,13 @@
 #   brew install xcodegen && cd ios && xcodegen generate
 name: AIFinance
 
+# 手錶記帳（Apple Watch app）。設了環境變數 BAICAI_WATCH=1 才會帶進來，沒設就跟沒有手錶一樣。
+# target 的內容、開關怎麼用，都寫在 BaicaiWatch/watch.yml 最上面。
+include:
+  - path: BaicaiWatch/watch.yml
+    relativePaths: false
+    enable: ${BAICAI_WATCH}
+
 options:
   bundleIdPrefix: org.domyweb
   deploymentTarget:

@@ -219,10 +219,13 @@ final class LedgerModel {
     // MARK: - 動作
 
     /// 新增一筆。成功回傳 true。ledger 是記一筆打開時的那本：打字時加入或離開共用帳本會換本，不能跟著記錯本。
-    func add(_ fields: TxnFields, to ledger: UUID? = nil) -> Bool {
+    /// id：手錶送來的帳用手錶給的編號，同一筆才認得出來（Features/Watch/WatchLink.swift）。平常不用給。
+    func add(_ fields: TxnFields, to ledger: UUID? = nil, id: UUID = UUID()) -> Bool {
         let target = ledger ?? currentLedgerId
         guard ledgerList.contains(where: { $0.id == target }) else { return false }
-        let row = Txn(fields: fields, createdAt: museumWrittenAt, timeZone: days.timeZone.identifier, ledgerId: target)
+        let row = Txn(
+            id: id, fields: fields, createdAt: museumWrittenAt, timeZone: days.timeZone.identifier, ledgerId: target
+        )
         // 記下去之前有沒有超出預算：這一筆剛好讓它超出的話，震動換成超出的那一下（一個動作只震一次）。
         let wasOver = home.isOver
         guard write(row) else { return false }

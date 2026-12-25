@@ -62,6 +62,8 @@ struct AIFinanceApp: App {
         if config.wipe { try? store.wipe() }
         // 問 Apple 買了完整版沒有，也開始聽家長同意、退款這些晚到的結果。
         FullVersion.shared.start()
+        // 手錶記帳：手錶排著的帳，app 一啟動就會送過來，所以資料還沒讀就要先接好。
+        WatchLink.shared.start()
         // 紀錄多的時候解全部資料要一段時間，放背景讀，主執行緒先把畫面畫出來（效能清單第 4 項）。
         _boot = State(initialValue: .loading(store))
     }
@@ -75,6 +77,8 @@ struct AIFinanceApp: App {
         SharedLedgers.shared.start(model)
         // 固定支出到期前的提醒：資料讀好排一次，之後有變就重排。
         FixedReminders.shared.start(model)
+        // 手錶記帳：把手錶送來的記進帳本，再把現在的狀況送給手錶。
+        WatchLink.shared.attach(model)
         boot = .ready(model)
     }
 
