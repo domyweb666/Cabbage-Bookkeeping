@@ -13,13 +13,16 @@ struct FixedEditView: View {
     /// 剛打開時的內容，用來看有沒有動過。
     @State private var opened: FixedDraft?
     @State private var saveFailed = false
+    /// 到期前提醒（FixedReminderPart.swift）。跟著「存」一起記下來。
+    @State private var reminder = FixedReminderChoice()
+    @State private var openedReminder = FixedReminderChoice()
     @FocusState private var focus: Field?
 
     private enum Field { case amount, name }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
 
-    private var isDirty: Bool { opened.map { $0 != draft } ?? false }
+    private var isDirty: Bool { (opened.map { $0 != draft } ?? false) || reminder != openedReminder }
 
     var body: some View {
         NavigationStack {
@@ -28,6 +31,7 @@ struct FixedEditView: View {
                     if item == nil { kindPicker }
                     amountAndName
                     dayPart
+                    FixedReminderPart(choice: $reminder)
                     categoryPart
                     if item != nil { deletePart }
                 }
@@ -206,12 +210,22 @@ struct FixedEditView: View {
             draft = FixedDraft(today: model.today)
         }
         opened = draft
+        reminder = FixedReminderStore.choice(for: item?.id)
+        openedReminder = reminder
     }
 
     private func save() {
         guard let fields = draft.fields else { return }
+        let known = Set(model.allFixed.map(\.id))
         let done = item.map { model.updateFixed($0, with: fields) } ?? model.addFixed(fields)
-        if done { dismiss() } else { saveFailed = true }
+        guard done else {
+            saveFailed = true
+            return
+        }
+        // 新增的那一項，存好才有編號。
+        let saved = item?.id ?? model.allFixed.first { !known.contains($0.id) }?.id
+        if reminder != openedReminder { FixedReminders.shared.save(reminder, for: saved) }
+        dismiss()
     }
 }
 

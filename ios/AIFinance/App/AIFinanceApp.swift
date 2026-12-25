@@ -71,6 +71,8 @@ struct AIFinanceApp: App {
         }.value
         let model = LedgerModel(store: store, saved: saved)
         SharedLedgers.shared.start(model)
+        // 固定支出到期前的提醒：資料讀好排一次，之後有變就重排。
+        FixedReminders.shared.start(model)
         boot = .ready(model)
     }
 
