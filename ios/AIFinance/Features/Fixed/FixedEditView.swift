@@ -82,7 +82,7 @@ struct FixedEditView: View {
     private var amountAndName: some View {
         VStack(spacing: 0) {
             HStack(spacing: Gap.item) {
-                Text(Words.currency).foregroundStyle(Theme.secondaryText)
+                Text(Money.sign).foregroundStyle(Theme.secondaryText)
                 TextField(Words.Fixed.amount, text: $draft.amountText, prompt: prompt(Words.Fixed.amount))
                     .keyboardType(.numberPad)
                     .focused($focus, equals: .amount)

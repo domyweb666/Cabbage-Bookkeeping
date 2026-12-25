@@ -192,7 +192,7 @@ struct BudgetSheet: View {
     private var monthPart: some View {
         part(Words.Budget.month, note: monthNote, noteID: "budgetMonthNote") {
             HStack(spacing: Gap.item) {
-                Text(Words.currency).foregroundStyle(Theme.secondaryText)
+                Text(Money.sign).foregroundStyle(Theme.secondaryText)
                 TextField(monthPrompt, text: $draft.total)
                     .keyboardType(.numberPad)
                     .foregroundStyle(Theme.primaryText)

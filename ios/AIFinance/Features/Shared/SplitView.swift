@@ -162,10 +162,14 @@ struct SplitView: View {
     private func transfersSection(_ board: SplitBoard) -> some View {
         Section {
             ForEach(board.transfers, id: \.self) { transfer in
-                Text(Words.Split.transfer(board.name(transfer.from), board.name(transfer.to), transfer.amount))
-                    .font(Typo.body.font.monospacedDigit())
-                    .foregroundStyle(Theme.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: Metric.row, alignment: .leading)
+                VStack(alignment: .leading, spacing: Gap.tight) {
+                    Text(Words.Split.transfer(board.name(transfer.from), board.name(transfer.to), transfer.amount))
+                        .font(Typo.body.font.monospacedDigit())
+                        .foregroundStyle(Theme.primaryText)
+                    // 旅行帳本多一行約合台幣；一般的帳本沒有這一行。
+                    TravelAbout(amount: transfer.amount, ledger: board.ledger)
+                }
+                .frame(maxWidth: .infinity, minHeight: Metric.row, alignment: .leading)
             }
         } header: {
             header(Words.Split.transfersHeader)

@@ -12,7 +12,7 @@ struct LedgerChip: View {
         let current = model.currentLedger
         Menu {
             ForEach(model.ledgerList) { ledger in
-                let spent = Money.format(model.monthExpense(of: ledger.id))
+                let spent = model.monthSpentShort(ledger)
                 if ledger.id == model.currentLedgerId {
                     Button {} label: {
                         Label(ledger.name, systemImage: "checkmark")

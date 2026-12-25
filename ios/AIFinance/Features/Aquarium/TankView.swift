@@ -66,7 +66,8 @@ struct TankView: View {
         if SmallFishRules.isRare(row), let plain = sheet, let rare = AquariumArtMode.rareSheet(of: plain) {
             sheet = rare
         }
-        let scale: CGFloat = min(SmallFishRules.size(amount: row.amount).scale, scaleCap)
+        // 旅行帳本先換成台幣再比，不然 5,000 日圓會畫成特大的。
+        let scale: CGFloat = min(SmallFishRules.size(amount: model.twdValue(of: row)).scale, scaleCap)
         return TankSmallFish(sheet: sheet, scale: scale)
     }
 

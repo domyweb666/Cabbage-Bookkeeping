@@ -180,6 +180,8 @@ final class LedgerModel {
         if !ledgerList.contains(where: { $0.id == currentLedgerId }) {
             currentLedgerId = ledgerList.first?.id ?? Ledger.mainID
         }
+        // 旅行帳本：金額前面的記號跟著這一本換（LedgerModel+Travel.swift）。
+        Travel.use(travel)
         let current = currentLedgerId
         transactions = allTransactions.filter { $0.belongs(to: current) }
         budgets = allBudgets.filter { $0.belongs(to: current) }
@@ -392,7 +394,10 @@ final class LedgerModel {
     func publish() {
         let next = loadFailed
             ? nil
-            : WidgetSnapshot(today: today, transactions: transactions, budgets: budgets, fixed: fixed, savings: savings)
+            : WidgetSnapshot(
+                today: today, transactions: transactions, budgets: budgets, fixed: fixed, savings: savings,
+                sign: travel?.currency.sign
+            )
         if let last = published, last == next { return }
         // 這次開 app 第一次送才去比檔案：上次關 app 前寫的可能一模一樣，就不用叫小工具重畫。
         // 之後只要跟自己記得的不一樣，檔案一定也不一樣（只有這裡在寫），直接寫。

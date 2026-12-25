@@ -29,10 +29,12 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
     private let fixed: [FixedExpense]
     /// 目前那本帳進行中的存錢。沒有名字，只有數字。
     public let savings: SavingsProgress?
+    /// 金額前面的記號。目前那本是旅行帳本才有（例如 ¥），一般的帳本是 nil，小工具照舊寫 NT$。
+    public let sign: String?
 
     public init(
         today: String, transactions: [Txn], budgets: [Budget], fixed: [FixedExpense],
-        savings: SavingsProgress? = nil
+        savings: SavingsProgress? = nil, sign: String? = nil
     ) {
         let month = today.prefix(7)
         // 固定支出記過的期要帶著，小工具才不會重複算。每年一次的看到去年就夠。
@@ -47,6 +49,7 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         self.budgets = budgets
         self.fixed = fixed.map(\.withoutNote)
         self.savings = savings
+        self.sign = sign
     }
 
     /// 那一天要顯示的數字。還沒打開 app 記進去的固定支出也算。

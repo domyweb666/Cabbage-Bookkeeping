@@ -127,7 +127,7 @@ struct LedgerListView: View {
                     Text(ledger.name)
                         .font(Typo.headline.font)
                         .foregroundStyle(Theme.primaryText)
-                    Text(Words.Ledgers.monthSpent(model.monthExpense(of: ledger.id)))
+                    Text(model.monthSpentLine(ledger))
                         .font(Typo.footnote.font.monospacedDigit())
                         .foregroundStyle(Theme.secondaryText)
                     if let people = shared.companions(ledger.id) {
@@ -181,6 +181,8 @@ struct LedgerListView: View {
             .buttonStyle(.press)
             .disabled(model.loadFailed)
             .accessibilityIdentifier("ledgerAdd")
+            // 旅行帳本（完整版）：用當地的錢記。
+            TravelAddButton()
         }
         .padding(.horizontal, Gap.screenMargin)
         .padding(.vertical, Gap.group)

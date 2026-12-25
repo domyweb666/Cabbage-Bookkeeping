@@ -159,7 +159,9 @@ final class FixedReminders {
         let leads = FixedReminderStore.all
         guard !leads.isEmpty else { return [] }
         return FixedReminderPlan.upcoming(
-            items: model.allFixed, leads: leads, now: Date(), days: model.days, title: { model.title(of: $0) }
+            items: model.allFixed, leads: leads, now: Date(), days: model.days, title: { model.title(of: $0) },
+            // 旅行帳本的固定支出寫當地的錢，其他的一律寫台幣（不看現在開著哪一本）。
+            money: { model.moneyText($0.amount, of: $0.ledgerKey) }
         )
     }
 

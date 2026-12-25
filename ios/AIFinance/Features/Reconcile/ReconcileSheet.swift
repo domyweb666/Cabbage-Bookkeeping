@@ -129,7 +129,7 @@ struct ReconcileSheet: View {
                 .font(Typo.footnote.font)
                 .foregroundStyle(Theme.secondaryText)
             HStack(alignment: .firstTextBaseline, spacing: Gap.tight) {
-                Text(Words.currency)
+                Text(Money.sign)
                     .font(Typo.subheadline.font)
                     .foregroundStyle(Theme.secondaryText)
                 TextField(Words.Reconcile.balancePrompt, text: $balanceText)

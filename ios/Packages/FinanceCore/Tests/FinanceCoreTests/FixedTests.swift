@@ -297,7 +297,9 @@ final class EstimateTests: XCTestCase {
             ],
             book: CategoryBook()
         )
-        let sources = csv.components(separatedBy: "\r\n").dropFirst().prefix(4).map { $0.components(separatedBy: ",").last ?? "" }
+        // 來源是第 11 欄。後面還有幣別、台幣金額（旅行帳本，2026-12-25），所以不能拿最後一欄。
+        let place = CSVExport.header.firstIndex(of: "來源") ?? 0
+        let sources = csv.components(separatedBy: "\r\n").dropFirst().prefix(4).map { $0.components(separatedBy: ",")[place] }
         XCTAssertEqual(sources, ["", "大概", "每月固定", "每年固定"])
     }
 

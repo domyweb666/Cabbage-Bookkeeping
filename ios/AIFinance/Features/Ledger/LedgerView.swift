@@ -94,6 +94,7 @@ struct LedgerView: View {
         summary
             .card()
             .padding(.horizontal, Gap.screenMargin)
+        TravelHomeSlot(place: .page)
         BidHomeSlot(.page, sheet: $bidSheet, onAquarium: onAquarium)
         if !tanks.isEmpty {
             tanksStrip
@@ -232,6 +233,7 @@ struct LedgerView: View {
                     EdgeInsets(top: Gap.cardPad, leading: Gap.cardPad, bottom: Gap.cardPad, trailing: Gap.cardPad)
                 )
             }
+            TravelHomeSlot(place: .list)
             BidHomeSlot(.list, sheet: $bidSheet, onAquarium: onAquarium)
             if !tanks.isEmpty {
                 Section {

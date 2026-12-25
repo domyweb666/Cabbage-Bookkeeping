@@ -22,6 +22,9 @@ public struct Ledger: Codable, Identifiable, Hashable, Sendable {
     /// 刪掉的那一刻。刪掉的帳本留著，裡面的紀錄才找得到自己屬於哪一本。
     public var deletedAt: Date?
     public let schemaVersion: Int
+    /// 旅行帳本才有：記的是哪一國的錢、匯率多少（Travel.swift）。一般的帳本是 nil，存檔裡也不會多這一欄。
+    /// 舊資料沒有這欄，讀出來是 nil；舊版 app 讀到有這欄的會略過，當成一般的帳本。
+    public private(set) var travel: TravelMoney?
 
     public init(id: UUID = UUID(), name: String, color: LedgerColor, createdAt: Date) {
         self.id = id
@@ -43,6 +46,13 @@ public struct Ledger: Codable, Identifiable, Hashable, Sendable {
         var copy = self
         copy.name = Self.clean(name)
         copy.color = color
+        return copy
+    }
+
+    /// 換成旅行帳本，或改匯率。名字、顏色、編號都不動。
+    public func withTravel(_ money: TravelMoney?) -> Ledger {
+        var copy = self
+        copy.travel = money
         return copy
     }
 

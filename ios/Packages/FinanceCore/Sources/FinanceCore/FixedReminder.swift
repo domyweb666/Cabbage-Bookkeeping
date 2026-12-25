@@ -44,7 +44,8 @@ public enum FixedReminderPlan {
     /// - 發的時間已經過了的那一期不排。
     public static func upcoming(
         items: [FixedExpense], leads: [UUID: FixedReminderLead], now: Date, days: Days,
-        limit: Int = FixedReminderPlan.limit, title: (FixedExpense) -> String
+        limit: Int = FixedReminderPlan.limit, title: (FixedExpense) -> String,
+        money: (FixedExpense) -> String = { Money.twd($0.amount) }
     ) -> [FixedReminder] {
         let today = days.day(of: now)
         var rows: [FixedReminder] = []
@@ -58,7 +59,7 @@ public enum FixedReminderPlan {
                 if let moment = moment(of: fireDay, days: days), moment > now {
                     rows.append(FixedReminder(
                         id: id(item: item.id, due: due), itemId: item.id, due: due, fireDay: fireDay, hour: hour,
-                        body: body(lead: lead, title: name, amount: item.amount)
+                        body: body(lead: lead, title: name, money: money(item))
                     ))
                 }
                 let next = days.adding(days: 1, to: due)
@@ -77,12 +78,17 @@ public enum FixedReminderPlan {
 
     /// 通知上的那一句：「明天扣 Netflix NT$390」。
     public static func body(lead: FixedReminderLead, title: String, amount: Int) -> String {
+        body(lead: lead, title: title, money: Money.twd(amount))
+    }
+
+    /// money 是寫好的金額。提醒是每一本帳的固定支出都會發，不能看「現在開著哪一本」，所以要呼叫的人講清楚是哪一種錢。
+    public static func body(lead: FixedReminderLead, title: String, money: String) -> String {
         let when: String
         switch lead {
         case .oneDay: when = "明天"
         case .threeDays: when = "3 天後"
         }
-        return "\(when)扣 \(title) \(Money.format(amount))"
+        return "\(when)扣 \(title) \(money)"
     }
 
     /// 那一天發提醒的時間點。

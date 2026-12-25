@@ -54,6 +54,8 @@ struct SplitBoard {
         let txns = model.allTransactions
         let today = model.today
         let saved = shared.settled.filter { $0.ledgerId == ledger }
+        // 這一本是旅行帳本的話，金額後面寫當地的錢（不一定是現在開著的那一本）。
+        Words.Split.unit = model.travel(of: ledger)?.currency.name ?? "元"
         self.ledger = ledger
         self.today = today
         self.saved = saved

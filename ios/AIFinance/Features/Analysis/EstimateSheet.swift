@@ -30,7 +30,7 @@ struct EstimateSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: Gap.item) {
-                        Text(Words.currency).foregroundStyle(Theme.secondaryText)
+                        Text(Money.sign).foregroundStyle(Theme.secondaryText)
                         TextField(Words.Analysis.estimateAmount, text: $text)
                             .keyboardType(.numberPad)
                             .focused($focused)

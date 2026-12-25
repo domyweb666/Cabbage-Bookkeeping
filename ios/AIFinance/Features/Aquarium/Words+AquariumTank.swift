@@ -14,7 +14,7 @@ extension Words.Aquarium {
     }
 
     /// 「120 元」
-    static func fishAmount(_ amount: Int) -> String { "\(Money.grouped(amount)) 元" }
+    static func fishAmount(_ amount: Int) -> String { Money.worded(amount) }
 
     /// 一條記帳小魚給讀螢幕念的：「茶金，咖啡，120 元，12 月 3 日 週四」。沒有魚名就從分類開始。
     /// day 給已經寫成字的日期（今天、昨天、12 月 3 日 週四）。

@@ -62,6 +62,9 @@ extension LedgerModel {
             case .budget(let budget) where elsewhere.contains(budget.id): continue
             case .fixed(let fixed) where elsewhere.contains(fixed.id): continue
             case .savings(let goal) where elsewhere.contains(goal.id): continue
+            // 舊版 app 送回來的帳本沒有幣別那一欄，手機上原本有的留著，不然旅行帳本會變回台幣。
+            case .ledger(let ledger):
+                accepted.append(.ledger(ledger.keepingTravel(from: savedLedgers.first { $0.id == ledger.id })))
             default: accepted.append(item)
             }
         }

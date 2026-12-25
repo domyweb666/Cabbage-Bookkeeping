@@ -52,7 +52,8 @@ public enum SharedItem: Codable, Hashable, Sendable {
     /// 收到的東西能不能收：要真的是這一本的，金額不能是負的。別人傳來的資料不能動到其他帳本。
     public func fits(_ ledger: UUID) -> Bool {
         switch self {
-        case .ledger(let item): return item.id == ledger && item.deletedAt == nil
+        // 旅行帳本的匯率要是正的；壞掉的不收，免得整本的台幣金額變成 0。
+        case .ledger(let item): return item.id == ledger && item.deletedAt == nil && (item.travel?.isValid ?? true)
         case .txn(let item): return item.belongs(to: ledger) && item.amount > 0
         case .budget(let item): return item.belongs(to: ledger) && item.amount >= 0
         case .fixed(let item): return item.belongs(to: ledger) && item.amount > 0

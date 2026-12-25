@@ -33,7 +33,9 @@ extension Words {
         static let drifted = "上次結清之後，那段時間的帳有變動。要收回重新結清嗎？"
         static let rule = "誰記的就算誰付的，大家平分。收入不算。"
 
-        static func yuan(_ amount: Int) -> String { "\(Money.grouped(amount)) 元" }
+        /// 金額後面的字。分帳開的是旅行帳本時是當地的錢的名字（SplitBoard 一建好就設），平常是元。
+        static var unit = "元"
+        static func yuan(_ amount: Int) -> String { "\(Money.grouped(amount)) \(unit)" }
 
         static func iGive(_ name: String, _ amount: Int) -> String { "你要給\(name) \(yuan(amount))" }
         static func iGet(_ name: String, _ amount: Int) -> String { "\(name)要給你 \(yuan(amount))" }

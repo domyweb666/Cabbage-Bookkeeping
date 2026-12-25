@@ -24,6 +24,8 @@ struct LedgerEditView: View {
                 VStack(alignment: .leading, spacing: Gap.section) {
                     namePart
                     colorPart
+                    // 旅行帳本才有：看匯率、改匯率。
+                    if let ledger = ledger { TravelRatePart(ledger: ledger) }
                     Text(Words.Ledgers.note)
                         .font(Typo.footnote.font)
                         .foregroundStyle(Theme.secondaryText)

@@ -20,6 +20,8 @@ enum Shared {
 /// 這裡失敗都不影響記帳：紀錄存在 App 自己的資料庫，小工具少更新一次而已。
 enum WidgetBridge {
     private static let fileName = "widget.json"
+    /// 現在是不是跑在小工具裡（小工具的執行檔包在 .appex 裡）。
+    private static let isWidget = Bundle.main.bundlePath.hasSuffix(".appex")
 
     /// 群組沒開好時是 nil，那就沒有小工具可以更新。
     private static var fileURL: URL? {
@@ -55,7 +57,11 @@ enum WidgetBridge {
         guard let url = fileURL else { return nil }
         do {
             let snapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(contentsOf: url))
-            return snapshot.schemaVersion <= WidgetSnapshot.currentSchema ? snapshot : nil
+            guard snapshot.schemaVersion <= WidgetSnapshot.currentSchema else { return nil }
+            // 小工具是另一個行程：目前那本是旅行帳本的話，金額前面的記號照快照換（例如 ¥），不然是 NT$。
+            // App 這邊換帳本時自己會換（LedgerModel.changed），這裡不能動，讀到的是上一次的。
+            if isWidget { Money.sign = snapshot.sign ?? Money.home }
+            return snapshot
         } catch {
             return nil
         }

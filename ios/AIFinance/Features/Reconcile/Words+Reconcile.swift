@@ -38,7 +38,7 @@ extension Words {
 
         // 有差額時的那張卡。
 
-        static func missingTitle(_ amount: Int) -> String { "這 \(Money.grouped(amount)) 元可能是忘了記的" }
+        static func missingTitle(_ amount: Int) -> String { "這 \(Money.worded(amount))可能是忘了記的" }
         static let missingBody = "補一筆「其他」就對上了。"
         static func extraTitle(_ amount: Int) -> String { "多了 \(Money.format(amount))，可能有收入忘了記" }
         static let extraBody = "補一筆「其他收入」就對上了。"
