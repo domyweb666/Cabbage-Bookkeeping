@@ -1,8 +1,8 @@
 import FinanceCore
 import SwiftUI
 
-/// 水族館：從主畫面推進來的一頁，自己藏導覽列。
-/// 中間是立體的館（MuseumStage），上面換館和材料（MuseumHUD），下面一張卡（MuseumDock）；
+/// 水族館分頁，自己藏導覽列。
+/// 中間是立體的館（MuseumStage），上面換館和材料（MuseumHUD），下面一張卡（MuseumDock）和分頁列；
 /// 點缸位從下面升起蓋缸或缸內的視窗，上面留著看那一缸。
 struct MuseumView: View {
     /// 從下面升起的視窗。蓋好缸直接換成那一缸，視窗不收。
@@ -27,8 +27,8 @@ struct MuseumView: View {
     @Environment(LedgerModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) var scenePhase
-    @Environment(\.dismiss) var dismiss
 
+    private let onTab: (RootTab) -> Void
     private let onEntry: () -> Void
 
     // 動作在 MuseumView+Actions.swift，所以下面這些不是 private。
@@ -55,7 +55,8 @@ struct MuseumView: View {
     @State private var dockHeight: CGFloat = 0
     @State private var ticketPoint = CGPoint.zero
 
-    init(onEntry: @escaping () -> Void) {
+    init(onTab: @escaping (RootTab) -> Void, onEntry: @escaping () -> Void) {
+        self.onTab = onTab
         self.onEntry = onEntry
     }
 
@@ -68,9 +69,13 @@ struct MuseumView: View {
             }
             .ignoresSafeArea()
         }
+        // 彈出視窗裡的鍵盤不要算進下面的安全區，分頁列才不會被頂上來、鏡頭也不會跟著動。
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.hallSea.ignoresSafeArea())
+        // 只給收藏頁左上的返回鈕用。
+        .navigationTitle(Words.Aquarium.title)
         .toolbar(.hidden, for: .navigationBar)
-        .navigationDestination(isPresented: $showsDex) { MuseumDexView() }
+        .navigationDestination(isPresented: $showsDex) { CollectionView() }
         .sheet(isPresented: $showsPanel, onDismiss: panelDismissed) { panelSheet(state) }
         .onChange(of: showsPanel) { _, isUp in
             if isUp { isPanelUp = true }
@@ -99,7 +104,7 @@ struct MuseumView: View {
 
     private func hallPage(_ state: MuseumState, size: CGSize, safe: EdgeInsets) -> some View {
         ZStack(alignment: .top) {
-            stage(state, size: size)
+            stage(state, size: size, safe: safe)
             Theme.hallShadow
                 .opacity(isVeiled ? 0.7 : 0)
                 .allowsHitTesting(false)
@@ -112,10 +117,12 @@ struct MuseumView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudBottom = $0 }
                 // 不對讀屏藏起來：藏過再放出來，系統給讀屏的按鈕位置會跑掉。讀屏按了就先收視窗再做。
                 .allowsHitTesting(!showsPanel)
-            dock(state)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
-                .overlay(alignment: .top) { awayTickets }
-                .padding(Theme.Part.hallEdge)
+            bottom(state)
+                .padding(.horizontal, Theme.Part.hallEdge)
+                // 跟帳本的分頁列停在同一個高度；摺疊機右邊那一條也讓開。
+                .padding(.bottom, safe.bottom + Gap.group)
+                .padding(.leading, safe.leading)
+                .padding(.trailing, safe.trailing)
                 .frame(maxHeight: size.height * Theme.Part.hallDockShare, alignment: .bottom)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .opacity(showsPanel ? 0 : 1)
@@ -133,11 +140,11 @@ struct MuseumView: View {
     }
 
     @ViewBuilder
-    private func stage(_ state: MuseumState, size: CGSize) -> some View {
+    private func stage(_ state: MuseumState, size: CGSize, safe: EdgeInsets) -> some View {
         let tags = MuseumSiteTag.all(in: hall, state: state, guest: model.museumGuest, mode: mode)
         if MuseumScene.isAvailable {
             MuseumStage(
-                state: state, spots: MuseumScene.spots(state), aim: aim(size), tags: tags,
+                state: state, spots: MuseumScene.spots(state), aim: aim(size, safe), tags: tags,
                 links: mode == nil ? MuseumLinkTag.all(in: hall, state: state) : [], burst: burst,
                 ticketPoint: ticketPoint, isMoving: isMoving,
                 onTap: { site in tapCanvas(site, state) }, onTag: { site in tapSite(site, state) }
@@ -147,26 +154,45 @@ struct MuseumView: View {
                 MuseumSiteList(tags: tags) { site in tapSite(site, state) }
                     .padding(.horizontal, Gap.cardPad)
                     .padding(.top, hudBottom + Gap.group)
-                    .padding(.bottom, dockHeight + Theme.Part.hallEdge * 2)
+                    .padding(.bottom, dockHeight + safe.bottom + Gap.group * 2)
                     .opacity(tags.isEmpty ? 0 : 1)
             }
             .accessibilityHidden(showsPanel)
         }
     }
 
-    private func aim(_ size: CGSize) -> MuseumAim {
+    private func aim(_ size: CGSize, _ safe: EdgeInsets) -> MuseumAim {
         MuseumAim(
             size: size, top: hudBottom,
-            bottom: showsPanel ? size.height * Theme.Part.hallSheetShare : dockHeight + Theme.Part.hallEdge,
+            bottom: showsPanel ? size.height * Theme.Part.hallSheetShare : dockHeight + safe.bottom + Gap.group,
             hall: hall, site: showsPanel ? panel.site : nil, isReady: hudBottom > 0 && dockHeight > 0
         )
     }
 
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
-            state: state, hall: hall, isCollecting: burst != nil, onBack: { afterPanel { dismiss() } },
+            state: state, hall: hall, isCollecting: burst != nil,
             onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
+    }
+
+    /// 提示條、下面那張卡、分頁列。提示條浮在卡片上面，不算進高度，它出來和收掉時鏡頭才不會跟著動。
+    private func bottom(_ state: MuseumState) -> some View {
+        VStack(spacing: Gap.group) {
+            ToastSlot()
+            VStack(spacing: Gap.group) {
+                dock(state)
+                    .overlay(alignment: .top) { awayTickets }
+                // 選招牌、搬家到一半不能換頁。
+                RootTabBar(
+                    tab: .museum, showsMuseum: true, onPick: { target in afterPanel { onTab(target) } },
+                    onEntry: { afterPanel(onEntry) }
+                )
+                .padding(.horizontal, Gap.item)
+                .allowsHitTesting(mode == nil)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
+        }
     }
 
     private func dock(_ state: MuseumState) -> some View {

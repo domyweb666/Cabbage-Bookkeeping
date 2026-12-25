@@ -39,19 +39,11 @@ final class TravelLedgerUITests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    private var menuButton: XCUIElement { app.ledgerTab }
 
     /// 回到主畫面：推進去的頁按左上角的返回，一層一層退。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
     /// 打開 app，走到設定 › 帳本，停在帳本清單。
@@ -59,14 +51,7 @@ final class TravelLedgerUITests: XCTestCase {
         app.launchArguments += extra
         app.launch()
         XCTAssertTrue(menuButton.waitForExistence(timeout: 60))
-        let settings = app.buttons["menu_設定"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if settings.waitForExistence(timeout: 5) { break }
-        }
-        // 選單滑出來要一點時間，慢的機器會按不到。
-        for _ in 0..<20 where !settings.isHittable { Thread.sleep(forTimeInterval: 0.5) }
-        settings.tapMenuRow()
+        app.open("設定")
         let row = app.buttons["ledgersRow"]
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         row.tap()

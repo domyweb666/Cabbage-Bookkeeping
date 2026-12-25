@@ -17,6 +17,9 @@ struct SettingsView: View {
     /// 水族館（遊戲層）開著沒有。沒存過算開著；關掉後記帳、預算、分析、對帳都照舊（Data/GameLayer.swift）。
     @AppStorage(GameLayer.storageKey) private var aquariumOn = true
 
+    /// 對帳視窗掛在 RootView 上。
+    @Environment(\.openReconcile) private var openReconcile
+
     @State private var exportFile: ExportFile?
     @State private var alertText: String?
     @State private var showsFull = false
@@ -28,8 +31,8 @@ struct SettingsView: View {
     /// 匯出的是全部帳本的，所以看全部帳本有沒有紀錄。
     private var canExport: Bool { model.hasAnyRecord && !model.loadFailed }
 
-    /// 從主畫面左上選單推進來（主畫面 B，2026-12-15），用外面那個 NavigationStack，自己不再包一層。
-    /// 導覽列寫「設定」、左上角回主畫面；下面各列照舊推進各自的頁。
+    /// 從帳本右上推進來，用外面那個 NavigationStack，自己不再包一層。
+    /// 導覽列寫「設定」、左上角回帳本；下面各列照舊推進各自的頁。
     var body: some View {
         DomyPage(background: Theme.background, bottomInset: 0) {
             appSection
@@ -79,7 +82,8 @@ struct SettingsView: View {
         .tint(Theme.accent)
     }
 
-    /// 這一區只剩帳本。常用分類、固定支出、存錢、成就在左上選單裡，多米 2026-12-22 說兩邊不要重複，設定頁的拿掉。
+    /// 帳本、對帳、快速記帳的教學。成就平常在館的收藏裡，沒有館時才放這裡。
+    /// 常用分類、固定支出、存錢各有自己的入口，不重複放（多米 2026-12-22）。
     private var appSection: some View {
         RowCard(Words.Settings.appSection) {
             // 右邊寫現在這本，點進去換、新增、改名字、刪除。
@@ -93,6 +97,19 @@ struct SettingsView: View {
             .buttonStyle(.row)
             .accessibilityIdentifier("ledgersRow")
             RowDivider()
+            // 右邊寫這週對了沒，還沒對過不寫。
+            Button(action: openReconcile) {
+                VeggieRow(
+                    icon: "checkmark.shield", title: Words.Reconcile.title, value: reconcileValue, accessory: .push
+                )
+            }
+            .buttonStyle(.row)
+            .accessibilityIdentifier("reconcileRow")
+            RowDivider()
+            if !MuseumLayer.shows(aquariumOn) {
+                achievementsRow
+                RowDivider()
+            }
             // 教人把「記一筆」放到鎖定畫面、控制中心、動作按鈕。
             NavigationLink {
                 QuickEntryGuideView()
@@ -102,6 +119,24 @@ struct SettingsView: View {
             .buttonStyle(.row)
             .accessibilityIdentifier("quickEntryRow")
         }
+    }
+
+    private var reconcileValue: String? {
+        guard !model.loadFailed, model.hasReconciled else { return nil }
+        return model.reconciledThisWeek ? Words.Reconcile.menuDone : Words.Reconcile.menuTodo
+    }
+
+    private var achievementsRow: some View {
+        let center = AchievementCenter.shared
+        let score = Words.Achievements.score(center.unlockedCount, of: Achievement.all.count)
+        return NavigationLink {
+            AchievementsView()
+        } label: {
+            VeggieRow(icon: "rosette", title: Words.Achievements.title, value: score, accessory: .push)
+        }
+        .buttonStyle(.row)
+        .accessibilityLabel(Words.Achievements.rowSpoken(score: score, hasNew: center.hasFresh))
+        .accessibilityIdentifier("achievementsRow")
     }
 
     /// 一般。水族館准出現的時候（畫面測試預設不准，AppConfig.aquarium）多一列開關，卡片下面一句說明關掉會怎樣。

@@ -54,63 +54,36 @@ final class AchievementsTests: XCTestCase {
         XCTAssertTrue(element.exists, "捲到底還是找不到")
     }
 
-    // 主畫面 B（2026-12-15）：沒有分頁列。主畫面就是明細，左上選單、右上分析、底部記一筆。
+    // 底部三格（2026-12-25）。沒帶 -aquarium 的從帳本開始，只有記一筆和帳本兩格。
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    /// 回到帳本分頁：開著的視窗關掉、推進去的頁退回來。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
-    /// 打開左上選單，點一項（明細、分析、預算、成就、固定支出、常用分類、存錢、設定）。
-    /// CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    /// 去某一頁。走哪條路在 Nav.swift。
     private func openMenu(_ label: String) {
-        backToHome()
-        let item = app.buttons["menu_\(label)"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(disappears(item), "點了選單要收起來")
+        app.open(label)
     }
 
-    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
+    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他走各自的入口。
     private func showTab(_ label: String) {
         if label == "明細" { backToHome() } else { openMenu(label) }
     }
 
-    /// 選單裡「成就」那一列（設定頁那列 2026-12-22 拿掉了）。選單還沒開就先打開；大字時可能在畫面外，先捲到按得到。
+    /// 設定頁的「成就」那一列（水族館關著時才有；開著的走收藏，在 RootTabsTests 驗）。不在設定頁就先過去。
     private func achievementsRow() -> XCUIElement {
-        let row = app.buttons["menu_成就"]
-        if !row.exists {
-            backToHome()
-            for _ in 0..<3 {
-                menuButton.tap()
-                if row.waitForExistence(timeout: 5) { break }
-            }
-        }
+        let row = app.buttons["achievementsRow"]
+        if !row.exists { app.open("設定") }
         XCTAssertTrue(row.waitForExistence(timeout: 30))
-        let menu = any("sideMenu")
-        for _ in 0..<4 where !row.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
         return row
     }
 
-    /// 從選單進成就頁。CI 的模擬器忙的時候第一下會被吃掉，還沒進去就再點一次。
+    /// 從設定進成就頁。CI 的模擬器忙的時候第一下會被吃掉，還沒進去就再點一次。
     private func openAchievements() {
         let row = achievementsRow()
         row.tap()
@@ -134,15 +107,15 @@ final class AchievementsTests: XCTestCase {
 
     // MARK: - 成就頁、詳情
 
-    /// 用了四個月的人第一次打開有成就的版本：以前做到的一次全給，不滑橫幅，選單那一列有小紅點。
+    /// 用了四個月的人第一次打開有成就的版本：以前做到的一次全給，不滑橫幅，設定頁那一列念得出有新的。
     func testAchievementsPageAndDetail() {
         launch(demo: "steady", extra: ["-achievementBanner"])
         XCTAssertFalse(app.buttons["achievementBanner"].waitForExistence(timeout: 3), "第一次算不滑橫幅")
 
         let row = achievementsRow()
-        XCTAssertTrue(wait("menu_成就", contains: "10／25"))
-        XCTAssertTrue(wait("menu_成就", contains: "有新拿到的"))
-        shot("160-選單-成就那一列")
+        XCTAssertTrue(wait("achievementsRow", contains: "10／25"))
+        XCTAssertTrue(wait("achievementsRow", contains: "有新拿到的"))
+        shot("160-設定-成就那一列")
 
         row.tap()
         let summary = any("achievementsSummary")
@@ -177,12 +150,12 @@ final class AchievementsTests: XCTestCase {
         app.swipeUp(velocity: .slow)
         settledShot("162-成就頁-下半")
 
-        // 看過了，回主畫面再打開選單，小紅點收掉。
+        // 看過了，回設定頁，那一列不再念有新的。
         app.backButton.tap()
         let again = achievementsRow()
         let cleared = NSPredicate(format: "NOT (label CONTAINS %@)", "有新拿到的")
         let expectation = XCTNSPredicateExpectation(predicate: cleared, object: again)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed, "看過之後小紅點要收掉")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 10), .completed, "看過之後不再念有新拿到的")
     }
 
     // MARK: - 橫幅
@@ -231,7 +204,7 @@ final class AchievementsTests: XCTestCase {
     func testAchievementsInLargeText() {
         launch(demo: "steady", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         _ = achievementsRow()
-        shot("170-選單-成就那一列-大字")
+        shot("170-設定-成就那一列-大字")
         openAchievements()
         settledShot("171-成就頁-大字")
         openDetail("R04")

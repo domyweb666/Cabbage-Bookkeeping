@@ -6,13 +6,12 @@ enum MuseumSpace {
     static let page = "museum-page"
 }
 
-/// 館最上面兩排：回明細、換館、圖鑑；下面一排是門票和材料。
+/// 館最上面兩排：換館、收藏；下面一排是門票和材料。
 struct MuseumHUD: View {
     let state: MuseumState
     let hall: Int
     /// 剛收門票：數字等票飛到了才跳。
     let isCollecting: Bool
-    let onBack: () -> Void
     let onDex: () -> Void
     let onHall: (Int) -> Void
     let onTicketPoint: (CGPoint) -> Void
@@ -20,13 +19,14 @@ struct MuseumHUD: View {
     var body: some View {
         VStack(spacing: Gap.item) {
             HStack(spacing: Gap.item) {
-                MuseumRoundButton(
-                    symbol: "chevron.left", label: Words.MuseumHall.back, id: "museum-back", action: onBack
-                )
                 MuseumHallTabs(opened: state.halls, hall: hall, onHall: onHall)
                 MuseumRoundButton(
                     symbol: "book.closed.fill", label: Words.MuseumHall.dex, id: "museum-dex", action: onDex
                 )
+                // 有新拿到還沒看過的成就。原本亮在左上選單那一列。
+                .overlay(alignment: .topTrailing) {
+                    if AchievementCenter.shared.hasFresh { AchievementDot().allowsHitTesting(false) }
+                }
             }
             MuseumPurse(state: state, isCollecting: isCollecting, onTicketPoint: onTicketPoint)
         }

@@ -5,8 +5,6 @@ import FinanceCore
 
 extension Words {
     enum MuseumDex {
-        static let title = "圖鑑"
-
         /// 最上面：「見過 12／21 種」。
         static func total(_ met: Int) -> String { "見過 \(met)／\(MuseumFish.all.count) 種" }
         static let hint = "館裡有的、以前來過的魚會有顏色。點一種，看牠喜歡哪種缸、去哪裡買。"

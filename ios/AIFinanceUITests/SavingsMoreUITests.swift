@@ -51,34 +51,16 @@ final class SavingsMoreUITests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    /// 回到帳本分頁：開著的視窗關掉、推進去的頁退回來。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
-    /// 從左上選單打開存錢那一頁。
+    /// 從帳本打開存錢那一頁。
     private func openSavings() {
-        backToHome()
-        let item = app.buttons["menu_存錢"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「存錢」")
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(disappears(item), "點了選單要收起來")
+        app.open("存錢")
     }
 
     /// 點一顆可能在畫面下面的按鈕：先捲到看得到。

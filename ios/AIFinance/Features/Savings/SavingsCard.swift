@@ -112,7 +112,32 @@ struct SavingsBar: View {
     }
 }
 
-/// 存錢那一頁：記帳頁點那一條、設定頁點「存錢」都到這裡。還沒開始時說怎麼開始。
+/// 還沒開始存錢時，帳本上的入口。點了打開存錢那一頁。
+struct SavingsEntryRow: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Gap.item) {
+                Label(Words.Saving.title, systemImage: "banknote")
+                    .foregroundStyle(Theme.primaryText)
+                Spacer(minLength: Gap.item)
+                Image(systemName: "chevron.right")
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+            .font(Typo.subheadline.font)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.row)
+        // 存錢那一頁裡的「開始存錢」已經叫 savingsStart，這裡不能同名。
+        .accessibilityIdentifier("savingsEntry")
+    }
+}
+
+/// 存錢那一頁：帳本點那一條到這裡。還沒開始時說怎麼開始。
 /// 每個目標一張卡，先開始的在上面；最下面是「再加一筆」（完整版，最多 SavingsBoard.maxGoals 個）。
 struct SavingsPage: View {
     @Environment(LedgerModel.self) private var model

@@ -22,33 +22,36 @@ extension Theme.Part {
 /// 多久看一次別的視窗收了沒（不是動畫，不放 Motion）。
 private let museumWelcomePoll: Duration = .milliseconds(400)
 
-// MARK: - 掛在主畫面上
+// MARK: - 掛在 RootView 上
 
 extension View {
-    /// 主畫面要管的水族館三件事：換存檔和換日、月結的視窗、改版說明。
-    func museumHome(closing: Binding<MonthCloseTarget?>, onAquarium: @escaping () -> Void) -> some View {
-        modifier(MuseumHomeHost(closing: closing, onAquarium: onAquarium))
+    /// 不管停在哪一個分頁都要管的水族館三件事：換存檔和換日、月結的視窗、改版說明。
+    /// isHome 是停在分頁的根頁，改版說明只在這時候出。
+    func museumHome(
+        closing: Binding<MonthCloseTarget?>, isHome: Bool, onAquarium: @escaping () -> Void
+    ) -> some View {
+        modifier(MuseumHomeHost(closing: closing, isHome: isHome, onAquarium: onAquarium))
     }
 }
 
 private struct MuseumHomeHost: ViewModifier {
     @Environment(LedgerModel.self) private var model
-    @Environment(\.isCurrentPage) private var isCurrentPage
     @AppStorage(GameLayer.storageKey) private var aquariumOn = true
     @AppStorage(MuseumLayer.welcomeKey) private var isWaiting = false
 
     @Binding var closing: MonthCloseTarget?
+    let isHome: Bool
     let onAquarium: () -> Void
 
     @State private var showsWelcome = false
-    /// 按了「去看看」，視窗收完才推進館。
+    /// 按了「去看看」，視窗收完才換到館。
     @State private var goes = false
 
     /// 水族館開著時是今天，換日、剛打開開關都會變。
     private var tickDay: String { MuseumLayer.shows(aquariumOn) ? model.today : "" }
 
     private var canWelcome: Bool {
-        isWaiting && isCurrentPage && !model.loadFailed && MuseumLayer.shows(aquariumOn)
+        isWaiting && isHome && !model.loadFailed && MuseumLayer.shows(aquariumOn)
     }
 
     func body(content: Content) -> some View {

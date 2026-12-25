@@ -12,7 +12,7 @@ extension MuseumView {
         #endif
     }()
 
-    /// 退到背景、推了圖鑑時不用一直畫。
+    /// 退到背景、推了收藏時不用一直畫。
     var isMoving: Bool { !Self.isStill && !reduceMotion && scenePhase == .active && !showsDex }
 
     func hasRecorded(_ state: MuseumState) -> Bool {
@@ -31,7 +31,7 @@ extension MuseumView {
         return state.tank(at: site)?.fish.isEmpty == false
     }
 
-    /// 第一次進來停在招牌缸那一館。從圖鑑回來時不動。
+    /// 第一次進來停在招牌缸那一館。從收藏回來時不動。
     func enter() {
         model.tickMuseum()
         guard !hasOpened else { return }
@@ -39,13 +39,9 @@ extension MuseumView {
         hall = min(model.museum.halls - 1, MuseumRules.hall(ofSite: model.museum.star))
     }
 
-    /// 讀螢幕的「返回」手勢：先退掉眼前這一層。
+    /// 讀螢幕的「返回」手勢：退掉選招牌、搬家。館是分頁，沒有上一頁。
     func leave() {
-        if mode != nil {
-            mode = nil
-        } else {
-            dismiss()
-        }
+        mode = nil
     }
 
     // MARK: 選

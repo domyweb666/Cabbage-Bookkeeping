@@ -1,0 +1,220 @@
+import XCTest
+
+/// 經營水族館畫面測試共用的小工具。Museum 開頭的兩個、TankThemeTests、RootTabsTests 都從這裡來，這個類別自己沒有測試。
+/// 資料用 -museumDemo 的四種樣子，日子由假資料決定，所以不帶 -today。-museumStill 讓立體的館停住。
+class MuseumUITestCase: XCTestCase {
+    var app: XCUIApplication!
+
+    /// 慢的機器很常見，等東西一律給這麼久。
+    let patience: TimeInterval = 60
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    // MARK: 打開
+
+    /// 打開 app，等 landmark 出來。一打開就在館。同一個測試可以叫好幾次，每次都從頭開始。
+    func launch(_ demo: String, extra: [String] = [], landmark: String = "museum-tickets") {
+        app.launchArguments = [
+            "-memoryStore", "-noAutoEntry", "-museumStill",
+            "-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW",
+            "-museumDemo", demo,
+        ] + extra
+        app.launch()
+        XCTAssertTrue(any(landmark).waitForExistence(timeout: patience), "\(demo) 打開後要有 \(landmark)")
+    }
+
+    // MARK: 找
+
+    func any(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id].firstMatch
+    }
+
+    func text(_ fragment: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
+    }
+
+    /// 現在這一館裡，念出來有這幾個字的缸位，回傳它的 id。不寫死第幾缸，示範的走法改了也找得到。
+    func site(_ words: String) -> String {
+        let rule = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "museum-site-", words)
+        let found = app.descendants(matching: .any).matching(rule).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: patience), "這一館要有「\(words)」的缸位")
+        return found.identifier
+    }
+
+    func label(_ id: String) -> String {
+        let element = any(id)
+        return element.exists ? element.label : ""
+    }
+
+    // MARK: 等
+
+    func poll(_ timeout: TimeInterval, _ isDone: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if isDone() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return isDone()
+    }
+
+    func wait(_ id: String, contains fragment: String) -> Bool {
+        poll(patience) { label(id).contains(fragment) }
+    }
+
+    func disappears(_ id: String) -> Bool {
+        poll(patience) { !any(id).exists }
+    }
+
+    // MARK: 數字
+
+    /// 一句話裡的數字，照順序。「還差 1,046 張」是 1046。
+    func numbers(in sentence: String) -> [Int] {
+        sentence.split { !"0123456789,".contains($0) }
+            .compactMap { Int($0.replacingOccurrences(of: ",", with: "")) }
+    }
+
+    /// 那個東西念出來的第一個數字。word 有給的話，從那幾個字後面開始找。
+    func number(_ id: String, after word: String? = nil) -> Int? {
+        let sentence = label(id)
+        guard let word else { return numbers(in: sentence).first }
+        guard let found = sentence.range(of: word) else { return nil }
+        return numbers(in: String(sentence[found.upperBound...])).first
+    }
+
+    func readNumber(_ id: String, after word: String? = nil) throws -> Int {
+        XCTAssertTrue(any(id).waitForExistence(timeout: patience), "找不到 \(id)")
+        return try XCTUnwrap(number(id, after: word), "\(id) 念的是「\(label(id))」，讀不到數字")
+    }
+
+    func expect(_ id: String, after word: String? = nil, _ count: Int, _ why: String) {
+        let isRight = poll(patience) { number(id, after: word) == count }
+        XCTAssertTrue(isRight, "\(why)：要是 \(count)，現在念「\(label(id))」")
+    }
+
+    // MARK: 手上的材料
+
+    /// 館上面那一條，每種材料一格。
+    private func materialID(_ material: String) -> String {
+        let kinds = ["海藻": "food", "礁石": "ride", "珊瑚": "fun", "貝殼": "shop", "自選材料": "any"]
+        guard let kind = kinds[material] else {
+            XCTFail("沒有「\(material)」這種材料")
+            return ""
+        }
+        return "museum-mat-\(kind)"
+    }
+
+    /// 到館裡讀手上有幾份。
+    func held(_ material: String) throws -> Int {
+        enterMuseum()
+        return try readNumber(materialID(material))
+    }
+
+    func expectHeld(_ material: String, _ count: Int, _ why: String) {
+        enterMuseum()
+        expect(materialID(material), count, why)
+    }
+
+    // MARK: 點
+
+    /// 點到 isDone 為止。CI 的模擬器偶爾吃掉第一下，沒反應再點，最多三次。
+    func tap(_ id: String, until isDone: () -> Bool) {
+        XCTAssertTrue(any(id).waitForExistence(timeout: patience), "找不到 \(id)")
+        for _ in 0..<3 {
+            let button = any(id)
+            if button.exists { button.tapMenuRow() }
+            if poll(20, isDone) { return }
+        }
+        XCTFail("點了 \(id) 沒有反應")
+    }
+
+    func tap(_ id: String, opens landmark: String) {
+        tap(id) { any(landmark).exists }
+    }
+
+    func tapAway(_ id: String) {
+        tap(id) { !any(id).exists }
+    }
+
+    /// 慢慢往下捲到點得到為止。從這個高度拖，視窗只開一半時拖得到視窗裡面，帳本也不會拖到最下面的分頁列。
+    @discardableResult
+    func reach(_ element: XCUIElement, _ name: String) -> XCUIElement {
+        for _ in 0..<60 {
+            if element.exists, element.isHittable { return element }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.54))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "捲到底還是找不到 \(name)")
+        return element
+    }
+
+    @discardableResult
+    func reach(_ id: String) -> XCUIElement { reach(any(id), id) }
+
+    // MARK: 走到哪一頁
+
+    // 走哪條路在 Nav.swift。
+
+    /// 回到帳本分頁。
+    func backToHome() { app.goLedger() }
+
+    /// 去某一頁（分析、設定、對帳…）。
+    func openMenu(_ title: String) { app.open(title) }
+
+    /// 到館。已經在館就不動。
+    func enterMuseum() { app.goMuseum() }
+
+    /// 點一個缸位，等視窗出來。
+    func openSite(_ id: String, _ landmark: String) {
+        tap(id, opens: landmark)
+    }
+
+    /// 收掉缸內的視窗。視窗開著時讀不到上面的門票和材料。
+    func closeTank() {
+        tapAway("museum-tank-close")
+        XCTAssertTrue(any("museum-tickets").waitForExistence(timeout: patience))
+    }
+
+    /// 有門票等著收就收掉。
+    func collectIfDue() {
+        if any("museum-collect").exists { tapAway("museum-collect") }
+    }
+
+    // MARK: 記一筆、對帳
+
+    func openEntry() {
+        tap("entryButton", opens: "entrySave")
+    }
+
+    /// 記一筆的視窗已經開著：打金額、選分類。
+    func fillEntry(_ keys: String, category: String) {
+        for key in keys { app.buttons["key_\(key)"].tap() }
+        app.buttons["category_\(category)"].tap()
+    }
+
+    /// 記下，等視窗收掉。留在原本那一頁。
+    func saveEntry() {
+        tapAway("entrySave")
+    }
+
+    /// 從設定頁打開對帳，填餘額、完成，停在結果。
+    func reconcile(_ balance: String) {
+        openMenu("對帳")
+        let field = app.textFields["reconcileBalance"]
+        XCTAssertTrue(field.waitForExistence(timeout: patience))
+        field.tap()
+        field.typeText(balance)
+        tap("reconcileDone", opens: "reconcileResultTitle")
+    }
+}
+
+extension XCUIApplication {
+    /// 系統的返回鍵。摺疊機放在右邊那一條，不在導覽列裡，所以先照名字找。
+    var backButton: XCUIElement {
+        let named = buttons["BackButton"].firstMatch
+        return named.exists ? named : navigationBars.buttons.firstMatch
+    }
+}

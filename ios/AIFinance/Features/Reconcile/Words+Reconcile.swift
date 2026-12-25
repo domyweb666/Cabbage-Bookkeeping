@@ -1,6 +1,6 @@
 import FinanceCore
 
-// 對帳視窗、選單「對帳」那一列的字（白菜水族館第一段，多米 2026-12-20）。
+// 對帳視窗、設定頁「對帳」那一列的字（白菜水族館第一段，多米 2026-12-20）。
 // 注意：在這個 extension 裡寫 Reconcile 指的是 Words.Reconcile，不是 FinanceCore 算對帳的那一個。
 //
 // 詞彙表（補）
@@ -73,7 +73,7 @@ extension Words {
         static func fixedMissing(_ amount: Int) -> String { "補了一筆「其他」\(Money.format(amount))。" }
         static func fixedExtra(_ amount: Int) -> String { "補了一筆「其他收入」\(Money.format(amount))。" }
 
-        // 選單「對帳」右邊的小字。還沒對過不寫。
+        // 設定頁「對帳」右邊的小字。還沒對過不寫。
 
         static let menuTodo = "這週還沒對"
         static let menuDone = "這週對過了"

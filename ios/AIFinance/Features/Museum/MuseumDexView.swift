@@ -2,7 +2,7 @@ import FinanceCore
 import SwiftUI
 
 /// 圖鑑（草稿 K）：見過幾種、記帳小魚的入口、照喜歡的缸分四區的魚、造景。
-/// 從館裡推進來。點一種魚升起介紹卡（MuseumDexCard），記帳小魚另開一頁（MuseumLittleFishPage）。
+/// 放在收藏頁（CollectionView）裡，標題也由那裡給。點一種魚升起介紹卡（MuseumDexCard），記帳小魚另開一頁（MuseumLittleFishPage）。
 struct MuseumDexView: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -36,9 +36,6 @@ struct MuseumDexView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Theme.background.ignoresSafeArea())
-        .navigationTitle(Words.MuseumDex.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
         .sheet(item: $detail) { MuseumDexCard(fish: $0) }
     }
 

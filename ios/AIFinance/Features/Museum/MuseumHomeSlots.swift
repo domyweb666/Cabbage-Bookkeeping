@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-// 主畫面放水族館的幾個位置（草稿 B）：卡片、上個月還沒月結那一列、「今天沒花錢」那一列。
+// 帳本上放水族館的幾個位置（草稿 B）：上個月還沒月結那一列、「今天沒花錢」那一列。
 // 要不要出現都在這裡決定；水族館關著、帶 -oldAquarium 時一個都不出現，不留空白。
 
 /// 主畫面是清單，還是一筆紀錄都沒有時直接排在頁面上。
@@ -41,7 +41,7 @@ extension EdgeInsets {
     )
 }
 
-// MARK: - 卡片、月結
+// MARK: - 月結
 
 struct MuseumHomeSlot: View {
     @Environment(LedgerModel.self) private var model
@@ -49,19 +49,14 @@ struct MuseumHomeSlot: View {
     @AppStorage(GameLayer.storageKey) private var aquariumOn = true
 
     let place: MuseumPlace
-    /// 月結的視窗掛在外面整頁上：結完這一列馬上不見，視窗要留著看結果。
-    @Binding var closing: MonthCloseTarget?
-    let onAquarium: () -> Void
+
+    /// 月結的視窗掛在 RootView 上：結完這一列馬上不見，視窗要留著看結果。
+    @Environment(\.closeMonth) private var closeMonth
 
     var body: some View {
-        if MuseumLayer.shows(aquariumOn) {
-            MuseumHomeBlock(place: place, inset: EdgeInsets()) {
-                MuseumHomeCard(action: onAquarium)
-            }
-            if let month = model.pendingMonthClose {
-                MuseumHomeBlock(place: place, inset: .museumRow) {
-                    MuseumMonthRow(month: month) { closing = MonthCloseTarget(month: month) }
-                }
+        if MuseumLayer.shows(aquariumOn), let month = model.pendingMonthClose {
+            MuseumHomeBlock(place: place, inset: .museumRow) {
+                MuseumMonthRow(month: month) { closeMonth(month) }
             }
         }
     }

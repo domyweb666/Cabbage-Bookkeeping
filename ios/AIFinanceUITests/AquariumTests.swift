@@ -82,50 +82,19 @@ final class AquariumTests: XCTestCase {
         ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     }
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    /// 回到帳本分頁：開著的視窗關掉、推進去的頁退回來。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
-    }
-
-    /// 打開左上選單，等「明細」那一列出來。CI 的模擬器偶爾吃掉第一下，沒出來就再點，最多三次。
-    private func showMenu() {
-        backToHome()
-        let first = app.buttons["menu_明細"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if first.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(first.waitForExistence(timeout: 10), "點左上要打開選單")
-    }
-
-    /// 選單開著的時候點一項，選單要收起來。
-    private func pick(_ label: String) {
-        let item = app.buttons["menu_\(label)"]
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(disappears(item), "點了選單要收起來")
+        app.goLedger()
     }
 
     // MARK: - 這個檔自己的
 
     private func openAquarium() {
-        showMenu()
-        pick("水族館")
-        XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "選單點水族館要到水族館頁")
+        app.open("水族館")
+        XCTAssertTrue(any("aquariumStatus").waitForExistence(timeout: 30), "點水族館那一格要到水族館頁")
     }
 
     /// 按「調缸」，等視窗出來。第一下被吃掉就再按一次。
@@ -151,16 +120,15 @@ final class AquariumTests: XCTestCase {
         XCTAssertTrue(enter.exists, "點一座缸要升起小卡")
     }
 
-    // MARK: - 選單、水族館頁
+    // MARK: - 分頁列、水族館頁
 
-    /// 選單有水族館；地圖上四缸、固定缸、儲蓄深海、海面上兩個入口、底部兩顆都在；第一天選單沒有小紅點。
+    /// 分頁列有水族館；地圖上四缸、固定缸、儲蓄深海、海面上兩個入口、底部兩顆都在。
     func testPageHasEverything() {
         launch()
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
-        showMenu()
-        XCTAssertTrue(app.buttons["menu_水族館"].exists, "帶 -aquarium 選單要有水族館")
-        settledShot("220-選單-水族館")
-        pick("水族館")
+        XCTAssertTrue(app.buttons["tab-museum"].exists, "帶 -aquarium 分頁列要有水族館")
+        settledShot("220-帳本-分頁列三格")
+        openAquarium()
 
         XCTAssertTrue(wait("aquariumStatus", contains: "這週還沒對帳"))
         XCTAssertTrue(wait("aquariumStatus", contains: "珍珠 0"))
@@ -191,17 +159,17 @@ final class AquariumTests: XCTestCase {
         XCTAssertFalse(app.buttons["aquariumOpen_deep"].exists)
         settledShot("222-水族館-下半")
 
-        showMenu()
-        XCTAssertFalse(app.buttons["menu_水族館"].label.contains("昨晚有魚來過"), "今天才開始，還沒有過完一晚")
+        backToHome()
+        XCTAssertFalse(any("homeTanks").label.contains("昨晚有魚來過"), "今天才開始，還沒有過完一晚")
     }
 
-    /// 不帶 -aquarium（跟設定頁關掉一樣）選單沒有水族館。
+    /// 不帶 -aquarium（跟設定頁關掉一樣）分頁列沒有水族館。
     func testMenuWithoutAquarium() {
         launch(aquarium: false)
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
-        showMenu()
-        XCTAssertFalse(app.buttons["menu_水族館"].exists, "水族館沒開，選單不出現")
-        XCTAssertTrue(app.buttons["menu_對帳"].exists, "對帳是工具，一直都在")
+        XCTAssertFalse(app.buttons["tab-museum"].exists, "水族館沒開，分頁列沒有那一格")
+        app.open("設定")
+        XCTAssertTrue(app.buttons["reconcileRow"].exists, "對帳是工具，一直都在")
     }
 
     /// 有固定支出但珍珠不夠：固定缸寫要幾顆、還差幾顆，按鈕不能按。只有總預算時是一缸「這個月」，不能調缸。
@@ -286,11 +254,10 @@ final class AquariumTests: XCTestCase {
 
     // MARK: - 設定頁關掉
 
-    /// 設定頁關掉水族館：選單沒有水族館，對帳還在。
+    /// 設定頁關掉水族館：分頁列沒有水族館，對帳還在。
     func testSwitchOffHidesMenu() {
         launch()
-        showMenu()
-        pick("設定")
+        app.open("設定")
         XCTAssertTrue(app.buttons["ledgersRow"].waitForExistence(timeout: 30))
         let byID = app.switches["settings_aquarium"].firstMatch
         let toggle = byID.waitForExistence(timeout: 10) ? byID : app.switches["水族館"].firstMatch
@@ -303,10 +270,10 @@ final class AquariumTests: XCTestCase {
         }
         XCTAssertEqual(toggle.value as? String, "0", "點一下就關掉")
 
-        showMenu()
-        XCTAssertFalse(app.buttons["menu_水族館"].exists, "關掉之後選單沒有水族館")
-        XCTAssertTrue(app.buttons["menu_對帳"].exists, "對帳還在")
-        settledShot("229-選單-關掉水族館")
+        XCTAssertTrue(app.buttons["reconcileRow"].exists, "對帳還在")
+        backToHome()
+        XCTAssertFalse(app.buttons["tab-museum"].exists, "關掉之後分頁列沒有水族館")
+        settledShot("229-帳本-關掉水族館")
     }
 
     // MARK: - 深色、大字

@@ -25,7 +25,7 @@ enum Words {
 
     enum Tab {
         static let entry = "記一筆"
-        static let ledger = "明細"
+        static let ledger = "帳本"
         static let analysis = "分析"
         static let settings = "設定"
     }

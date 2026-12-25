@@ -63,42 +63,22 @@ final class LedgersSavingsTests: XCTestCase {
         for key in keys { app.buttons["key_\(key)"].tap() }
     }
 
-    // 主畫面 B（2026-12-15）：沒有分頁列。主畫面就是明細，左上選單、右上分析、底部記一筆。
+    // 底部三格（2026-12-25）。沒帶 -aquarium 的從帳本開始，只有記一筆和帳本兩格。
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    /// 回到帳本分頁：開著的視窗關掉、推進去的頁退回來。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
-    /// 打開左上選單，點一項（明細、分析、預算、成就、固定支出、常用分類、存錢、設定）。
-    /// CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    /// 去某一頁。走哪條路在 Nav.swift。
     private func openMenu(_ label: String) {
-        backToHome()
-        let item = app.buttons["menu_\(label)"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(disappears(item), "點了選單要收起來")
+        app.open(label)
     }
 
-    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
+    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他走各自的入口。
     private func showTab(_ label: String) {
         if label == "明細" { backToHome() } else { openMenu(label) }
     }
@@ -198,20 +178,13 @@ final class LedgersSavingsTests: XCTestCase {
 
     // MARK: - 存錢
 
-    /// 從選單開始存錢；還沒有收入時說怎麼開始算；記一筆收入後明細頁那一條跟著變。
+    /// 從帳本開始存錢；還沒有收入時說怎麼開始算；記一筆收入後明細頁那一條跟著變。
     func testSavingsGoalFollowsIncome() {
         launch()
         backToHome()
-        let entry = app.buttons["menu_存錢"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if entry.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(entry.waitForExistence(timeout: 30))
-        XCTAssertTrue(wait("menu_存錢", contains: "還沒開始"))
-        entry.tap()
+        XCTAssertTrue(any("savingsEntry").waitForExistence(timeout: 30), "還沒開始存，帳本上要有入口")
+        app.open("存錢")
         let start = any("savingsStart")
-        if !start.waitForExistence(timeout: 10), entry.exists { entry.tap() }
         XCTAssertTrue(start.waitForExistence(timeout: 30))
         start.tap()
 

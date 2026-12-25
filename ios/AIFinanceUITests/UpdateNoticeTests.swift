@@ -50,23 +50,14 @@ final class UpdateNoticeTests: XCTestCase {
         ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     }
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 從左上選單進設定頁。CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    /// 從帳本右上進設定頁。
     private func openSettings() {
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要停在主畫面")
-        let item = app.buttons["menu_設定"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「設定」")
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 30), "從選單進得了設定")
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要停在帳本")
+        app.open("設定")
+        XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 30), "進得了設定")
     }
 
     /// 設定頁最下面測試區的一顆。在畫面外就往上捲到按得到。

@@ -1,6 +1,6 @@
 import XCTest
 
-/// 帳戶餘額與每週對帳（白菜水族館第一段，多米 2026-12-20）：選單「對帳」彈出視窗，
+/// 帳戶餘額與每週對帳（白菜水族館第一段，多米 2026-12-20）：設定頁「對帳」彈出視窗，
 /// 第一次記下餘額、之後對上或補一筆差額，結果留在視窗裡；設定頁的「水族館」開關。截圖編號 210 到 219。
 /// 「咔」的震動和聲音畫面測試驗不到，這裡驗的是結果：數字對、補的那一筆在明細裡、珍珠一週一次。
 /// helper 照 BudgetTests、FeelTests 抄（那邊是 private），改那邊不影響這裡。
@@ -69,40 +69,23 @@ final class ReconcileTests: XCTestCase {
         return app.buttons.containing(NSPredicate(format: format, argumentArray: fragments)).firstMatch
     }
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    /// 回到帳本分頁：開著的視窗關掉、推進去的頁退回來。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
-    /// 打開左上選單，點一項。detail 有給的話，先看那一列右邊的小字對不對。
-    /// CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    /// 去某一頁，走哪條路在 Nav.swift。detail 有給的話，先看設定頁「對帳」右邊的小字對不對。
     private func openMenu(_ label: String, detail: String? = nil) {
-        backToHome()
-        let item = app.buttons["menu_\(label)"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
         if let detail {
-            XCTAssertTrue(item.label.contains(detail), "「\(label)」右邊要寫「\(detail)」，現在是「\(item.label)」")
+            app.open("設定")
+            let row = app.buttons["reconcileRow"]
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            XCTAssertTrue(row.label.contains(detail), "「\(label)」右邊要寫「\(detail)」，現在是「\(row.label)」")
         }
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(disappears(item), "點了選單要收起來")
+        app.open(label)
     }
 
     /// 點主畫面底部的「記一筆」，等「記下」出現。沒出來就再點，最多三次。
@@ -128,10 +111,10 @@ final class ReconcileTests: XCTestCase {
 
     // MARK: - 這個檔自己的
 
-    /// 從選單打開對帳視窗。detail：選單「對帳」右邊應該寫什麼（還沒對過不寫，就不用給）。
+    /// 從設定頁打開對帳視窗。detail：設定頁「對帳」右邊應該寫什麼（還沒對過不寫，就不用給）。
     private func openReconcile(detail: String? = nil) {
         openMenu("對帳", detail: detail)
-        XCTAssertTrue(any("reconcileIntro").waitForExistence(timeout: 30), "選單點對帳要彈出對帳視窗")
+        XCTAssertTrue(any("reconcileIntro").waitForExistence(timeout: 30), "點對帳要彈出對帳視窗")
     }
 
     /// 在餘額那一格打數字。
@@ -157,13 +140,14 @@ final class ReconcileTests: XCTestCase {
         XCTAssertTrue(any("reconcileResultTitle").waitForExistence(timeout: 30), "完成後視窗留著，換成結果")
     }
 
-    /// 結果畫面按「好」，視窗收掉回到主畫面。
+    /// 結果畫面按「好」，視窗收掉，回到帳本。
     private func closeResult() {
         let close = app.buttons["reconcileClose"]
         XCTAssertTrue(close.waitForExistence(timeout: 10))
         close.tap()
         XCTAssertTrue(disappears(any("reconcileResultTitle"), timeout: 30), "按好要收掉對帳視窗")
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "收掉後回到主畫面")
+        // 對帳是從設定頁開的，收掉後停在設定頁。後面要看帳本，先退回去。
+        backToHome()
     }
 
     /// 第一次對帳：輸入 50,000 記下、收掉。後面要比差額的測試先做這一步。
@@ -261,7 +245,7 @@ final class ReconcileTests: XCTestCase {
         XCTAssertFalse(any("reconcileIntro").exists, "對帳視窗已經收掉")
         app.buttons["entryCancel"].tap()
         XCTAssertTrue(disappears(app.buttons["entrySave"]), "按取消要關掉記一筆")
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
+        backToHome()
         XCTAssertFalse(row("對帳差額").exists, "自己補記就不會自動補一筆")
     }
 

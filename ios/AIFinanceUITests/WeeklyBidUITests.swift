@@ -19,7 +19,7 @@ final class WeeklyBidUITests: XCTestCase {
     private func launch(_ demo: String, extra: [String] = []) {
         app.launchArguments += ["-bidDemo", demo] + extra
         app.launch()
-        XCTAssertTrue(app.buttons["menuButton"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.ledgerTab.waitForExistence(timeout: 60))
     }
 
     /// 等視窗升完、數字滾完再拍。
@@ -62,8 +62,7 @@ final class WeeklyBidUITests: XCTestCase {
     }
 
     private func openAquarium() {
-        tap("menuButton", opens: "menu_水族館")
-        app.buttons["menu_水族館"].tapMenuRow()
+        app.open("水族館")
         XCTAssertTrue(any("aquariumEntry").waitForExistence(timeout: 30))
     }
 

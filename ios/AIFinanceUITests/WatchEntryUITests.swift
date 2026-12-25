@@ -46,7 +46,7 @@ final class WatchEntryUITests: XCTestCase {
     func testNothingIsRecordedWithoutWatch() {
         app.launchArguments.removeAll { $0 == "-watchDemo" }
         app.launch()
-        XCTAssertTrue(app.buttons["menuButton"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.ledgerTab.waitForExistence(timeout: 60))
         let empty = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "還沒有紀錄"))
         XCTAssertTrue(empty.firstMatch.waitForExistence(timeout: 30))
     }

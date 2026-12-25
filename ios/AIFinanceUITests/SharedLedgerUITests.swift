@@ -23,16 +23,8 @@ final class SharedLedgerUITests: XCTestCase {
     }
 
     private func openLedgers() {
-        let menu = app.buttons["menuButton"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 60))
-        let settings = app.buttons["menu_設定"]
-        for _ in 0..<3 {
-            menu.tap()
-            if settings.waitForExistence(timeout: 5) { break }
-        }
-        // 選單滑出來要一點時間，慢的機器會按不到。
-        for _ in 0..<20 where !settings.isHittable { Thread.sleep(forTimeInterval: 0.5) }
-        settings.tapMenuRow()
+        XCTAssertTrue(app.ledgerTab.waitForExistence(timeout: 60))
+        app.open("設定")
         let row = app.buttons["ledgersRow"]
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         row.tap()
@@ -67,10 +59,7 @@ final class SharedLedgerUITests: XCTestCase {
         // 換到這本，明細上別人記的寫是誰，自己記的不寫。
         XCTAssertTrue(home.waitForExistence(timeout: 30))
         home.tap()
-        for _ in 0..<3 where !app.buttons["menuButton"].isHittable {
-            app.backButton.tap()
-            _ = app.buttons["menuButton"].waitForExistence(timeout: 3)
-        }
+        app.goLedger()
         XCTAssertTrue(text("全聯").waitForExistence(timeout: 30))
         XCTAssertTrue(text("小美記的").exists)
         XCTAssertFalse(text("多米記的").exists)

@@ -107,7 +107,7 @@ extension Words {
             "加上開館送的 \(gift) 張，現在有 \(Money.grouped(now)) 張。"
         }
         static let welcomeWater = "水位拿掉了"
-        static let welcomeWaterNote = "還能花多少，看明細最上面。"
+        static let welcomeWaterNote = "還能花多少，看帳本最上面。"
         static let welcomeGo = "去看看"
 
         // 自己新增的分類。

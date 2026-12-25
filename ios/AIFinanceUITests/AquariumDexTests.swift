@@ -81,36 +81,17 @@ final class AquariumDexTests: XCTestCase {
         ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     }
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    /// 回到帳本分頁：開著的視窗關掉、推進去的頁退回來。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
-    /// 打開左上選單，點一項。CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    /// 去某一頁。走哪條路在 Nav.swift。
     private func openMenu(_ label: String) {
-        backToHome()
-        let item = app.buttons["menu_\(label)"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(disappears(item), "點了選單要收起來")
+        app.open(label)
     }
 
     // MARK: - 這個檔自己的
@@ -126,13 +107,13 @@ final class AquariumDexTests: XCTestCase {
         XCTAssertTrue(landed.waitForExistence(timeout: 30), "點 \(entryID) 要進到那一頁")
     }
 
-    /// 選單「水族館」→ 頁上的「圖鑑」。
+    /// 「水族館」分頁 → 頁上的「圖鑑」。
     private func openDex() {
         openMenu("水族館")
         enter("aquariumDex", lands: "dexTotal")
     }
 
-    /// 選單「水族館」→ 頁上的「造景」。
+    /// 「水族館」分頁 → 頁上的「造景」。
     private func openDecor() {
         openMenu("水族館")
         enter("aquariumDecor", lands: "decorPearls")

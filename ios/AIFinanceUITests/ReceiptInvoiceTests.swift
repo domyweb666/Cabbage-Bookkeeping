@@ -52,20 +52,12 @@ final class ReceiptInvoiceTests: XCTestCase {
         XCTAssertTrue(app.buttons["entrySave"].waitForExistence(timeout: 30))
     }
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
     /// 回到主畫面（主畫面就是明細）：推進去的頁按左上角的返回，一層一層退，最多五層。
     private func showLedger() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
     private func disappears(_ element: XCUIElement, timeout: TimeInterval = 30) -> Bool {

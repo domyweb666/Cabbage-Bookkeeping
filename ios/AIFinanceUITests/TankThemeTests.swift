@@ -32,8 +32,6 @@ final class TankThemeTests: MuseumUITestCase {
 
     func testGlow() {
         launch("rich", extra: bought)
-        reach("museum-card")
-        shot("540-夜光-主畫面卡片")
         enterMuseum()
         let star = site("今天的招牌")
         shot("541-夜光-館")
@@ -69,8 +67,6 @@ final class TankThemeTests: MuseumUITestCase {
 
     func testGlowDark() {
         launch("rich", extra: bought + ["-forceDark"])
-        reach("museum-card")
-        shot("549-深色-夜光-主畫面卡片")
         enterMuseum()
         let star = site("今天的招牌")
         shot("550-深色-夜光-館")

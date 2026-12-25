@@ -58,42 +58,22 @@ final class AIFinanceUITests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    // 主畫面 B（2026-12-15）：沒有分頁列。主畫面就是明細，左上選單、右上分析、底部記一筆。
+    // 底部三格（2026-12-25）。沒帶 -aquarium 的從帳本開始，只有記一筆和帳本兩格。
 
-    /// 主畫面左上的選單按鈕。看得到、按得到就是停在主畫面。
-    private var menuButton: XCUIElement { app.buttons["menuButton"] }
+    /// 分頁列的「帳本」。看得到、按得到就是停在根頁。
+    private var menuButton: XCUIElement { app.ledgerTab }
 
-    /// 回到主畫面：推進去的頁按左上角的返回，一層一層退，最多五層。
+    /// 回到帳本分頁：開著的視窗關掉、推進去的頁退回來。
     private func backToHome() {
-        for _ in 0..<5 {
-            if menuButton.exists, menuButton.isHittable { return }
-            let named = app.buttons["BackButton"].firstMatch
-            let back = named.exists ? named : app.navigationBars.buttons.firstMatch
-            guard back.exists else { break }
-            back.tap()
-            _ = menuButton.waitForExistence(timeout: 3)
-        }
-        XCTAssertTrue(menuButton.waitForExistence(timeout: 30), "要回到主畫面")
+        app.goLedger()
     }
 
-    /// 打開左上選單，點一項（明細、分析、預算、成就、固定支出、常用分類、存錢、設定）。
-    /// CI 的模擬器偶爾吃掉第一下，選單沒出來就再點，最多三次。
+    /// 去某一頁。走哪條路在 Nav.swift。
     private func openMenu(_ label: String) {
-        backToHome()
-        let item = app.buttons["menu_\(label)"]
-        for _ in 0..<3 {
-            menuButton.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "選單裡要有「\(label)」")
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let menu = app.descendants(matching: .any)["sideMenu"].firstMatch
-        for _ in 0..<4 where !item.isHittable && menu.exists { menu.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(disappears(item), "點了選單要收起來")
+        app.open(label)
     }
 
-    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他從左上選單進去。
+    /// 以前點分頁列的一頁，現在：明細就是回主畫面，其他走各自的入口。
     private func showTab(_ label: String) {
         if label == "明細" { backToHome() } else { openMenu(label) }
     }
@@ -168,7 +148,7 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["categoriesDone"].waitForExistence(timeout: 30))
     }
 
-    /// 常用分類從左上選單進（設定頁那一列 2026-12-22 拿掉了，名字沿用）。
+    /// 常用分類從記一筆的「編輯」進（名字沿用）。
     private func openCategoriesFromSettings() {
         openMenu("常用分類")
         XCTAssertTrue(app.buttons["pick_飲食"].waitForExistence(timeout: 30))
@@ -417,14 +397,14 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(shows("還沒有紀錄"))
     }
 
-    /// 帶 -noAutoEntry 開 app：停在主畫面，不彈記一筆；沒有分頁列，上面選單、月份、分析，底部記一筆。
+    /// 帶 -noAutoEntry 開 app：停在帳本，不彈記一筆；上面月份、分析、設定，底部記一筆和帳本。
     func testNoAutoEntryStaysOnLedger() {
         launch()
         XCTAssertTrue(app.buttons["monthTitle"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["entrySave"].waitForExistence(timeout: 5), "帶 -noAutoEntry 不自動彈出")
         XCTAssertTrue(menuButton.isHittable, "開 app 停在主畫面")
-        XCTAssertFalse(app.tabBars.firstMatch.exists, "主畫面 B 沒有分頁列")
-        XCTAssertTrue(app.buttons["選單"].exists, "左上選單念得出「選單」")
+        XCTAssertFalse(app.buttons["tab-museum"].exists, "水族館沒開，分頁列沒有那一格")
+        XCTAssertTrue(app.buttons["settingsButton"].exists, "右上有設定")
         XCTAssertTrue(app.buttons["analysisButton"].exists)
         XCTAssertTrue(app.buttons["記一筆"].exists, "底部記一筆用「記一筆」找得到")
         shot("99-主畫面-記一筆醒目")
@@ -434,7 +414,7 @@ final class AIFinanceUITests: XCTestCase {
     func testEntryTabFromSettingsLandsOnLedger() {
         launch()
         showTab("設定")
-        XCTAssertTrue(app.buttons["deleteAllButton"].waitForExistence(timeout: 30), "從選單進得了設定")
+        XCTAssertTrue(app.buttons["deleteAllButton"].waitForExistence(timeout: 30), "進得了設定")
         openEntry()
         XCTAssertFalse(app.buttons["entryButton"].isHittable, "記一筆視窗蓋住主畫面的記一筆")
         press("6", "0")
@@ -953,7 +933,9 @@ final class AIFinanceUITests: XCTestCase {
         shot("\(prefix)-編輯分類")
         app.buttons["categoryCancel"].tap()
         XCTAssertTrue(app.buttons["pick_飲食"].waitForExistence(timeout: 10))
-        app.segmentedControls.buttons["收入"].firstMatch.tap()
+        // 後面的記一筆也有一組「支出／收入」，要點按得到的那一個。
+        let kinds = app.segmentedControls.buttons.matching(NSPredicate(format: "label == %@", "收入"))
+        (kinds.allElementsBoundByIndex.last { $0.isHittable } ?? kinds.firstMatch).tap()
         XCTAssertTrue(app.buttons["pick_薪水"].waitForExistence(timeout: 10))
         shot("\(prefix)-常用分類-收入")
     }

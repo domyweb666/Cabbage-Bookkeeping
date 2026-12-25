@@ -7,8 +7,7 @@ extension Words {
     enum MuseumHall {
         // MARK: 上面
 
-        static let back = "回明細"
-        static let dex = "圖鑑"
+        static let dex = "收藏"
         static let ticket = "門票"
 
         static func amount(_ name: String, _ count: Int) -> String { "\(name) \(Money.grouped(count))" }

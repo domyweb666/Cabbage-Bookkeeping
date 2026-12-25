@@ -99,7 +99,7 @@ struct AIFinanceApp: App {
                 #endif
                 if !Self.showsSample { switch boot {
                 case .ready(let model):
-                    // 主畫面 B：一個主畫面就是明細，選單在左上（Features/Home/RootView.swift）。
+                    // 底部三格：水族館、記一筆、帳本（Features/Home/RootView.swift）。
                     RootView()
                         // 成就：資料變了重新算、拿到時從上面滑一條下來（要在 environment(model) 裡面）。
                         .achievementsHost()

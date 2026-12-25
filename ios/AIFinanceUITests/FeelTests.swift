@@ -2,7 +2,7 @@ import XCTest
 
 /// 手感（多米 2026-12-20，docs/handoff/gamified-changes.md「手感」一節）：點鈔鍵盤、分類糖果鍵、掉進今天、溫和的水位線、揉掉紙條。
 /// 動畫和震動畫面測試驗不到，這裡驗的是結果：動畫沒有擋到正事、該在的東西都在、數字都對。截圖編號 200 起。
-/// helper 照 SideMenuTests 抄（那邊是 private），改那邊不影響這裡。
+/// helper 自己一份，找路在 Nav.swift。
 final class FeelTests: XCTestCase {
     private var app: XCUIApplication!
 

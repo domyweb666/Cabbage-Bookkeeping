@@ -33,20 +33,8 @@ final class FixedReminderUITests: XCTestCase {
 
     /// 從主畫面打開固定支出的清單。
     private func openList() {
-        let menu = app.buttons["menuButton"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 60))
-        let item = app.buttons["menu_固定支出"]
-        for _ in 0..<3 {
-            menu.tap()
-            if item.waitForExistence(timeout: 5) { break }
-        }
-        // 選單滑出來要一點時間，慢的機器會按不到。
-        for _ in 0..<10 where !item.isHittable { Thread.sleep(forTimeInterval: 0.5) }
-        // 字很大時選單一頁放不下，下面幾項要捲上來才點得到。
-        let list = any("sideMenu")
-        for _ in 0..<4 where !item.isHittable && list.exists { list.swipeUp(velocity: .slow) }
-        item.tapMenuRow()
-        XCTAssertTrue(app.buttons["fixedAdd"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.ledgerTab.waitForExistence(timeout: 60))
+        app.open("固定支出")
     }
 
     /// 打開「健身房」（每月 28 號）的編輯頁，捲到看得到提醒的開關。

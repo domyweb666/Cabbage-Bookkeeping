@@ -32,16 +32,8 @@ final class SplitSettleUITests: XCTestCase {
     private func openSharedLedger(_ extra: [String] = []) -> XCUIElement {
         app.launchArguments += extra
         app.launch()
-        let menu = app.buttons["menuButton"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 60))
-        let settings = app.buttons["menu_設定"]
-        for _ in 0..<3 {
-            menu.tap()
-            if settings.waitForExistence(timeout: 5) { break }
-        }
-        // 選單滑出來要一點時間，慢的機器會按不到。
-        for _ in 0..<20 where !settings.isHittable { Thread.sleep(forTimeInterval: 0.5) }
-        settings.tapMenuRow()
+        XCTAssertTrue(app.ledgerTab.waitForExistence(timeout: 60))
+        app.open("設定")
         let row = app.buttons["ledgersRow"]
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         row.tap()

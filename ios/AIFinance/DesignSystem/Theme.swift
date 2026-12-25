@@ -143,9 +143,6 @@ enum Motion {
     static let changeReduced = Animation.easeInOut(duration: 0.2)
     /// 拿到成就的橫幅從上面滑下來、收回去。減少動態時改用 changeReduced 淡入淡出。
     static let banner = Animation.snappy(duration: 0.35)
-    /// 左上選單從左邊滑出來、收回去（主畫面 B，多米 2026-12-15）。秒數照蒜日子側邊欄真機定過的 0.22。
-    /// 減少動態時不滑，改淡入淡出，曲線一樣。
-    static let sideMenu = Animation.smooth(duration: 0.22)
     static let pressScale: CGFloat = 0.96
     static let pressOpacity: Double = 0.85
 
