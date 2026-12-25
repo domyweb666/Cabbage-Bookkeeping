@@ -39,7 +39,7 @@ try {
     );
   }
   console.log(
-    `金鑰可用，兩個 App ID 都開了 App Groups，app 記錄在。Apple 那邊最大的 build 是 ${highest}，這次是 ${buildNumber}。`,
+    `金鑰可用，兩個 App ID 都開了 App Groups，App 也開了 iCloud 和推播，app 記錄在。Apple 那邊最大的 build 是 ${highest}，這次是 ${buildNumber}。`,
   );
   if (WATCH_ENABLED) {
     console.log(

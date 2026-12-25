@@ -19,6 +19,8 @@
 	</dict>
 	<key>teamID</key>
 	<string>TEAM_ID_PLACEHOLDER</string>
+	<key>iCloudContainerEnvironment</key>
+	<string>Production</string>
 	<key>uploadSymbols</key>
 	<true/>
 	<key>manageAppVersionAndBuildNumber</key>

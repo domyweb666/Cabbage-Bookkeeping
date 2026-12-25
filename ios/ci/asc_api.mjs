@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 
 export const BUNDLE_ID = "org.domyweb.baicai";
 export const APP_GROUP = "group.org.domyweb.baicai";
+export const ICLOUD_CONTAINER = "iCloud.org.domyweb.baicai";
 // 手錶記帳的開關，跟 testflight.yml 的 BAICAI_WATCH、XcodeGen 的 include 是同一個。不是 "1" 就完全不碰手錶。
 export const WATCH_ENABLED = process.env.BAICAI_WATCH === "1";
 // 手錶 app。它不用 App Group；後台沒有這個 App ID 時 appstore_profile.mjs 會自己建一個（registerAs 是後台顯示的名字）。
@@ -111,6 +112,19 @@ export async function findBundleId(call, target, { register = false } = {}) {
       `App ID ${identifier} 還沒勾 App Groups。到 developer.apple.com → Identifiers → 點它 → 勾 App Groups → ` +
         `Configure 選 ${APP_GROUP} → Save。`,
     );
+  }
+  // 共用帳本只有 App 要，小工具和手錶不用
+  if (identifier === BUNDLE_ID) {
+    const missing = [
+      ["ICLOUD", "iCloud"],
+      ["PUSH_NOTIFICATIONS", "Push Notifications"],
+    ].filter(([type]) => !capabilities.data.some((item) => item.attributes.capabilityType === type));
+    if (missing.length > 0) {
+      throw new Error(
+        `App ID ${identifier} 還沒勾 ${missing.map(([, name]) => name).join("、")}。` +
+          "照 docs/共用帳本-Apple後台步驟.md 第一段勾好再重跑。",
+      );
+    }
   }
   return bundleId;
 }

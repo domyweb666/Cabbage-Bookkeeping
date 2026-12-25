@@ -11,7 +11,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { APP_GROUP, ascClient, findBundleId, reportFailure, requireEnv, TARGETS } from "./asc_api.mjs";
+import { APP_GROUP, ascClient, BUNDLE_ID, findBundleId, ICLOUD_CONTAINER, reportFailure, requireEnv, TARGETS } from "./asc_api.mjs";
 
 const normalizeSerial = (serial) => serial.trim().toUpperCase().replace(/^0+/, "");
 
@@ -74,6 +74,12 @@ async function createProfile(call, { bundleId, profileName, appGroup }, bundleRe
     throw new Error(
       `${bundleId} 勾了 App Groups，但沒有選 ${APP_GROUP}。到 developer.apple.com → Identifiers → 點它 → ` +
         "App Groups 右邊的 Configure → 勾那一個 → Save，再重跑一次。",
+    );
+  }
+  if (bundleId === BUNDLE_ID && !content.includes(`<string>${ICLOUD_CONTAINER}</string>`)) {
+    throw new Error(
+      `${bundleId} 勾了 iCloud，但沒有選容器 ${ICLOUD_CONTAINER}。到 developer.apple.com → Identifiers → 點它 → ` +
+        "iCloud 右邊的 Configure → 勾那一個 → Save，再重跑一次。",
     );
   }
   // Xcode 16 起描述檔換了位置，兩邊都放

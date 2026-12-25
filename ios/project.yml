@@ -66,21 +66,22 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: org.domyweb.baicai
             CFBundleURLSchemes: [baicai]
-        # 共用帳本（docs/共用帳本-Apple後台步驟.md）。後台的 iCloud 容器建好、權限加進描述檔之前要是 false，
-        # 不然 App 一碰 iCloud 就會關掉。打開時下面 entitlements 那幾行也要一起打開。
-        BaicaiCloudSharing: false
+        # 共用帳本（docs/共用帳本-Apple後台步驟.md）。要關掉就改 false，下面 entitlements 的 iCloud 兩項也要一起拿掉。
+        # 沒有 iCloud 權限卻是 true，App 一碰 iCloud 就會關掉。
+        BaicaiCloudSharing: true
+        # 點邀請連結會打開這個 App；背景只收 iCloud 的無聲通知。
+        CKSharingSupported: true
+        UIBackgroundModes: [remote-notification]
     entitlements:
       path: AIFinance/Resources/AIFinance.entitlements
       properties:
         # 跟小工具共用的資料夾。後台要先建這個 App Group，兩個 App ID 都要勾（docs/上架指南.md 步驟 4）。
         com.apple.security.application-groups:
           - group.org.domyweb.baicai
-        # 共用帳本要的，跟 BaicaiCloudSharing 一起打開。上面 Info.plist 也要加：
-        #   CKSharingSupported: true
-        #   UIBackgroundModes: [remote-notification]
-        # com.apple.developer.icloud-services: [CloudKit]
-        # com.apple.developer.icloud-container-identifiers: [iCloud.org.domyweb.baicai]
-        # aps-environment: production
+        # 共用帳本要的，跟 BaicaiCloudSharing 一起開關。
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers: [iCloud.org.domyweb.baicai]
+        aps-environment: production
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.domyweb.baicai

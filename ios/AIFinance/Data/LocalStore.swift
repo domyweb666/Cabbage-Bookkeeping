@@ -140,7 +140,10 @@ final class LocalStore {
 
     init(inMemory: Bool) throws {
         // 有了 App Group，SwiftData 預設會改放到共用的資料夾。資料庫留在 App 自己這邊，小工具另外給一份快照。
-        let config = ModelConfiguration("Baicai", isStoredInMemoryOnly: inMemory, groupContainer: .none)
+        // 有了 iCloud 權限，SwiftData 預設會把整個資料庫接去 iCloud，格式不合就打不開。共用帳本自己同步，這裡要關掉。
+        let config = ModelConfiguration(
+            "Baicai", isStoredInMemoryOnly: inMemory, groupContainer: .none, cloudKitDatabase: .none
+        )
         container = try ModelContainer(
             for: StoredTxn.self, StoredBudget.self, StoredCategoryBook.self, StoredFixed.self,
             StoredLedger.self, StoredSavings.self, StoredReconciliation.self, StoredAquarium.self,

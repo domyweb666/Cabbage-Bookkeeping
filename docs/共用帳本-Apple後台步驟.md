@@ -1,6 +1,6 @@
 # 共用帳本：Apple 後台要開的東西
 
-程式已經寫好，現在是關著的。下面第一段做完跟我說，我把開關打開、出一版 TestFlight，再用兩支 iPhone 試。
+2026-12-25 開關已經打開（`ios/project.yml` 的 `BaicaiCloudSharing` 是 `true`）。第一段你說做完了，出版流程會再檢查一次。出一版 TestFlight 之後，用兩支 iPhone 照第四段試。
 
 ## 一、你做，約 10 分鐘
 
@@ -47,7 +47,7 @@
 6. 甲移出乙：乙的那本消失。再邀一次，舊的紀錄要回得來。
 7. 甲按「不再一起記」：乙的消失，甲的還在。
 
-## 五、打開功能時我要改的
+## 五、打開功能時我要改的（2026-12-25 改完）
 
 - `ios/project.yml`：`BaicaiCloudSharing` 改 `true`，加 `CKSharingSupported`、`UIBackgroundModes`，`entitlements` 那三項拿掉註解。
 - `docs/PRIVACY_POLICY.md`：現在寫「金額、分類、備註不會離開手機」，要補上共用的那一本會存進主人的 iCloud。App 裡的隱私說明已經寫好，開關打開就會換。
