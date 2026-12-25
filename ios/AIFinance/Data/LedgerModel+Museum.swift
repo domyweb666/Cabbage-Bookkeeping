@@ -31,6 +31,8 @@ extension LedgerModel {
     /// 換存檔 → 換日 → 補今天的材料。再叫幾次都一樣。
     func tickMuseum() {
         takeMuseumGains()
+        // 存錢存到了送一條魚（LedgerModel+SavingsGift.swift）。
+        giveSavingsFish()
     }
 
     /// 記好一筆之後叫：這次新拿到的材料。水族館關著、今天拿滿了、沒存成都是空的。

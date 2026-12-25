@@ -185,7 +185,8 @@ final class LedgerModel {
         budgets = allBudgets.filter { $0.belongs(to: current) }
         fixed = allFixed.filter { $0.belongs(to: current) }
         reconciliations = allReconciliations.filter { $0.belongs(to: current) }
-        savingsGoal = Savings.active(in: allGoals, ledger: current)
+        // 同時存好幾個時，先開始的那一個當主要的（小工具、記帳頁那一條看它）。只有一個時跟以前一樣。
+        savingsGoal = SavingsBoard.ordered(in: allGoals, ledger: current).first
         savings = savingsGoal.map { Savings.progress(of: $0, transactions: transactions) }
         cachedLedgerTotals = [:]
         sections = Timeline.sections(from: transactions)

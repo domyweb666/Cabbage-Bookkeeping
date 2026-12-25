@@ -99,6 +99,8 @@ struct AIFinanceApp: App {
                         .achievementsHost()
                         // 記帳小魚：第一次記某個分類，等視窗收了升起一張小卡（要在 environment(model) 裡面）。
                         .smallFishHost()
+                        // 存錢存到了送一條魚，等視窗收了升起一張小卡（Features/Savings/SavingsGiftCard.swift）。
+                        .savingsGiftHost()
                         // 更新提示：有新版本、更新後的新功能頁。等記一筆這類視窗收了才出現。
                         .updateNotices { model.hasAnyRecord }
                         .environment(model)

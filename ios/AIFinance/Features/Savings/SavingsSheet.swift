@@ -2,12 +2,15 @@ import FinanceCore
 import SwiftUI
 
 /// 開始存錢、改存錢（K14）：想存多少、在哪天前、存來做什麼（可以不填）。下面直接算好一個月要存多少。
-/// goal 是 nil 代表開始一個新的（這本原本有的會換掉）。
+/// goal 是 nil 代表開始一個新的：replacing 是要換掉的那一個，沒帶就換掉這本原本進行中的；
+/// adds 是原本的都留著、再加一個（完整版，SavingsAddRow 已經先過付費那一關）。
 struct SavingsSheet: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     let goal: SavingsGoal?
+    var replacing: SavingsGoal?
+    var adds = false
 
     @State private var amountText = ""
     @State private var endDate = Date()
@@ -44,6 +47,13 @@ struct SavingsSheet: View {
                         .foregroundStyle(Theme.secondaryText)
                         .padding(.horizontal, Gap.cardPad)
                         .fixedSize(horizontal: false, vertical: true)
+                    if adds {
+                        Text(Words.SavingMore.order)
+                            .font(Typo.footnote.font)
+                            .foregroundStyle(Theme.secondaryText)
+                            .padding(.horizontal, Gap.cardPad)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if goal != nil {
                         Button(Words.Saving.stop, role: .destructive) { confirmStop = true }
                             .frame(minHeight: Metric.touch)
@@ -162,8 +172,10 @@ struct SavingsSheet: View {
         let ok: Bool
         if let goal {
             ok = model.updateSavings(goal, name: name, target: amount, endsOn: endsOn)
+        } else if adds {
+            ok = model.addSavings(name: name, target: amount, endsOn: endsOn)
         } else {
-            ok = model.startSavings(name: name, target: amount, endsOn: endsOn)
+            ok = model.startSavings(name: name, target: amount, endsOn: endsOn, replacing: replacing)
         }
         if ok { dismiss() } else { saveFailed = true }
     }

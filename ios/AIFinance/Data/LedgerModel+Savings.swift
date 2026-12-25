@@ -4,11 +4,30 @@ import Foundation
 // 存錢的動作（2026-12-22 從 LedgerModel.swift 搬出來，那個檔到行數上限了）。
 
 extension LedgerModel {
-    /// 在目前這本開始存錢，從今天起算。這本原本有一個進行中的，就換成新的。
-    func startSavings(name: String, target: Int, endsOn: String) -> Bool {
+    /// 目前這本每個存錢目標存到哪裡，先開始的排前面。第一個就是 savingsGoal。
+    /// 錢先算給前面的，滿了再算下一個（FinanceCore 的 SavingsBoard）。
+    var savingsRows: [SavingsRow] {
+        SavingsBoard.rows(
+            goals: allGoals, ledger: currentLedgerId, transactions: transactions, today: today, days: days
+        )
+    }
+
+    /// 目前這本還能不能再加一個存錢目標。沒買完整版只能有一個；退款之後已經開的照樣存，只是不能再加。
+    var canAddSavings: Bool {
+        SavingsBoard.canAdd(
+            active: SavingsBoard.ordered(in: allGoals, ledger: currentLedgerId).count,
+            unlocked: FullVersion.shared.isUnlocked
+        )
+    }
+
+    /// 在目前這本開始存錢，從今天起算。replacing 是要換掉的那一個（「再存一次」）；
+    /// 沒帶就換掉這本原本進行中的那一個，跟以前一樣。
+    func startSavings(name: String, target: Int, endsOn: String, replacing: SavingsGoal? = nil) -> Bool {
         guard !loadFailed, target > 0 else { return false }
         var changes: [SavingsGoal] = []
-        if var old = savingsGoal {
+        let replaced = replacing.flatMap { asked in allGoals.first { $0.id == asked.id && $0.deletedAt == nil } }
+        let leaving: SavingsGoal? = replacing == nil ? savingsGoal : replaced
+        if var old = leaving {
             old.deletedAt = Date()
             changes.append(old)
         }
@@ -16,6 +35,14 @@ extension LedgerModel {
             ledgerId: currentLedgerId, name: name, target: target, startsOn: today, endsOn: endsOn, createdAt: Date()
         ))
         return writeGoals(changes)
+    }
+
+    /// 再加一個，原本的都留著（完整版）。從今天起算，排在最後面。
+    func addSavings(name: String, target: Int, endsOn: String) -> Bool {
+        guard !loadFailed, target > 0, canAddSavings else { return false }
+        return writeGoals([SavingsGoal(
+            ledgerId: currentLedgerId, name: name, target: target, startsOn: today, endsOn: endsOn, createdAt: Date()
+        )])
     }
 
     /// 改名字、金額、日子。開始那天不變。

@@ -165,6 +165,8 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var decorStock: [String: Int]
     /// 還可以免費放幾艘沉船。
     public internal(set) var freeShips: Int
+    /// 存錢存到、送過魚的目標（SavingsGoal.id）。同一個目標只送一次，見 MuseumSavings.swift。
+    public internal(set) var gifted: [String]
     public internal(set) var schemaVersion: Int
 
     /// 剛開館：第一缸和兩條小魚已經在裡面。
@@ -185,12 +187,13 @@ public struct MuseumState: Codable, Hashable, Sendable {
         decor = []
         decorStock = [:]
         freeShips = 0
+        gifted = []
         schemaVersion = Self.currentSchema
     }
 
     private enum CodingKeys: String, CodingKey {
         case openedOn, mats, free, tickets, halls, sites, store, star, today, lastDay, lastReconcileWeek
-        case closedMonths, decor, decorStock, freeShips, schemaVersion
+        case closedMonths, decor, decorStock, freeShips, gifted, schemaVersion
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -229,6 +232,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         let stock: [String: LooseItem<Int>?]? = box.value(.decorStock)
         decorStock = stock.map { Self.validStock($0.compactMapValues { $0?.value }) } ?? Self.stock(from: bought)
         freeShips = box.amount(.freeShips)
+        gifted = box.list(.gifted) ?? []
         schemaVersion = box.value(.schemaVersion) ?? Self.currentSchema
     }
 
