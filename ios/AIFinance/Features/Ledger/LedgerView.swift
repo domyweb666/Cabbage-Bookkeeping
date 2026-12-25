@@ -3,8 +3,9 @@ import SwiftUI
 import UIKit
 
 /// 帳本分頁：總額卡和每天的明細。
-/// 上面一條：左邊月份（點了跳月曆查某一天）、右邊分析和設定。最下面浮著分頁列（RootTabBar）。
-/// 兩本以上的帳多一顆換帳本；總額卡下面依序是月結（MuseumHomeSlot）、存錢、「今天沒花錢」。月結和沒花錢有才出現。
+/// 最上面是資源列（ResourceBar，水族館開著才有），再來一條：左邊月份（點了跳月曆查某一天）、右邊分析和設定。
+/// 最下面浮著分頁列（RootTabBar）。兩本以上的帳多一顆換帳本；總額卡下面是存錢。
+/// 對帳、月結、「今天沒花錢」在館的今天卡（MuseumTodayCard）上，不在這一頁。
 /// 喊價（BidHomeSlot）、小魚缸（HomeTanksStrip）是舊的水族館，帶 -oldAquarium 才有。
 struct LedgerView: View {
     @Environment(LedgerModel.self) private var model
@@ -54,7 +55,7 @@ struct LedgerView: View {
                 // 最後一筆左滑刪掉時，等它揉完才換成空的樣子。
                 if model.isEmpty, crumpling.isEmpty {
                     if MuseumLayer.shows(aquariumOn) {
-                        // 多了月結、沒花錢那幾列，小手機、字放大時一頁放不下，要能捲。
+                        // 多了資源列，小手機、字放大時一頁放不下，要能捲。
                         ScrollView {
                             VStack(spacing: 0) { emptyPage }
                                 .padding(.bottom, Gap.section)
@@ -109,12 +110,10 @@ struct LedgerView: View {
                 .padding(.horizontal, Gap.screenMargin)
                 .padding(.top, Gap.group)
         }
-        MuseumHomeSlot(place: .page)
         savingsRow
             .card()
             .padding(.horizontal, Gap.screenMargin)
             .padding(.top, Gap.group)
-        MuseumNoSpendSlot(place: .page)
         // 按過「今天沒花錢」就不再叫人記一筆（草稿 B）。
         if !MuseumLayer.shows(aquariumOn) || model.museumNoSpend != .done {
             EmptyMessage(title: Words.Ledger.emptyTitle, message: Words.Ledger.emptyMessage)
@@ -122,9 +121,13 @@ struct LedgerView: View {
         }
     }
 
-    /// 上面那條固定不捲，總額那張卡跟著清單捲。兩本以上時下面多一顆換帳本。
+    /// 上面這幾排固定不捲，總額那張卡跟著清單捲。兩本以上時下面多一顆換帳本。
     private var topBar: some View {
         VStack(alignment: .leading, spacing: Gap.item) {
+            if MuseumLayer.shows(aquariumOn), !model.loadFailed {
+                ResourceBar(state: model.museum)
+                    .padding(.horizontal, Theme.Part.hallEdge)
+            }
             HomeTopBar(onMonth: openDayLookup, onAnalysis: onAnalysis, onSettings: onSettings)
             if model.hasManyLedgers, !model.loadFailed {
                 LedgerChip { showNewLedger = true }
@@ -256,7 +259,6 @@ struct LedgerView: View {
                 }
                 .listSectionSpacing(Gap.group)
             }
-            MuseumHomeSlot(place: .list)
             Section {
                 savingsRow
                     .listRowInsets(
@@ -264,7 +266,6 @@ struct LedgerView: View {
                     )
             }
             .listSectionSpacing(Gap.group)
-            MuseumNoSpendSlot(place: .list)
             ForEach(sections) { section in
                 Section {
                     ForEach(section.items) { item in

@@ -43,12 +43,13 @@ final class RootTabsTests: MuseumUITestCase {
         shot("600-館-分頁列")
 
         tap("tab-ledger", opens: "monthTitle")
-        XCTAssertTrue(disappears("museum-tickets"), "換到帳本，館就不在畫面上")
+        XCTAssertTrue(disappears("museum-dex"), "換到帳本，館就不在畫面上")
+        XCTAssertTrue(any("museum-tickets").exists, "帳本上面也有資源列")
         XCTAssertTrue(ledgerTab.isSelected, "選到的是帳本")
         XCTAssertFalse(museumTab.isSelected)
         shot("601-帳本-分頁列")
 
-        tap("tab-museum", opens: "museum-tickets")
+        tap("tab-museum", opens: "museum-dex")
         XCTAssertTrue(disappears("monthTitle"), "點回館")
         XCTAssertTrue(museumTab.isSelected)
     }
@@ -64,7 +65,7 @@ final class RootTabsTests: MuseumUITestCase {
         openEntry()
         fillEntry("120", category: "飲食")
         saveEntry()
-        XCTAssertTrue(any("museum-tickets").waitForExistence(timeout: patience), "記好要留在館裡")
+        XCTAssertTrue(any("museum-dex").waitForExistence(timeout: patience), "記好要留在館裡")
         XCTAssertFalse(monthTitle.exists, "不會跳去帳本")
         XCTAssertTrue(any("toastText").waitForExistence(timeout: patience), "館裡也要看得到提示條")
         XCTAssertTrue(any("undoButton").exists, "提示條上有復原")
@@ -103,6 +104,7 @@ final class RootTabsTests: MuseumUITestCase {
     func testWithoutMuseum() {
         launchWithoutMuseum()
         XCTAssertFalse(museumTab.exists, "分頁列沒有水族館")
+        XCTAssertFalse(any("museum-tickets").exists, "帳本上面沒有資源列")
         XCTAssertTrue(entryTab.exists)
         XCTAssertTrue(ledgerTab.isSelected)
         shot("605-沒有水族館-帳本")

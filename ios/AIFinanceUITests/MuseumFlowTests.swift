@@ -26,6 +26,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         openEntry()
         fillEntry("120", category: "飲食")
         XCTAssertFalse(any("museum-entry-gain").exists, "第四筆沒有材料，那一行不出現")
+        XCTAssertTrue(any("museum-entry-full").exists, "改說今天的材料拿滿了")
         saveEntry()
         XCTAssertEqual(try names.map { try held($0) }, kept, "第四筆不再拿材料")
         backToHome()
@@ -35,9 +36,7 @@ final class MuseumFlowTests: MuseumUITestCase {
     func testNoSpendDay() throws {
         launch("start")
         let before = try held("自選材料")
-        backToHome()
-        reach("museum-no-spend")
-        let gain = try XCTUnwrap(numbers(in: text("份自選材料").label).first, "那一列要寫拿幾份")
+        let gain = try readNumber("museum-no-spend")
         tapAway("museum-no-spend")
         XCTAssertTrue(any("museum-no-spend-done").waitForExistence(timeout: patience), "按過要留著，寫記好了")
         expectHeld("自選材料", before + gain, "按了要拿到自選材料")
@@ -76,9 +75,9 @@ final class MuseumFlowTests: MuseumUITestCase {
         fillEntry("120", category: "飲食")
         let gain = try readNumber("museum-entry-gain")
         saveEntry()
-        XCTAssertTrue(any("museum-tickets").waitForExistence(timeout: patience), "記好要留在館裡")
+        XCTAssertTrue(any("museum-dex").waitForExistence(timeout: patience), "記好要留在館裡")
         XCTAssertFalse(app.buttons["monthTitle"].exists, "不會跳去帳本")
-        XCTAssertTrue(wait("museum-tomorrow", contains: "今天記過了"), "記過了，下面那張卡改說明天有幾張門票")
+        XCTAssertTrue(text("今天記過了").waitForExistence(timeout: patience), "記過了，下面那張卡改說明天有幾張門票")
         expectHeld("海藻", before + gain, "材料要變多")
         backToHome()
         expect("monthTotal", spent + 120, "本月支出要加上這一筆")
@@ -94,16 +93,18 @@ final class MuseumFlowTests: MuseumUITestCase {
         let empty = site("可以蓋一缸")
         openSite(empty, "museum-build-food")
         let price = try XCTUnwrap(numbers(in: text("一缸 ").label).last, "上面要寫一缸多少")
-        XCTAssertTrue(any("museum-build-food").isEnabled, "海藻夠蓋海藻林")
-        tap("museum-build-food", opens: "museum-tank-close")
+        pickTank("food")
+        XCTAssertTrue(any("museum-build-go").isEnabled, "海藻夠蓋海藻林")
+        build("food")
         closeTank()
         expect("museum-tickets", before - price, "蓋缸要扣門票")
         XCTAssertTrue(wait(empty, contains: "海藻林"), "那個缸位要變成海藻林")
 
         openSite(site("還不夠"), "museum-build-food")
-        XCTAssertFalse(any("museum-build-food").isEnabled, "付不起就不能按")
-        XCTAssertTrue(text("份海藻").exists, "要說還差幾份材料")
-        XCTAssertTrue(text("門票還差").exists, "要說門票還差幾張")
+        pickTank("food")
+        XCTAssertFalse(any("museum-build-go").isEnabled, "付不起就不能按")
+        XCTAssertTrue(text("份海藻，記吃喝的帳會拿到").exists, "要說還差幾份材料、怎麼拿")
+        XCTAssertTrue(text("隔天就有門票收").exists, "要說門票還差幾張、怎麼拿")
         tapAway("museum-build-close")
     }
 
@@ -169,15 +170,18 @@ final class MuseumFlowTests: MuseumUITestCase {
         openSite(site("海藻林"), "museum-slots")
         reach("museum-fish-V01")
         XCTAssertFalse(any("museum-fish-V01").isEnabled, "門票不夠買中魚")
-        XCTAssertTrue(text("門票還差").exists, "要說門票還差幾張")
+        XCTAssertTrue(text("隔天就有門票收").exists, "要說門票還差幾張、怎麼拿")
         reach("museum-upgrade")
         XCTAssertFalse(any("museum-upgrade").isEnabled, "付不起就不能變大")
-        XCTAssertTrue(text("份海藻").exists, "變大那一列要說還差幾份材料")
+        XCTAssertTrue(text("份海藻，記吃喝的帳會拿到").exists, "變大那一列要說還差幾份材料、怎麼拿")
+        XCTAssertFalse(any("museum-upgrade-fill").exists, "補了也付不起就不問要不要補")
         closeTank()
 
         tap("museum-hall-1", opens: "museum-open")
         XCTAssertFalse(any("museum-open").isEnabled, "還不能開珊瑚館")
-        XCTAssertTrue(wait("museum-open", contains: "還差"), "按鈕上要寫還差什麼")
+        XCTAssertTrue(wait("museum-open", contains: "開珊瑚館"), "按鈕一直寫要做的事")
+        XCTAssertTrue(text("哪一種都算").exists, "要說材料怎麼拿")
+        XCTAssertTrue(text("隔天就有門票收").exists, "要說門票怎麼拿")
     }
 
     func testUpgrade() throws {
@@ -187,7 +191,13 @@ final class MuseumFlowTests: MuseumUITestCase {
         openSite(site("人氣"), "museum-slots")
         let room = try XCTUnwrap(numbers(in: label("museum-slots")).last)
         let price = try XCTUnwrap(numbers(in: reach("museum-upgrade").label).last)
+        // 同一種材料不夠的話，要自己按要補才能按。
+        if !any("museum-upgrade").isEnabled {
+            reach("museum-upgrade-fill")
+            tap("museum-upgrade-fill") { any("museum-upgrade").isEnabled }
+        }
         XCTAssertTrue(any("museum-upgrade").isEnabled)
+        reach("museum-upgrade")
         tap("museum-upgrade") { (numbers(in: label("museum-slots")).last ?? 0) > room }
         closeTank()
         expect("museum-tickets", before - price, "變大要扣門票")
@@ -217,9 +227,13 @@ final class MuseumFlowTests: MuseumUITestCase {
         launch("mid")
         enterMuseum()
         XCTAssertTrue(text("招牌沒對上").waitForExistence(timeout: patience))
-        tap("museum-star", opens: "museum-cancel")
-        let pick = site("選這缸")
-        tap(pick) { label(pick).contains("今天的招牌") }
+        tap("museum-star", opens: "museum-star-go")
+        XCTAssertTrue(text("約會的人，想看有沉船的缸").exists, "要說今天的客人想看什麼")
+        // 示範的沉船在珊瑚館第二缸（第 7 個缸位，從 0 數），一打開就選好對得上的那一缸。
+        XCTAssertTrue(wait("museum-star-7", contains: "對得上"), "要說哪一缸對得上")
+        XCTAssertTrue(any("museum-star-7").isSelected)
+        tapAway("museum-star-go")
+        XCTAssertTrue(wait("museum-site-7", contains: "今天的招牌"))
         XCTAssertTrue(text("招牌對了").waitForExistence(timeout: patience))
         XCTAssertFalse(any("museum-star").exists, "對上了就不用再換")
     }
@@ -260,8 +274,6 @@ final class MuseumFlowTests: MuseumUITestCase {
     func testMonthCloseGivesMaterials() throws {
         launch("rich")
         let before = try held("自選材料")
-        backToHome()
-        reach("museum-month")
         tap("museum-month", opens: "monthCloseDone")
         tap("monthCloseDone", opens: "monthCloseResultTitle")
         XCTAssertTrue(wait("museum-month-gain", contains: "自選材料 10 份"))
@@ -324,7 +336,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         XCTAssertTrue(any("museum-dex-own").exists, "館裡有，要寫你有幾條")
         tapAway("museum-dex-close")
         app.backButton.tap()
-        XCTAssertTrue(any("museum-tickets").waitForExistence(timeout: patience), "從收藏回到館")
+        XCTAssertTrue(any("museum-dex").waitForExistence(timeout: patience), "從收藏回到館")
     }
 
     // MARK: - 關掉水族館
@@ -347,7 +359,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         backToHome()
         XCTAssertTrue(any("monthTotal").waitForExistence(timeout: patience))
         XCTAssertTrue(disappears("tab-museum"), "分頁列沒有水族館")
-        XCTAssertFalse(any("museum-no-spend").exists, "也沒有今天沒花錢")
+        XCTAssertFalse(any("museum-tickets").exists, "帳本上面也沒有資源列")
         openMenu("設定")
         XCTAssertTrue(any("reconcileRow").exists, "對帳還在")
         XCTAssertTrue(any("achievementsRow").exists, "沒有館可以進，成就改放設定頁")
@@ -356,6 +368,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         openEntry()
         fillEntry("120", category: "飲食")
         XCTAssertFalse(any("museum-entry-gain").exists, "關掉就不提材料")
+        XCTAssertFalse(any("categorySections").exists, "分類也不照材料分")
         saveEntry()
         expect("monthTotal", spent + 120, "記帳照常")
     }

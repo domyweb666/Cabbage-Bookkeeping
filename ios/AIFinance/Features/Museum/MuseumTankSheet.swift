@@ -117,8 +117,7 @@ struct MuseumTankSheet: View {
             VStack(alignment: .leading, spacing: Gap.item) {
                 MuseumSectionTitle(Words.MuseumHall.care)
                 MuseumUpgradeRow(
-                    tank: tank, price: price, plan: MuseumRules.payment(price.materials, of: tank.kind, from: state),
-                    tickets: state.tickets, onUpgrade: actions.upgrade
+                    tank: tank, bill: MuseumBill(price, of: tank.kind, state: state), onUpgrade: actions.upgrade
                 )
                 .padding(.horizontal, Gap.cardPad)
                 .background(Theme.card, in: .rect(cornerRadius: Theme.cardRadius, style: .continuous))
@@ -172,7 +171,8 @@ struct MuseumTankActions {
     /// 收起缸裡的第幾條。
     let take: (Int) -> Void
     let add: (MuseumFish) -> Void
-    let upgrade: () -> Void
+    /// 變大。true 是玩家選了用自選材料、別種材料補。
+    let upgrade: (Bool) -> Void
     let addDecor: (Decor) -> Void
     let takeDecor: (Decor) -> Void
 }

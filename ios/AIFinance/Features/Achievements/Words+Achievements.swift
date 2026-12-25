@@ -1,17 +1,17 @@
 import FinanceCore
 
-// 成就的字（多米 2026-12-15）。名稱和條件用代號取；定義和門檻在 FinanceCore/Achievements.swift。
+// 貼紙的字（多米 2026-12-15，2026-12-25 從「成就」改叫「貼紙」，程式裡的名字照舊）。名稱和條件用代號取；定義和門檻在 FinanceCore/Achievements.swift。
 // 口氣照豆鍵：不用驚嘆號、不誇人、不催。條件那一句寫事情，一看就知道做什麼會拿到。
 //
 // 詞彙表（補）
 // | 東西或動作 | 定下來的名字 | 不叫 |
 // |---|---|---|
-// | 做到一件事留下的紀念 | 成就，一個、兩個 | 徽章、獎章、任務 |
-// | 得到一個成就 | 拿到 | 解鎖、達成、獲得 |
+// | 做到一件事留下的紀念 | 貼紙，一張、兩張 | 成就、徽章、獎章、任務 |
+// | 得到一張貼紙 | 拿到 | 解鎖、達成、獲得 |
 
 extension Words {
     enum Achievements {
-        static let title = "成就"
+        static let title = "貼紙"
         static let pageHint = "灰色的還沒拿到，點一下看怎麼拿。"
         static let secretName = "？？？"
         static let secretCondition = "先不說，碰到了就知道。"
@@ -23,17 +23,17 @@ extension Words {
         /// 「10／25」：設定頁那一列、每一區的標題右邊。
         static func score(_ got: Int, of total: Int) -> String { "\(got)／\(total)" }
 
-        /// 成就頁最上面那一句。
+        /// 貼紙最上面那一句。
         static func summary(_ got: Int, of total: Int) -> String {
-            got == 0 ? "還沒拿到，共 \(total) 個" : "拿到 \(got) 個，共 \(total) 個"
+            got == 0 ? "還沒拿到，共 \(total) 張" : "拿到 \(got) 張，共 \(total) 張"
         }
 
-        /// 橫幅的大字：一個寫名稱，好幾個寫個數，不連跳好幾條。
+        /// 橫幅的大字：一張寫名稱，好幾張寫張數，不連跳好幾條。
         static func bannerTitle(_ achievements: [Achievement]) -> String {
             if achievements.count == 1, let one = achievements.first {
-                return "拿到成就：\(name(one))"
+                return "拿到貼紙：\(name(one))"
             }
-            return "拿到 \(achievements.count) 個成就"
+            return "拿到 \(achievements.count) 張貼紙"
         }
 
         /// 「2026/11/25 拿到」
@@ -60,14 +60,14 @@ extension Words {
             [title, score, hasNew ? Self.hasNew : nil].compactMap { $0 }.joined(separator: "，")
         }
 
-        /// 成就頁一格給讀螢幕念的：「一大缸，2026/11/25 拿到」「一間館，還沒拿到，記了 500 筆。244／500 筆」。
+        /// 一格給讀螢幕念的：「一大缸，2026/11/25 拿到」「一間館，還沒拿到，記了 500 筆。244／500 筆」。
         static func spoken(_ achievement: Achievement, day: String?, progress: Int, isNew: Bool) -> String {
             var parts: [String] = []
             if let day {
                 parts = [name(achievement), earned(on: day)]
                 if isNew { parts.append(Self.isNew) }
             } else if achievement.secret {
-                parts = ["秘密成就", notYet]
+                parts = ["秘密貼紙", notYet]
             } else {
                 parts = [name(achievement), notYet, condition(achievement)]
                 if achievement.isCumulative { parts.append(count(progress, of: achievement)) }

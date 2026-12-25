@@ -42,13 +42,13 @@ struct MuseumSiteTag: Identifiable, Equatable {
         return (hall * size..<(hall + 1) * size).filter { state.sites.indices.contains($0) }
     }
 
-    /// 這個空位現在蓋不蓋得起，哪一種都算。
+    /// 這個空位現在蓋不蓋得起，哪一種缸都算。只看同一種材料，自選材料要玩家自己選才補。
     static func canBuild(at site: Int, state: MuseumState) -> Bool {
         guard let price = MuseumRules.buildPrice(at: site, state: state), state.tickets >= price.tickets else {
             return false
         }
         return MuseumKind.allCases.contains {
-            MuseumRules.payment(price.materials, of: $0, from: state).short == 0
+            MuseumRules.payment(price.materials, of: $0, from: state, fills: false).short == 0
         }
     }
 

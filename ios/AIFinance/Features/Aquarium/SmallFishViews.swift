@@ -4,7 +4,7 @@ import UIKit
 
 // 記帳小魚看得到的地方（多米 2026-12-22）：
 // 1. 圖鑑頁最下面那一區（SmallFishSection）：照分類的分組一段一段排，67 格。
-// 2. 第一次記某個分類時跳的小卡（SmallFishMetCard），由掛在最外層的 smallFishHost() 決定什麼時候出。
+// 2. 第一次記某個分類時跳的小卡（SmallFishMetCard；新的水族館是 SmallFishMuseumCard），由掛在最外層的 smallFishHost() 決定什麼時候出。
 // 遇到哪幾種、哪幾種遇過稀有色、每一種記了幾筆由 SmallFishDex 算好，這裡只讀，不掃紀錄。
 // 圖鑑的格子多寫那一類記過幾筆；遇過稀有色的那一格換成稀有色的圖，右上角多一個小記號。
 
@@ -348,11 +348,28 @@ private struct SmallFishHost<Content: View>: View {
                 if isEmpty { bannerShownAt = Date() }
             }
             .sheet(item: $shown) { meet in
-                SmallFishMetCard(number: meet.number, isRare: meet.isRare)
+                card(meet)
             }
     }
 
+    /// 新的水族館一張（買得到了），舊的一張。
+    @ViewBuilder
+    private func card(_ meet: SmallFishMeet) -> some View {
+        if MuseumLayer.isOn, let category = SmallFishCatalog.category(number: meet.number),
+           let fish = MuseumFish.littleID(of: category) {
+            // 小卡是掛在最外層的視窗，分類名先在這裡查好再給。
+            SmallFishMuseumCard(fish: fish, category: model.book.find(category.id)?.name ?? category.name)
+        } else {
+            SmallFishMetCard(number: meet.number, isRare: meet.isRare)
+        }
+    }
+
     private func showPending() async {
+        // 畫面測試沒帶 -smallFishCard 就丟掉：留著的話，存錢送魚那張小卡會一直等它。
+        guard AppConfig.current.smallFishCard else {
+            _ = dex.takePending()
+            return
+        }
         guard dex.pending != nil else { return }
         // 先等一下再看：按「記下」的那一刻視窗才正要收，等它收完。
         repeat {

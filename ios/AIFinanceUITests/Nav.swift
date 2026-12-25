@@ -16,7 +16,8 @@ extension XCUIApplication {
     /// 關得掉視窗、退得出全螢幕的按鈕。
     private static let closers = [
         "savingsDone", "categoriesDone", "budgetCancel", "entryCancel", "reconcileClose", "reconcileCancel",
-        "museum-dex-close", "museum-tank-close", "museum-build-close", "museum-look-back",
+        "museum-dex-close", "museum-tank-close", "museum-build-close", "museum-star-close",
+        "museum-look-back",
     ]
 
     /// 退回根頁：推進去的頁按返回、開著的視窗關掉，一層一層來。
@@ -45,10 +46,11 @@ extension XCUIApplication {
     }
 
     /// 新的館。舊水族館（-oldAquarium）用 open("水族館")。
+    /// 資源列（museum-tickets）帳本上也有，所以拿館才有的「收藏」認。
     func goMuseum() {
         popToRoot()
-        guard !anything("museum-tickets").exists else { return }
-        tapUntil("tab-museum", shows: "museum-tickets")
+        guard !anything("museum-dex").exists else { return }
+        tapUntil("tab-museum", shows: "museum-dex")
     }
 
     /// 舊選單的十個名字，各自對到現在的入口。
@@ -62,7 +64,7 @@ extension XCUIApplication {
         case "對帳":
             open("設定")
             tapUntil("reconcileRow", shows: "reconcileIntro")
-        case "成就": openAchievements()
+        case "成就", "貼紙": openAchievements()
         case "固定支出":
             openBudget()
             tapUntil("budgetFixed", shows: "fixedAdd")
@@ -79,7 +81,7 @@ extension XCUIApplication {
     private func openAquariumTab() {
         popToRoot()
         guard buttons["monthTitle"].exists else { return }
-        tapUntil("tab-museum", shows: arguments("-oldAquarium") ? "aquariumStatus" : "museum-tickets")
+        tapUntil("tab-museum", shows: arguments("-oldAquarium") ? "aquariumStatus" : "museum-dex")
     }
 
     private func openBudget() {
@@ -92,8 +94,8 @@ extension XCUIApplication {
         popToRoot()
         if buttons["tab-museum"].exists, !arguments("-oldAquarium") {
             goMuseum()
-            tapUntil("museum-dex", shows: "collection-achievements")
-            tapUntil("collection-achievements", shows: "achievementsSummary")
+            tapUntil("museum-dex", shows: "collection-tab-stickers")
+            tapUntil("collection-tab-stickers", shows: "achievementsSummary")
         } else {
             open("設定")
             tapUntil("achievementsRow", shows: "achievementsSummary")

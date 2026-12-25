@@ -55,6 +55,8 @@ struct EntrySheet: View {
     @State private var layoutHeight: CGFloat?
     /// 按下「記下」那一刻的材料份數。視窗正在收的時候照這個畫，才不會跳成下一筆的份數。
     @State private var savedMaterials: Int?
+    /// 按下「記下」那一刻，離下一個目標還差多少。理由同上。
+    @State private var savedGoal: MuseumEntryGoal?
 
     private static let contentID = "entryContent"
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Gap.item), count: 4)
@@ -201,11 +203,12 @@ struct EntrySheet: View {
     private var content: some View {
         let bidLeft: Int? = self.bidLeft
         let materials: Int = self.materials
+        let isFull: Bool = self.isFull
         return VStack(spacing: 0) {
             EntryTopCard(
                 category: model.book.find(categoryId), amount: pad.value, note: $note,
                 noteFocused: $noteFocused, justSaved: justSaved, onUndo: { model.undo($0) },
-                bidLeft: bidLeft, materials: materials, isSnug: isSnug
+                bidLeft: bidLeft, materials: materials, goal: goal, isFull: isFull, isSnug: isSnug
             )
             .padding(.horizontal, Gap.screenMargin)
             .padding(.top, Gap.item)
@@ -220,13 +223,21 @@ struct EntrySheet: View {
             }
             if isLarge {
                 categoryArea
+            } else if MuseumLayer.isOn {
+                // 水族館開著：照材料分五區，在卡片裡上下捲。多的高度給這張卡，數字鍵盤照樣在最下面。
+                MaterialCategoryGrid(
+                    categories: choices, selection: $categoryId, resetKey: "\(savedCount)-\(type)",
+                    showsMaterials: materials > 0, isShort: isShort
+                )
+                .padding(.horizontal, Gap.screenMargin)
+                // 系統鍵盤蓋著一部分格子，一捲格子就收鍵盤。
+                .scrollDismissesKeyboard(.immediately)
             } else {
                 // 一般字級：分類一頁兩排，多的往右滑（多米 2026-12-15）。卡片高度固定，剩下的給數字鍵盤。
                 CategoryPager(
-                    categories: model.book.choices(type, keeping: original?.categoryId),
+                    categories: choices,
                     selection: $categoryId,
                     resetKey: "\(savedCount)-\(type)",
-                    showsMaterials: materials > 0,
                     rows: isShort ? 1 : 2
                 )
                 .padding(.horizontal, Gap.screenMargin)
@@ -243,14 +254,18 @@ struct EntrySheet: View {
             }
             Keypad(pad: $pad, canSave: canSave, onSave: save)
                 .padding(.horizontal, Gap.screenMargin)
-                .padding(.vertical, isSnug && (bidLeft != nil || materials > 0) ? Gap.item : Gap.group)
+                .padding(.vertical, isSnug && (bidLeft != nil || materials > 0 || isFull) ? Gap.item : Gap.group)
                 // 先分給數字鍵盤（最高一鍵 60），剩下的才給中間的空白。
                 .layoutPriority(1)
         }
         .animation(reduceMotion ? nil : Motion.change, value: showsSuggestions)
         .animation(reduceMotion ? nil : Motion.change, value: bidLeft != nil)
         .animation(reduceMotion ? nil : Motion.change, value: materials > 0)
+        .animation(reduceMotion ? nil : Motion.change, value: isFull)
     }
+
+    /// 選得到的分類，照常用分類排的順序。
+    private var choices: [TxCategory] { model.book.choices(type, keeping: original?.categoryId) }
 
     /// 系統鍵盤不推版面，直接蓋住下半部（數字鍵盤、日期、一部分分類格）；備註欄在最上面，蓋不到。
     /// 以前打備註要先把數字鍵盤收掉、把日期備註推到鍵盤上面，一點一收版面一直跳（多米 2026-12-15）。
@@ -361,10 +376,19 @@ struct EntrySheet: View {
         }
     }
 
-    /// 字放到無障礙大小時的分類格：上下捲、日期跟著一起捲。一般字級用 CategoryPager（一頁兩排、往右滑）。
+    /// 字放到無障礙大小時的分類格：上下捲、日期跟著一起捲。一般字級用 MaterialCategoryGrid 或 CategoryPager。
+    @ViewBuilder
     private var categoryGrid: some View {
+        if MuseumLayer.isOn {
+            MaterialCategorySections(categories: choices, selection: $categoryId, showsMaterials: materials > 0)
+        } else {
+            plainGrid
+        }
+    }
+
+    private var plainGrid: some View {
         LazyVGrid(columns: columns, spacing: Theme.Part.cellRowGap) {
-            ForEach(model.book.choices(type, keeping: original?.categoryId)) { category in
+            ForEach(choices) { category in
                 CategoryCell(
                     category: category, isSelected: category.id == categoryId,
                     // 水族館開著時，選中的分類亮出對應那一缸的顏色，跟 CategoryPager 一樣。
@@ -375,7 +399,7 @@ struct EntrySheet: View {
                 }
                 .accessibilityAddTraits(category.id == categoryId ? .isSelected : [])
                 .accessibilityIdentifier("category_\(category.name)")
-                .modifier(MuseumCategoryBadge(category: category, shows: materials > 0))
+                .accessibilityLabel(category.name)
             }
         }
         .padding(Gap.group)
@@ -431,6 +455,15 @@ extension EntrySheet {
         return savedMaterials ?? model.nextMuseumGain
     }
 
+    /// 記下這一筆之後，離下一個目標還差多少。跟這一類拿的材料無關是 nil。
+    private var goal: MuseumEntryGoal? {
+        if savedMaterials != nil { return savedGoal }
+        return model.museumEntryGoal(after: materials, category: model.book.find(categoryId))
+    }
+
+    /// 今天的材料拿滿了，這一筆拿不到。
+    private var isFull: Bool { original == nil && materials == 0 && model.isMuseumEntryFull }
+
     /// 記下這一筆之後，喊價的那一組這週還剩多少。跟喊價無關就是 nil。
     private var bidLeft: Int? {
         model.bidLeft(
@@ -485,6 +518,8 @@ extension EntrySheet {
 
     private func save() {
         guard let fields = form.fields else { return }
+        // 先算目標：savedMaterials 一有值，goal 就改讀存下來的。
+        savedGoal = goal
         savedMaterials = materials
         let done = original.map { model.update($0, with: fields) } ?? model.add(fields, to: ledgerId)
         guard done else {

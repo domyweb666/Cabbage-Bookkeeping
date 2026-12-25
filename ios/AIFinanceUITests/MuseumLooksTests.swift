@@ -147,9 +147,8 @@ final class MuseumLooksTests: MuseumUITestCase {
 
     func testMonthClose() {
         launch("rich")
-        backToHome()
-        reach("museum-month")
-        shot("428-帳本-可以月結")
+        XCTAssertTrue(any("museum-month").waitForExistence(timeout: patience))
+        shot("428-館-可以月結")
         tap("museum-month", opens: "monthCloseDone")
         shot("429-月結-回顧")
         tap("monthCloseDone", opens: "museum-month-gain")

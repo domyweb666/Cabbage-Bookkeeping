@@ -27,11 +27,15 @@ struct EntryTopCard: View {
     var bidLeft: Int?
     /// 這一筆記下會拿到幾份水族館材料（LedgerModel.nextMuseumGain）。0 不畫那一行。跟喊價不會同時出現。
     var materials = 0
+    /// 記下這一筆之後離下一個目標還差多少，接在材料那一句後面。nil 不寫。
+    var goal: MuseumEntryGoal?
+    /// 今天的材料拿滿了：同一個位置改說拿滿了、帳照樣記。
+    var isFull = false
     /// 高度不夠：有喊價或材料那一行時，別的地方擠一點，整張卡幾乎不長高。
     var isSnug = false
 
     /// 真的有那一行、又沒位置，才擠。
-    private var isTight: Bool { isSnug && (bidLeft != nil || materials > 0) }
+    private var isTight: Bool { isSnug && (bidLeft != nil || materials > 0 || isFull) }
 
     private var isTyping: Bool { noteFocused.wrappedValue }
 
@@ -43,7 +47,10 @@ struct EntryTopCard: View {
             if let bidLeft {
                 bidLine(bidLeft)
             } else if materials > 0 {
-                MuseumEntryLine(count: materials, category: category, isTight: isTight)
+                MuseumEntryLine(count: materials, category: category, goal: goal, isTight: isTight)
+                    .transition(.opacity)
+            } else if isFull {
+                MuseumEntryFullLine(isTight: isTight)
                     .transition(.opacity)
             } else {
                 RowDivider()

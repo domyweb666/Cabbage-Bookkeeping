@@ -25,6 +25,8 @@ enum Theme {
     static let accentSoft = Color(domyLight: 0xFDF0CC, domyDark: 0x3A2E10)
     /// 放在 accentSoft 上面的字和圖示。
     static let onAccentSoft = Color(domyLight: 0x7A5600, domyDark: 0xF3D27A)
+    /// 淡藍綠底：館的今天卡裡拿到的材料、下一個目標。上面的字用 primaryText，連結用 accent。
+    static let hallSoft = Color(domyLight: 0xE3EFF1, domyDark: 0x1D3238)
 
     // 中性色。
     static let card = DomyTokens.Neutral.surface

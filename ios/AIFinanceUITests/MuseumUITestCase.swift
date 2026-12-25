@@ -172,6 +172,19 @@ class MuseumUITestCase: XCTestCase {
         tap(id, opens: landmark)
     }
 
+    /// 蓋缸的視窗已經開著：選一種。kind 是 food、ride、fun、shop。
+    func pickTank(_ kind: String) {
+        let id = "museum-build-\(kind)"
+        reach(id)
+        tap(id) { any(id).isSelected }
+    }
+
+    /// 蓋缸的視窗已經開著：選一種、蓋下去，等視窗換成那一缸。
+    func build(_ kind: String) {
+        pickTank(kind)
+        tap("museum-build-go", opens: "museum-tank-close")
+    }
+
     /// 收掉缸內的視窗。視窗開著時讀不到上面的門票和材料。
     func closeTank() {
         tapAway("museum-tank-close")
@@ -192,7 +205,20 @@ class MuseumUITestCase: XCTestCase {
     /// 記一筆的視窗已經開著：打金額、選分類。
     func fillEntry(_ keys: String, category: String) {
         for key in keys { app.buttons["key_\(key)"].tap() }
-        app.buttons["category_\(category)"].tap()
+        pickCategory(category)
+    }
+
+    /// 選分類。水族館開著時分類照材料分五區，後面幾區要在卡片裡往上捲才點得到。
+    func pickCategory(_ name: String) {
+        let cell = app.buttons["category_\(name)"]
+        XCTAssertTrue(cell.waitForExistence(timeout: patience), "記一筆要有「\(name)」")
+        let card = any("categorySections")
+        for _ in 0..<12 where card.exists && !cell.isHittable {
+            let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            let to = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        cell.tap()
     }
 
     /// 記下，等視窗收掉。留在原本那一頁。

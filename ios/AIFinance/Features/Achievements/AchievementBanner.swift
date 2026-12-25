@@ -2,8 +2,8 @@ import FinanceCore
 import SwiftUI
 import UIKit
 
-/// 拿到成就時從上面滑下來的一條（多米 2026-12-15）：圖章＋「拿到成就：名稱」。
-/// 好幾個一起拿到合成一條「拿到 3 個成就」，不連跳。幾秒後自己收，點了去成就頁。不發通知、不蓋整頁。
+/// 拿到成就時從上面滑下來的一條（多米 2026-12-15）：圖章＋「拿到貼紙：名稱」。
+/// 好幾個一起拿到合成一條「拿到 3 張貼紙」，不連跳。幾秒後自己收，點了去看貼紙。不發通知、不蓋整頁。
 struct AchievementBanner: View {
     let achievements: [Achievement]
     let onTap: () -> Void

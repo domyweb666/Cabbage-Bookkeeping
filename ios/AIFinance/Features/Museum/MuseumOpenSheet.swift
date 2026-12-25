@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-/// 選到還沒開的館：下面那張卡寫還差多少，夠了就在這裡開。
+/// 選到還沒開的館：下面那張卡寫還差多少、怎麼拿，夠了就在這裡開。
 struct MuseumOpenCard: View {
     let state: MuseumState
     let onOpen: () -> Void
@@ -15,9 +15,8 @@ struct MuseumOpenCard: View {
     private func card(_ price: MuseumPrice) -> some View {
         let canOpen = MuseumRules.canOpenHall(state)
         let hall = state.halls
-        let lacking = Words.MuseumHall.lacking(
-            materials: price.materials - state.materials, tickets: price.tickets - state.tickets
-        )
+        let materialsShort = max(0, price.materials - state.materials)
+        let ticketsShort = max(0, price.tickets - state.tickets)
         return VStack(alignment: .leading, spacing: Gap.group) {
             VStack(alignment: .leading, spacing: Gap.tight) {
                 Text(canOpen ? Words.MuseumHall.canOpen(hall) : Words.MuseumHall.building(hall))
@@ -29,19 +28,39 @@ struct MuseumOpenCard: View {
                     .foregroundStyle(Theme.secondaryText)
             }
             .fixedSize(horizontal: false, vertical: true)
-            MuseumGoalRow(
-                name: Words.MuseumHall.materials, now: state.materials, need: price.materials, id: "museum-open-materials"
-            ) { MuseumMaterialIcon(nil, size: Theme.Part.hallIcon) }
-            MuseumGoalRow(
-                name: Words.MuseumHall.ticket, now: state.tickets, need: price.tickets, id: "museum-open-tickets"
-            ) { MuseumTicketIcon(size: Theme.Part.hallIcon) }
+            VStack(alignment: .leading, spacing: Gap.tight) {
+                MuseumGoalRow(
+                    name: Words.MuseumHall.materials, now: state.materials, need: price.materials,
+                    id: "museum-open-materials"
+                ) { MuseumMaterialIcon(nil, size: Theme.Part.hallIcon) }
+                note(materialsShort > 0 ? Words.MuseumNeeds.anyShort(materialsShort) : Words.MuseumNeeds.materialsEnough)
+            }
+            VStack(alignment: .leading, spacing: Gap.tight) {
+                MuseumGoalRow(
+                    name: Words.MuseumHall.ticket, now: state.tickets, need: price.tickets, id: "museum-open-tickets"
+                ) { MuseumTicketIcon(size: Theme.Part.hallIcon) }
+                note(ticketsShort > 0 ? Words.MuseumNeeds.ticketsShort(ticketsShort) : Words.MuseumNeeds.ticketsEnough)
+            }
+            // 哪一種材料都收，按之前先看得到會扣哪幾種。
+            if canOpen {
+                MuseumPayLine(
+                    plan: MuseumRules.payment(price.materials, of: nil, from: state), tickets: price.tickets
+                )
+            }
             Button(action: onOpen) {
-                MuseumMainLabel(title: canOpen ? Words.MuseumHall.open(hall) : lacking ?? Words.MuseumHall.notEnough)
+                MuseumMainLabel(title: Words.MuseumHall.open(hall))
             }
             .buttonStyle(.press)
             .disabled(!canOpen)
             .accessibilityIdentifier("museum-open")
         }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(Typo.footnote.font.monospacedDigit())
+            .foregroundStyle(Theme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

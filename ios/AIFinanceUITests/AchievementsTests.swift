@@ -121,7 +121,7 @@ final class AchievementsTests: XCTestCase {
         let summary = any("achievementsSummary")
         if !summary.waitForExistence(timeout: 10), row.exists { row.tap() }
         XCTAssertTrue(summary.waitForExistence(timeout: 30))
-        XCTAssertTrue(wait("achievementsSummary", contains: "拿到 10 個"))
+        XCTAssertTrue(wait("achievementsSummary", contains: "拿到 10 張"))
         settledShot("161-成就頁")
 
         // 下面三個都在最上面「記帳」那一區，先點完再往下捲。
@@ -185,7 +185,7 @@ final class AchievementsTests: XCTestCase {
 
         banner.tap()
         XCTAssertTrue(any("achievementsSummary").waitForExistence(timeout: 30), "點橫幅進成就頁")
-        XCTAssertTrue(wait("achievementsSummary", contains: "拿到 1 個"))
+        XCTAssertTrue(wait("achievementsSummary", contains: "拿到 1 張"))
         settledShot("167-點橫幅進成就頁")
         app.buttons["achievementsDone"].tap()
         XCTAssertTrue(disappears(any("achievementsSummary")))

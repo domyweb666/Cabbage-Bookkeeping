@@ -2,17 +2,19 @@ import FinanceCore
 import SwiftUI
 
 /// 水族館分頁，自己藏導覽列。
-/// 中間是立體的館（MuseumStage），上面換館和材料（MuseumHUD），下面一張卡（MuseumDock）和分頁列；
+/// 中間是立體的館（MuseumStage），上面資源列和換館（MuseumHUD），下面今天卡（MuseumTodayCard）和分頁列；
 /// 點缸位從下面升起蓋缸或缸內的視窗，上面留著看那一缸。
 struct MuseumView: View {
     /// 從下面升起的視窗。蓋好缸直接換成那一缸，視窗不收。
     enum Panel: Equatable {
         case build(Int)
         case tank(Int)
+        /// 換招牌，裡面是現在選到的那一缸，鏡頭跟著它走。
+        case star(Int)
 
         var site: Int {
             switch self {
-            case .build(let site), .tank(let site): site
+            case .build(let site), .tank(let site), .star(let site): site
             }
         }
     }
@@ -27,6 +29,8 @@ struct MuseumView: View {
     @Environment(LedgerModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) var scenePhase
+    @Environment(\.openReconcile) private var openReconcile
+    @Environment(\.closeMonth) private var closeMonth
 
     private let onTab: (RootTab) -> Void
     private let onEntry: () -> Void
@@ -176,38 +180,45 @@ struct MuseumView: View {
         )
     }
 
-    /// 提示條、下面那張卡、分頁列。提示條浮在卡片上面，不算進高度，它出來和收掉時鏡頭才不會跟著動。
+    /// 下面那張卡、分頁列，和浮在卡片上面的提示條。
+    /// 提示條用疊的，不佔位子：它出來和收掉時，鏡頭不會跟著動，今天卡也不會被擠小。
     private func bottom(_ state: MuseumState) -> some View {
         VStack(spacing: Gap.group) {
-            ToastSlot()
-            VStack(spacing: Gap.group) {
-                dock(state)
-                    .overlay(alignment: .top) { awayTickets }
-                // 選招牌、搬家到一半不能換頁。
-                RootTabBar(
-                    tab: .museum, showsMuseum: true, onPick: { target in afterPanel { onTab(target) } },
-                    onEntry: { afterPanel(onEntry) }
-                )
-                .padding(.horizontal, Gap.item)
-                .allowsHitTesting(mode == nil)
-            }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
+            dock(state)
+                .overlay(alignment: .top) { awayTickets }
+            // 選招牌、搬家到一半不能換頁。
+            RootTabBar(
+                tab: .museum, showsMuseum: true, onPick: { target in afterPanel { onTab(target) } },
+                onEntry: { afterPanel(onEntry) }
+            )
+            .padding(.horizontal, Gap.item)
+            .allowsHitTesting(mode == nil)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockHeight = $0 }
+        .overlay(alignment: .top) {
+            ToastSlot().alignmentGuide(.top) { $0[.bottom] + Gap.group }
         }
     }
 
+    @ViewBuilder
     private func dock(_ state: MuseumState) -> some View {
-        MuseumDockCard {
-            if let mode {
-                MuseumModeDock(mode: mode, guest: model.museumGuest) { self.mode = nil }
-            } else if hall >= state.halls {
-                MuseumOpenCard(state: state, onOpen: openHall)
-            } else {
-                MuseumDock(
-                    state: state, guest: model.museumGuest, hasRecorded: hasRecorded(state),
-                    hasMissed: hasMissed(state), collected: collected, onStar: { chooseStar(state) },
-                    onCollect: collect, onEntry: { afterPanel(onEntry) }
+        if let mode {
+            MuseumDockCard { MuseumModeDock(mode: mode, guest: model.museumGuest) { self.mode = nil } }
+        } else if hall >= state.halls {
+            MuseumDockCard { MuseumOpenCard(state: state, onOpen: openHall) }
+        } else {
+            MuseumTodayCard(
+                state: state, hasRecorded: hasRecorded(state), hasMissed: hasMissed(state), collected: collected,
+                actions: MuseumTodayActions(
+                    star: { chooseStar(state) },
+                    collect: collect,
+                    entry: { afterPanel(onEntry) },
+                    goal: { goGoal($0, state) },
+                    look: startLook,
+                    reconcile: { afterPanel(openReconcile) },
+                    month: { month in afterPanel { closeMonth(month) } }
                 )
-            }
+            )
         }
     }
 
@@ -284,12 +295,25 @@ struct MuseumView: View {
     private func panelContent(_ state: MuseumState) -> some View {
         switch panel {
         case .build(let site):
-            MuseumBuildSheet(state: state, site: site, onBuild: { build($0, at: site) }, onClose: closePanel)
+            MuseumBuildSheet(
+                state: state, site: site, onBuild: { kind, fills in build(kind, at: site, fills: fills) },
+                onClose: closePanel
+            )
         case .tank(let site):
             MuseumTankSheet(
                 state: state, site: site, met: Set(SmallFishDex.shared.met.map { "s\($0)" }), actions: actions(site)
             )
             .id(site)
+        case .star(let site):
+            MuseumStarSheet(
+                state: state, guest: model.museumGuest, hasRecorded: hasRecorded(state), picked: site,
+                onPick: pickStar,
+                onStar: { site in
+                    closePanel()
+                    setStar(site)
+                },
+                onClose: closePanel
+            )
         }
     }
 
@@ -307,7 +331,7 @@ struct MuseumView: View {
             },
             take: { index in take(index, from: site) },
             add: { fish in add(fish, to: site) },
-            upgrade: { upgrade(site) },
+            upgrade: { fills in upgrade(site, fills: fills) },
             addDecor: { decor in addDecor(decor, to: site) },
             takeDecor: { decor in takeDecor(decor, from: site) }
         )

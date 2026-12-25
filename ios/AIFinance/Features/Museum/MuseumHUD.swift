@@ -6,7 +6,7 @@ enum MuseumSpace {
     static let page = "museum-page"
 }
 
-/// 館最上面兩排：換館、收藏；下面一排是門票和材料。
+/// 館最上面兩排：資源列；下面一排是換館和收藏。
 struct MuseumHUD: View {
     let state: MuseumState
     let hall: Int
@@ -18,25 +18,46 @@ struct MuseumHUD: View {
 
     var body: some View {
         VStack(spacing: Gap.item) {
+            ResourceBar(state: state, isCollecting: isCollecting, onTicketPoint: onTicketPoint)
             HStack(spacing: Gap.item) {
                 MuseumHallTabs(opened: state.halls, hall: hall, onHall: onHall)
-                MuseumRoundButton(
-                    symbol: "book.closed.fill", label: Words.MuseumHall.dex, id: "museum-dex", action: onDex
-                )
-                // 有新拿到還沒看過的成就。原本亮在左上選單那一列。
-                .overlay(alignment: .topTrailing) {
-                    if AchievementCenter.shared.hasFresh { AchievementDot().allowsHitTesting(false) }
-                }
+                MuseumDexButton(action: onDex)
             }
-            MuseumPurse(state: state, isCollecting: isCollecting, onTicketPoint: onTicketPoint)
         }
-        .padding(.horizontal, Gap.cardPad)
+        .padding(.horizontal, Theme.Part.hallEdge)
+    }
+}
+
+/// 右上的「收藏」：圖示加字的膠囊。
+private struct MuseumDexButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(Words.MuseumHall.dex, systemImage: "book.closed")
+                .font(Typo.subheadline.font.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, Gap.cardPad)
+                .frame(minHeight: Metric.touch)
+                .modifier(MuseumLifted(fill: Theme.card, shape: .capsule))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.press)
+        // 有新拿到還沒看過的成就。
+        .overlay(alignment: .topTrailing) {
+            if AchievementCenter.shared.hasFresh { AchievementDot().allowsHitTesting(false) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel(Words.MuseumHall.dex)
+        .accessibilityIdentifier("museum-dex")
     }
 }
 
 // MARK: - 換館
 
-/// 開了的館加上下一個還沒開的。放不下就左右捲。
+/// 開了的館加上下一個還沒開的。放不下就左右捲。選到的用深藍綠，金黃留給今天卡的主按鈕。
 private struct MuseumHallTabs: View {
     let opened: Int
     let hall: Int
@@ -77,10 +98,10 @@ private struct MuseumHallTabs: View {
                 Text(Words.Museum.hall(index)).lineLimit(1).fixedSize()
             }
             .font(isOn ? Typo.subheadline.font.weight(.semibold) : Typo.subheadline.font)
-            .foregroundStyle(isOn ? Theme.onAccent : isLocked ? Theme.secondaryText : Theme.primaryText)
+            .foregroundStyle(isOn ? Theme.card : isLocked ? Theme.secondaryText : Theme.primaryText)
             .padding(.horizontal, Gap.item)
             .frame(maxWidth: .infinity, minHeight: Metric.buttonCompact)
-            .background(isOn ? Theme.accentFill : Color.clear, in: .capsule)
+            .background(isOn ? Theme.accent : Color.clear, in: .capsule)
             .frame(minWidth: Metric.touch, minHeight: Metric.touch)
             .contentShape(Rectangle())
         }
@@ -88,94 +109,5 @@ private struct MuseumHallTabs: View {
         .accessibilityLabel(isLocked ? Words.MuseumHall.lockedHall(index) : Words.Museum.hall(index))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("museum-hall-\(index)")
-    }
-}
-
-// MARK: - 門票和材料
-
-/// 一排放不下（門票上萬、字放大）就分成兩排。
-private struct MuseumPurse: View {
-    let state: MuseumState
-    let isCollecting: Bool
-    let onTicketPoint: (CGPoint) -> Void
-
-    /// 四種材料，最後一個 nil 是自選。
-    private static let kinds: [MuseumKind?] = MuseumKind.allCases.map { Optional($0) } + [nil]
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                tickets
-                ForEach(0..<Self.kinds.count, id: \.self) { index in
-                    Spacer(minLength: Gap.tight)
-                    material(Self.kinds[index])
-                }
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Gap.cardPad) {
-                    tickets
-                    material(Self.kinds[4])
-                }
-                HStack(spacing: Gap.cardPad) {
-                    ForEach(0..<4, id: \.self) { material(Self.kinds[$0]) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, Gap.tight)
-        .frame(minHeight: Metric.touch)
-        .modifier(MuseumLifted(fill: Theme.card, shape: .rect(cornerRadius: Metric.touch / 2)))
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    private var tickets: some View {
-        HStack(spacing: Gap.tight) {
-            MuseumTicketIcon(size: Theme.Part.hallIcon)
-                .onGeometryChange(for: CGPoint.self) { proxy in
-                    let frame = proxy.frame(in: .named(MuseumSpace.page))
-                    return CGPoint(x: frame.midX, y: frame.midY)
-                } action: { point in
-                    onTicketPoint(point)
-                }
-            MuseumTicketCount(count: state.tickets, isCollecting: isCollecting)
-        }
-        .frame(minHeight: Metric.buttonCompact)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.MuseumHall.amount(Words.MuseumHall.ticket, state.tickets))
-        .accessibilityIdentifier("museum-tickets")
-    }
-
-    private func material(_ kind: MuseumKind?) -> some View {
-        let count = kind.map { state.mats[$0] } ?? state.free
-        return HStack(spacing: Gap.tight) {
-            MuseumMaterialIcon(kind, size: Theme.Part.hallIcon).opacity(count == 0 ? 0.4 : 1)
-            Text(Money.grouped(count))
-                .font(Typo.headline.font.weight(count == 0 ? .medium : .semibold).monospacedDigit())
-                .foregroundStyle(count == 0 ? Theme.secondaryText : Theme.primaryText)
-                .lineLimit(1)
-                .fixedSize()
-        }
-        .frame(minHeight: Metric.buttonCompact)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.MuseumHall.amount(Words.Museum.material(kind), count))
-        .accessibilityIdentifier("museum-mat-\(kind?.rawValue ?? "any")")
-    }
-}
-
-/// 門票張數。收門票時等票飛到了往上跳，花掉時馬上換；減少動態時直接到位。
-private struct MuseumTicketCount: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let count: Int
-    let isCollecting: Bool
-
-    var body: some View {
-        Text(Money.grouped(count))
-            .font(Typo.headline.font.monospacedDigit())
-            .foregroundStyle(Theme.primaryText)
-            .lineLimit(1)
-            .fixedSize()
-            .contentTransition(reduceMotion ? .identity : .numericText(value: Double(count)))
-            .animation(reduceMotion ? nil : isCollecting ? Motion.hallCount : Motion.change, value: count)
     }
 }

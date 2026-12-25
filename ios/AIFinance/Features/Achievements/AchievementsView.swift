@@ -2,14 +2,34 @@ import FinanceCore
 import SwiftUI
 import VeggieKit
 
-/// 成就頁（多米 2026-12-15）：上面一句拿到幾個，下面照分類分區的格子，一排三個（字放很大時兩個）。
-/// 沒拿到的是灰色剪影，累積型外面一圈進度環；秘密的沒拿到時名稱是「？？？」。點一個出詳情。
-/// 從設定頁推進來；點橫幅時是從下面滑上來的視窗（showsClose 給「完成」）。
+/// 貼紙自己一頁：水族館關著時從設定頁推進來；點橫幅時是從下面滑上來的視窗（showsClose 給「完成」）。
+/// 平常在收藏頁（CollectionView）裡看，內容都是 AchievementsContent。
 struct AchievementsView: View {
     var showsClose = false
 
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        AchievementsContent()
+            .navigationTitle(Words.Achievements.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    if showsClose {
+                        Button(Words.done) { dismiss() }
+                            .accessibilityIdentifier("achievementsDone")
+                    }
+                }
+            }
+    }
+}
+
+/// 貼紙的內容（多米 2026-12-15，2026-12-25 從成就改叫貼紙）：上面一句拿到幾張，
+/// 下面照分類分區的格子，一排三個（字放很大時兩個）。
+/// 沒拿到的是灰色剪影，累積型外面一圈進度環；秘密的沒拿到時名稱是「？？？」。點一個出詳情。
+struct AchievementsContent: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var detail: Achievement?
 
@@ -32,19 +52,8 @@ struct AchievementsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Theme.background.ignoresSafeArea())
-        .navigationTitle(Words.Achievements.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                if showsClose {
-                    Button(Words.done) { dismiss() }
-                        .accessibilityIdentifier("achievementsDone")
-                }
-            }
-        }
         .sheet(item: $detail) { AchievementDetailView(achievement: $0) }
-        // 離開這一頁就當作都看過了，小紅點收掉。不用一個一個點開。
+        // 離開這一頁（在收藏裡切去看魚也算）就當作都看過了，小紅點收掉。不用一個一個點開。
         .onDisappear {
             center.markAllSeen()
         }

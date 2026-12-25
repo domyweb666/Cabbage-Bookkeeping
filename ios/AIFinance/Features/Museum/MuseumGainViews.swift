@@ -2,16 +2,12 @@ import FinanceCore
 import SwiftUI
 
 // 記帳這邊拿到材料時看到的東西（草稿 A、H）：
-// 記一筆白卡裡「記下就拿 2 份海藻」那一行、分類格右下角的材料、對帳和月結共用的「自選材料 +N」那張卡。
+// 記一筆白卡裡「這筆拿 2 份海藻」那一行（拿滿了換一句）、對帳和月結共用的「自選材料 +N」那張卡。
 
 extension Theme.Part {
     /// 記一筆那一行的材料圖示，高度不夠時縮小。
     static let museumEntryIcon: CGFloat = 26
     static let museumEntryIconTight: CGFloat = 20
-    /// 分類格右下角的材料：多大、外面留一圈卡片底色、從格子上緣正中間往右下移多少。
-    static let museumBadge: CGFloat = 24
-    static let museumBadgeRing: CGFloat = 2
-    static let museumBadgeOffset = CGSize(width: 21, height: 31)
     /// 對帳、月結拿到的材料，一份一個圖示，一排五個。
     static let museumGainIcon: CGFloat = 48
     static let museumGainColumns = 5
@@ -29,64 +25,76 @@ extension Motion {
 
 // MARK: - 記一筆
 
-/// 記一筆白卡裡那一行：這一筆記下會拿到什麼。還沒選分類只說幾份。
+/// 記一筆白卡裡那一行：這一筆記下會拿到什麼、離下一個目標還差多少。還沒選分類只說幾份。
 /// 固定一排、字放大到這裡為止：再高就會吃掉下面的分類和數字鍵盤（跟喊價那一行一樣）。
 struct MuseumEntryLine: View {
     let count: Int
     let category: TxCategory?
+    /// 記下之後離下一個目標還差多少。nil 只說拿什麼。
+    var goal: MuseumEntryGoal?
     /// 高度不夠，擠一點。
     var isTight = false
 
     private var kind: MuseumKind? { category.flatMap { MuseumKind(category: $0) } }
 
-    private var text: String {
-        category == nil ? Words.MuseumHome.entry(count) : Words.MuseumHome.entry(count, kind)
+    private var gain: String {
+        category == nil ? Words.MuseumHome.entry(count) : Words.EntryMaterials.gain(count, kind)
     }
+
+    /// 兩句連在一起。沒有目標可說時就是第一句。
+    private var full: String { gain + (goal.map { Words.EntryMaterials.goal($0) } ?? "") }
 
     var body: some View {
         HStack(spacing: Gap.tight) {
             MuseumMaterialIcon(kind, size: isTight ? Theme.Part.museumEntryIconTight : Theme.Part.museumEntryIcon)
-            Text(text)
-                .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
+            words
                 .foregroundStyle(Theme.onAccentSoft)
                 .lineLimit(1)
+        }
+        .museumEntryBand(isTight: isTight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(full)
+        .accessibilityIdentifier("museum-entry-gain")
+    }
+
+    /// 兩句放得下就都寫；放不下先換小一號，再不行只留第一句。
+    private var words: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(full)
+                .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
+            Text(full)
+                .font(Typo.footnote.font.weight(.medium).monospacedDigit())
+            Text(gain)
+                .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
                 .minimumScaleFactor(0.6)
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Gap.cardPad)
-        .padding(.vertical, isTight ? 0 : Gap.tight)
-        .background(Theme.accentSoft)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text)
-        .accessibilityIdentifier("museum-entry-gain")
     }
 }
 
-/// 分類格：讀屏念「飲食，拿海藻」；吃喝、交通、購物、娛樂這四格右下角掛材料。
-/// 現在記一筆拿不到材料（今天拿滿了、改一筆、水族館關著）時 shows 是 false，跟以前一樣只念名字。
-struct MuseumCategoryBadge: ViewModifier {
-    let category: TxCategory
-    let shows: Bool
+/// 今天的材料拿滿了：跟上面那一行同一個位置、一樣高。
+struct MuseumEntryFullLine: View {
+    var isTight = false
 
-    private var kind: MuseumKind? { shows ? MuseumKind(category: category) : nil }
-
-    /// 只有第一頁那四格掛圖示，每一格都掛會太花。
-    private var hasIcon: Bool {
-        category.number.map { [1, 2, 3, 6].contains($0) } ?? false
+    var body: some View {
+        Text(Words.EntryMaterials.full)
+            .font(Typo.subheadline.font.weight(.medium))
+            .foregroundStyle(Theme.onAccentSoft)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(minHeight: isTight ? Theme.Part.museumEntryIconTight : Theme.Part.museumEntryIcon)
+            .museumEntryBand(isTight: isTight)
+            .accessibilityIdentifier("museum-entry-full")
     }
+}
 
-    func body(content: Content) -> some View {
-        content
-            .accessibilityLabel(kind.map { Words.MuseumHome.categorySpoken(category.name, $0) } ?? category.name)
-            .overlay(alignment: .top) {
-                if hasIcon, let kind {
-                    MuseumMaterialIcon(kind, size: Theme.Part.museumBadge)
-                        .background { Circle().fill(Theme.card).padding(-Theme.Part.museumBadgeRing) }
-                        .offset(Theme.Part.museumBadgeOffset)
-                        .allowsHitTesting(false)
-                }
-            }
+private extension View {
+    /// 白卡裡那一行的底：淡色帶，左右跟卡片對齊。
+    func museumEntryBand(isTight: Bool) -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Gap.cardPad)
+            .padding(.vertical, isTight ? 0 : Gap.tight)
+            .background(Theme.accentSoft)
     }
 }
 

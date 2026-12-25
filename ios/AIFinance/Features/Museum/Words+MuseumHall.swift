@@ -45,8 +45,6 @@ extension Words {
 
         // MARK: 下面的卡片
 
-        static func coming(_ guest: MuseumGuest) -> String { "今天\(Museum.guest(guest))要來" }
-
         static func wants(_ guest: MuseumGuest) -> String {
             switch guest {
             case .school: "想看一缸裡有 \(MuseumParams.standard.schoolSpecies) 種魚。"
@@ -62,10 +60,6 @@ extension Words {
 
         static func bonus(_ kind: MuseumKind, _ count: Int) -> String {
             "\(Museum.tank(kind))今天多賣 \(Money.grouped(count)) 張。"
-        }
-
-        static func missed(tickets: Int) -> String {
-            "昨天沒記帳，今天沒有門票。手上的 \(Money.grouped(tickets)) 張都在。"
         }
 
         /// 「收到 51 張了。今天記一筆，明天有 51 張門票收。」
@@ -96,14 +90,6 @@ extension Words {
             "\(name)，現在 \(Money.grouped(now))，要 \(Money.grouped(need))"
         }
 
-        /// 「還差 20 份材料、888 張門票」。都不缺是 nil。
-        static func lacking(materials: Int, tickets: Int) -> String? {
-            var parts: [String] = []
-            if materials > 0 { parts.append("\(Money.grouped(materials)) 份材料") }
-            if tickets > 0 { parts.append("\(Money.grouped(tickets)) 張門票") }
-            return parts.isEmpty ? nil : "還差 " + parts.joined(separator: "、")
-        }
-
         // MARK: 蓋缸
 
         static let buildTitle = "蓋哪一種缸？"
@@ -112,28 +98,10 @@ extension Words {
         }
 
         static func eachTank(_ price: MuseumPrice) -> String { "一缸 " + Self.price(price) }
-        static let build = "蓋"
-        static let notEnough = "不夠"
         static func popularityChange(_ percent: Int) -> String { "人氣 " + Self.percent(percent) }
         static let buildHint = "隔壁放不同種的缸，人氣會加；放同一種會少。"
         static func built(_ kind: MuseumKind) -> String { "\(Museum.tank(kind))蓋好了" }
         static func spokenBuild(_ kind: MuseumKind) -> String { "蓋\(Museum.tank(kind))" }
-
-        /// 付材料那幾行：會用掉什麼、換幾份，或還差幾份。kind 是缺的那一種。
-        static func payment(_ plan: MuseumPayment, of kind: MuseumKind) -> [String] {
-            guard plan.short == 0 else { return ["還差 \(plan.short) 份\(Museum.material(kind))"] }
-            var used: [String] = MuseumKind.allCases.filter { plan.use[$0] > 0 }.map {
-                "\(Museum.material($0)) \(plan.use[$0])"
-            }
-            if plan.free > 0 { used.append("自選 \(plan.free)") }
-            var lines: [String] = ["用" + used.joined(separator: "、")]
-            if plan.swapped > 0 {
-                lines.append("缺的 \(plan.swapped) 份，拿別種 \(MuseumParams.standard.swap) 換 1")
-            }
-            return lines
-        }
-
-        static func ticketsShort(_ count: Int) -> String { "門票還差 \(Money.grouped(count)) 張" }
 
         // MARK: 缸內
 

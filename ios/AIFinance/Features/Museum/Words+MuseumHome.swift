@@ -8,11 +8,7 @@ extension Words {
     enum MuseumHome {
         // A 記一筆。
 
-        /// 選好分類：「記下就拿 2 份海藻」。
-        static func entry(_ count: Int, _ kind: MuseumKind?) -> String {
-            "記下就拿 \(count) 份\(Museum.material(kind))"
-        }
-        /// 還沒選分類：「這筆拿得到 2 份材料」。
+        /// 還沒選分類：「這筆拿得到 2 份材料」。選好的那一句在 Words.EntryMaterials。
         static func entry(_ count: Int) -> String { "這筆拿得到 \(count) 份材料" }
 
         /// 分類格給讀螢幕念的：「飲食，拿海藻」。

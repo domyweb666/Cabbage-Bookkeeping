@@ -121,21 +121,25 @@ struct MuseumTag: View {
     }
 }
 
-/// 整寬的主要按鈕。isSoft 是淡的那種（今天記過了，再記一筆）。
+/// 整寬的主要按鈕。isSoft 是淡的那種（今天記過了，再記一筆）。symbol 是前面的 SF Symbol。
 struct MuseumMainLabel: View {
     @Environment(\.isEnabled) private var isEnabled
     let title: String
     var isSoft = false
+    var symbol: String?
 
     var body: some View {
-        Text(title)
-            .font(Typo.headline.font.monospacedDigit())
-            .multilineTextAlignment(.center)
-            .foregroundStyle(ink)
-            .padding(.horizontal, Gap.cardPad)
-            .padding(.vertical, Gap.item)
-            .frame(maxWidth: .infinity, minHeight: Metric.button)
-            .background(fill, in: .rect(cornerRadius: Metric.button / 2, style: .continuous))
+        HStack(spacing: Gap.item) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(title)
+        }
+        .font(Typo.headline.font.monospacedDigit())
+        .multilineTextAlignment(.center)
+        .foregroundStyle(ink)
+        .padding(.horizontal, Gap.cardPad)
+        .padding(.vertical, Gap.item)
+        .frame(maxWidth: .infinity, minHeight: Metric.button)
+        .background(fill, in: .rect(cornerRadius: Metric.button / 2, style: .continuous))
     }
 
     private var ink: Color {

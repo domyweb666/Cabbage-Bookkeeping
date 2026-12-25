@@ -115,16 +115,40 @@ extension MuseumView {
         action()
     }
 
-    /// 換招牌：這一館沒有客人想看的，就換到有的那一館。
+    /// 換招牌：開清單，先選好客人想看的缸裡人氣最高的。一缸都對不上就停在現在的招牌。
     func chooseStar(_ state: MuseumState) {
         let guest = model.museumGuest
+        let each = MuseumIncome.popularities(state)
         let wanted = state.sites.indices.filter { site in
             state.tank(at: site).map { MuseumIncome.wants(guest, tank: $0) } ?? false
         }
-        guard let first = wanted.first else { return }
-        if !wanted.contains(where: { MuseumRules.hall(ofSite: $0) == hall }) { hall = MuseumRules.hall(ofSite: first) }
+        mode = nil
+        pickStar(wanted.max { each[$0] < each[$1] } ?? state.star)
+        showsPanel = true
+    }
+
+    /// 清單上選到一缸：館跟著滑過去，看得到是哪一缸。還沒換。
+    func pickStar(_ site: Int) {
         Haptics.selected()
-        mode = .star
+        burst = nil
+        hall = MuseumRules.hall(ofSite: site)
+        panel = .star(site)
+    }
+
+    /// 今天卡的主按鈕：材料和門票都夠了。蓋缸開那個缸位的視窗，不直接蓋；開館換到那一館，下面那張卡就是開館的。
+    func goGoal(_ goal: MuseumGoal, _ state: MuseumState) {
+        switch goal {
+        case let .build(_, site, _, _):
+            Haptics.selected()
+            burst = nil
+            hall = MuseumRules.hall(ofSite: site)
+            panel = .build(site)
+            showsPanel = true
+        case let .openHall(next, _, _):
+            select(next, state)
+        case .done:
+            break
+        }
     }
 
     func startLook(_ site: Int) {
@@ -168,15 +192,21 @@ extension MuseumView {
         }
     }
 
-    func build(_ kind: MuseumKind, at site: Int) {
-        guard model.updateMuseum({ MuseumRules.build(kind, at: site, state: &$0) }) else { return fail() }
+    /// fills 是玩家自己選了用自選材料、別種材料補。沒選就只扣同一種。
+    func build(_ kind: MuseumKind, at site: Int, fills: Bool) {
+        guard model.updateMuseum({ MuseumRules.build(kind, at: site, state: &$0, fills: fills) }) else {
+            return fail()
+        }
         Haptics.saved()
         say(Words.MuseumHall.built(kind))
         panel = .tank(site)
     }
 
-    func upgrade(_ site: Int) {
-        guard model.updateMuseum({ MuseumRules.upgrade(at: site, state: &$0) }) else { return fail() }
+    /// fills 跟蓋缸一樣。
+    func upgrade(_ site: Int, fills: Bool) {
+        guard model.updateMuseum({ MuseumRules.upgrade(at: site, state: &$0, fills: fills) }) else {
+            return fail()
+        }
         Haptics.saved()
         say(Words.MuseumHall.grown)
     }

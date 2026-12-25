@@ -1,21 +1,44 @@
 import FinanceCore
 import SwiftUI
 
-/// 蓋缸：四種缸排成清單，寫隔壁會讓人氣加減多少、會用掉什麼、付不起時還差什麼。
+/// 蓋缸：四種缸一種一張卡，先選一種，下面一顆金黃的蓋。
+/// 選到的那張攤開寫這次付什麼；材料不夠就寫還差幾份、記哪一類的帳會拿到，補得起時多一顆自己按的「用自選材料補」。
 struct MuseumBuildSheet: View {
     let state: MuseumState
     let site: Int
-    let onBuild: (MuseumKind) -> Void
+    /// 第二個是要不要用自選材料和別種材料補。
+    let onBuild: (MuseumKind, Bool) -> Void
     let onClose: () -> Void
+
+    @State private var picked: MuseumKind
+    @State private var fills = false
+
+    /// 一打開選的是下一個目標那一種，跟今天卡說的同一缸。
+    init(
+        state: MuseumState, site: Int, onBuild: @escaping (MuseumKind, Bool) -> Void, onClose: @escaping () -> Void
+    ) {
+        self.state = state
+        self.site = site
+        self.onBuild = onBuild
+        self.onClose = onClose
+        var goal = MuseumKind.food
+        if case .build(let kind, _, _, _) = MuseumGoal.next(state) { goal = kind }
+        _picked = State(initialValue: goal)
+    }
 
     var body: some View {
         if let price = MuseumRules.buildPrice(at: site, state: state) {
+            let bill = MuseumBill(price, of: picked, state: state)
             VStack(spacing: 0) {
                 MuseumSheetHead(
                     title: Words.MuseumHall.buildTitle, note: Words.MuseumHall.eachTank(price),
                     closeID: "museum-build-close", onClose: onClose
                 )
                 ScrollView { list(price) }
+                MuseumSheetFoot(title: Words.MuseumHall.spokenBuild(picked), id: "museum-build-go") {
+                    onBuild(picked, bill.usesFill(fills))
+                }
+                .disabled(bill.payment(fills: fills) == nil)
             }
         } else {
             Color.clear
@@ -24,58 +47,82 @@ struct MuseumBuildSheet: View {
 
     private func list(_ price: MuseumPrice) -> some View {
         VStack(alignment: .leading, spacing: Gap.group) {
-            MuseumRows(items: MuseumKind.allCases, id: \.self) { kind in
-                MuseumBuildRow(state: state, site: site, kind: kind, price: price) { onBuild(kind) }
+            ForEach(MuseumKind.allCases, id: \.self) { kind in
+                MuseumBuildRow(
+                    bill: MuseumBill(price, of: kind, state: state),
+                    percent: MuseumIncome.neighborPercent(for: kind, at: site, state: state),
+                    isPicked: kind == picked, fills: $fills
+                ) { pick(kind) }
             }
-            Text(Words.MuseumHall.buildHint)
-                .font(Typo.footnote.font)
-                .foregroundStyle(Theme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Gap.tight)
+            VStack(alignment: .leading, spacing: Gap.tight) {
+                Text(Words.MuseumHall.buildHint)
+                Text(Words.MuseumNeeds.fillHint)
+            }
+            .font(Typo.footnote.font)
+            .foregroundStyle(Theme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Gap.tight)
         }
         .padding(.horizontal, Gap.screenMargin)
         .padding(.top, Gap.item)
-        .padding(.bottom, Theme.pageBottom)
+        .padding(.bottom, Gap.section)
+    }
+
+    /// 換一種就重新選要不要補，不會把上一種的選擇帶過來。
+    private func pick(_ kind: MuseumKind) {
+        guard kind != picked else { return }
+        Haptics.selected()
+        picked = kind
+        fills = false
     }
 }
 
+/// 一種缸。沒選到的只寫一句：夠不夠、還差幾份。
 private struct MuseumBuildRow: View {
-    let state: MuseumState
-    let site: Int
-    let kind: MuseumKind
-    let price: MuseumPrice
-    let onBuild: () -> Void
+    let bill: MuseumBill
+    /// 隔壁讓人氣加減百分之幾。
+    let percent: Int
+    let isPicked: Bool
+    @Binding var fills: Bool
+    let onPick: () -> Void
 
-    private var plan: MuseumPayment { MuseumRules.payment(price.materials, of: kind, from: state) }
-
-    private var lines: [String] {
-        var lines = Words.MuseumHall.payment(plan, of: kind)
-        let short = price.tickets - state.tickets
-        if short > 0 { lines.append(Words.MuseumHall.ticketsShort(short)) }
-        return lines
+    private var line: String {
+        if !isPicked, bill.own.short > 0 { return Words.MuseumNeeds.short(bill.own.short, of: bill.kind) }
+        return Words.MuseumNeeds.cost(bill.price, of: bill.kind, held: bill.held)
     }
 
     var body: some View {
-        let canBuild = plan.short == 0 && state.tickets >= price.tickets
-        let percent = MuseumIncome.neighborPercent(for: kind, at: site, state: state)
-        MuseumItemRow(title: Words.Museum.tank(kind), lines: lines) {
-            MuseumTankImage(kind, size: Theme.Part.hallTank)
-                .clipShape(.rect(cornerRadius: Theme.Part.hallTankRadius))
-        } badge: {
-            if percent != 0 {
-                MuseumTag(Words.MuseumHall.popularityChange(percent), percent < 0 ? .warn : .good)
-            }
-        } trailing: {
-            Button(action: onBuild) {
-                MuseumSoftLabel(title: canBuild ? Words.MuseumHall.build : Words.MuseumHall.notEnough)
+        VStack(spacing: 0) {
+            Button(action: onPick) {
+                MuseumItemRow(title: Words.Museum.tank(bill.kind), lines: [line]) {
+                    MuseumTankImage(bill.kind, size: Theme.Part.hallTank)
+                        .clipShape(.rect(cornerRadius: Theme.Part.hallTankRadius))
+                } badge: {
+                    if percent != 0 {
+                        MuseumTag(Words.MuseumHall.popularityChange(percent), percent < 0 ? .warn : .good)
+                    }
+                } trailing: {
+                    MuseumPickMark(isOn: isPicked)
+                }
+                .multilineTextAlignment(.leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.press)
-            .disabled(!canBuild)
-            .accessibilityLabel(Words.MuseumHall.spokenBuild(kind))
-            .accessibilityValue(canBuild ? "" : Words.MuseumHall.notEnough)
-            .accessibilityHint(lines.joined(separator: "，"))
-            .accessibilityIdentifier("museum-build-\(kind.rawValue)")
+            .accessibilityLabel(spoken)
+            .accessibilityAddTraits(isPicked ? .isSelected : [])
+            .accessibilityIdentifier("museum-build-\(bill.kind.rawValue)")
+            if isPicked {
+                MuseumBillBox(bill: bill, fills: $fills, fillID: "museum-build-fill")
+                    .padding(.bottom, Gap.rowPadV)
+            }
         }
+        .modifier(MuseumPickCard(isPicked: isPicked))
+    }
+
+    private var spoken: String {
+        var parts = [Words.Museum.tank(bill.kind), line]
+        if percent != 0 { parts.append(Words.MuseumHall.spokenNeighbor(percent)) }
+        return parts.joined(separator: "，")
     }
 }
 

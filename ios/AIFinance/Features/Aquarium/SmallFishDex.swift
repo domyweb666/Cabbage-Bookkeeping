@@ -203,11 +203,13 @@ final class SmallFishDex {
         }
         if rareSeen != rareMet { rareMet = rareSeen }
 
-        // 水族館關著、換成經營水族館了都不跳，圖鑑照樣記著。
-        guard GameLayer.isOn, !MuseumLayer.isOn else { return }
+        // 水族館關著不跳，圖鑑照樣記著。
+        guard GameLayer.isOn else { return }
         // 第一次算：以前就記過的一次全收，不跳小卡。稀有色也是。
         let plain: SmallFishLatest? = firstTime ? nil : Self.latest(of: newly, in: scan.manual)
-        let rare: SmallFishLatest? = rareFirstTime ? nil : Self.latest(of: newlyRare, in: scan.manualRare)
+        // 新的館還沒有稀有色的圖，不提。
+        let skipsRare: Bool = rareFirstTime || MuseumLayer.isOn
+        let rare: SmallFishLatest? = skipsRare ? nil : Self.latest(of: newlyRare, in: scan.manualRare)
         guard let news = Self.pick(plain: plain, rare: rare) else { return }
         pending = news
         pendingSerial += 1

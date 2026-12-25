@@ -169,7 +169,7 @@ struct MuseumShelfRow: View {
         ]
         if let home = fish.home, home != kind { lines.append(Words.MuseumHall.likes(home)) }
         if !fits { lines.append(Words.MuseumHall.slotsShort(fish.size.slots - room)) }
-        if fits, owned == 0, tickets < cost { lines.append(Words.MuseumHall.ticketsShort(cost - tickets)) }
+        if fits, owned == 0, tickets < cost { lines.append(Words.MuseumNeeds.ticketsShort(cost - tickets)) }
         return lines
     }
 
@@ -205,39 +205,49 @@ struct MuseumShelfRow: View {
     }
 }
 
-/// 變大。材料、門票哪個不夠就寫哪個，兩個都不夠兩行都寫。
+/// 變大。只算同一種材料；不夠就寫還差什麼、去哪裡拿，補得起時多一顆自己按的「用自選材料補」。
 struct MuseumUpgradeRow: View {
     let tank: MuseumTank
-    let price: MuseumPrice
-    let plan: MuseumPayment
-    let tickets: Int
-    let onUpgrade: () -> Void
+    let bill: MuseumBill
+    /// 要不要用自選材料和別種材料補。
+    let onUpgrade: (Bool) -> Void
+
+    @State private var fills = false
 
     private var title: String {
         Words.MuseumHall.grow(MuseumParams.standard.capacity[tank.level + 1])
     }
 
-    private var lines: [String] {
-        var lines = Words.MuseumHall.payment(plan, of: tank.kind)
-        if tickets < price.tickets { lines.append(Words.MuseumHall.ticketsShort(price.tickets - tickets)) }
-        return lines
+    var body: some View {
+        VStack(spacing: 0) {
+            MuseumItemRow(
+                title: title, lines: [Words.MuseumNeeds.cost(bill.price, of: bill.kind, held: bill.held)]
+            ) {
+                MuseumTankImage(tank.kind, size: Theme.Part.hallTank)
+                    .clipShape(.rect(cornerRadius: Theme.Part.hallTankRadius))
+            } badge: {
+                EmptyView()
+            } trailing: {
+                button
+            }
+            MuseumBillBox(bill: bill, fills: $fills, fillID: "museum-upgrade-fill")
+                .padding(.bottom, Gap.rowPadV)
+        }
     }
 
-    var body: some View {
-        MuseumItemRow(title: title, lines: lines) {
-            MuseumTankImage(tank.kind, size: Theme.Part.hallTank)
-                .clipShape(.rect(cornerRadius: Theme.Part.hallTankRadius))
-        } badge: {
-            EmptyView()
-        } trailing: {
-            Button(action: onUpgrade) {
-                MuseumSoftLabel(title: Money.grouped(price.tickets), isPrice: true)
-            }
-            .buttonStyle(.press)
-            .disabled(plan.short > 0 || tickets < price.tickets)
-            .accessibilityLabel(Words.MuseumHall.spokenBuy(title, price.tickets))
-            .accessibilityIdentifier("museum-upgrade")
+    private var button: some View {
+        Button {
+            // 下一次變大要重新選，不沿用這次的。
+            let usesFill = bill.usesFill(fills)
+            fills = false
+            onUpgrade(usesFill)
+        } label: {
+            MuseumSoftLabel(title: Money.grouped(bill.price.tickets), isPrice: true)
         }
+        .buttonStyle(.press)
+        .disabled(bill.payment(fills: fills) == nil)
+        .accessibilityLabel(Words.MuseumHall.spokenBuy(title, bill.price.tickets))
+        .accessibilityIdentifier("museum-upgrade")
     }
 }
 
@@ -261,7 +271,7 @@ struct MuseumDecorRow: View {
         if decor.id == Decor.shipID { lines.append(Words.MuseumHall.shipNote) }
         guard !isPlaced else { return lines }
         if stored > 0 { lines.append(Words.MuseumHall.decorStored(stored)) }
-        if fits, tickets < cost { lines.append(Words.MuseumHall.ticketsShort(cost - tickets)) }
+        if fits, tickets < cost { lines.append(Words.MuseumNeeds.ticketsShort(cost - tickets)) }
         return lines
     }
 

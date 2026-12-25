@@ -3,14 +3,13 @@ import SwiftUI
 
 /// 記一筆的分類：一頁兩排、一排四格，多的往右滑到下一頁（多米 2026-12-15 選「乙＋鍵 60」，分類多的往右滑）。
 /// 分類卡固定兩排高，剩下的高度給數字鍵盤，鍵才拿得到 60。下面的小圓點看得出一共幾頁、現在在哪一頁。
+/// 新的水族館開著時改用 MaterialCategoryGrid（照材料分五區）。
 /// 只有一般字級用這個；字放到無障礙大小時，EntrySheet 還是用上下捲的格子（一頁兩排放不下大字）。
 struct CategoryPager: View {
     let categories: [TxCategory]
     @Binding var selection: UUID?
     /// 換了就翻回第一頁：連續記帳清成下一筆、換支出收入。
     let resetKey: String
-    /// 現在記一筆拿得到水族館的材料：前面那幾格右下角掛材料圖示（MuseumCategoryBadge）。
-    var showsMaterials = false
     /// 一頁幾排。手機太矮才是一排（EntrySheet.isShort）。
     var rows = 2
 
@@ -83,7 +82,7 @@ struct CategoryPager: View {
                 }
                 .accessibilityAddTraits(category.id == selection ? .isSelected : [])
                 .accessibilityIdentifier("category_\(category.name)")
-                .modifier(MuseumCategoryBadge(category: category, shows: showsMaterials))
+                .accessibilityLabel(category.name)
             }
         }
         .padding(.horizontal, Gap.group)

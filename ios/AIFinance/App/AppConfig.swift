@@ -20,6 +20,9 @@ struct AppConfig {
     /// 拿到成就時上面滑下的橫幅。畫面測試（資料放記憶體、或帶 -wipeStore）預設不出，
     /// 別的測試的截圖和點擊才不會被它蓋到；要看橫幅帶 -achievementBanner。成就照樣會拿到，只是不滑那一條。
     let achievementBanner: Bool
+    /// 第一次記某個分類時跳的記帳小魚小卡。畫面測試（資料放記憶體、或帶 -wipeStore）預設不出，
+    /// 別的測試才不會被它蓋到；要看帶 -smallFishCard。遇到哪幾種照樣記著。
+    let smallFishCard: Bool
     /// 更新提示（有新版本、更新後的新功能頁，Packages/UpdateNotice）。畫面測試（資料放記憶體、或帶 -wipeStore）預設整個不掛，
     /// 別的測試才不會被彈出來的視窗蓋到；要看帶 -updateNotice。
     let updateNotice: Bool
@@ -76,6 +79,8 @@ struct AppConfig {
             autoEntry: !arguments.contains("-noAutoEntry"),
             achievementBanner: (!inMemory && !arguments.contains("-wipeStore"))
                 || arguments.contains("-achievementBanner"),
+            smallFishCard: (!inMemory && !arguments.contains("-wipeStore"))
+                || arguments.contains("-smallFishCard"),
             updateNotice: (!inMemory && !arguments.contains("-wipeStore"))
                 || arguments.contains("-updateNotice"),
             updateCheck: !inMemory && !arguments.contains("-wipeStore"),

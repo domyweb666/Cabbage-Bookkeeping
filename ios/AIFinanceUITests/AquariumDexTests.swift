@@ -318,7 +318,7 @@ final class AquariumDexTests: XCTestCase {
 
     /// 第一次記娛樂：記一筆收掉之後升起小卡「遇到鬥魚」；按好收掉。同一類再記一次不會再跳。
     func testSmallFishMetCard() {
-        launch()
+        launch(extra: ["-smallFishCard"])
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
         record("娛樂")
         XCTAssertTrue(any("smallFishMetTitle").waitForExistence(timeout: 30), "第一次記娛樂要跳小卡")
@@ -370,7 +370,7 @@ final class AquariumDexTests: XCTestCase {
 
     /// 第一次遇到某一種的稀有色：記一筆收掉之後升起小卡「遇到稀有色的斑馬鰍」；按好收掉。再記一筆一樣的不會再跳。
     func testSmallFishRareCard() {
-        launch(extra: ["-rareFish"])
+        launch(extra: ["-rareFish", "-smallFishCard"])
         XCTAssertTrue(menuButton.waitForExistence(timeout: 30))
         record("日用")
         XCTAssertTrue(any("smallFishMetTitle").waitForExistence(timeout: 30), "第一次遇到日用的稀有色要跳小卡")
