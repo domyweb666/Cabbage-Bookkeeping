@@ -58,8 +58,6 @@ struct AIFinanceApp: App {
             UpdateNoticeSetup.center.setLastOpenedVersionForTesting(version)
         }
         if config.wipe { try? store.wipe() }
-        // 廣告 SDK 先在背景準備，主畫面、分析頁的橫幅比較快出來。
-        Ads.start()
         // 紀錄多的時候解全部資料要一段時間，放背景讀，主執行緒先把畫面畫出來（效能清單第 4 項）。
         _boot = State(initialValue: .loading(store))
     }

@@ -15,8 +15,6 @@ struct AppConfig {
     let today: String?
     /// 提示條停留秒數，測試時拉長（-slowToast）。
     let toastSeconds: UInt64
-    /// 放不放廣告。畫面測試（資料放記憶體）預設不放，截圖才不會跟著廣告變；要看廣告帶 -showAds。
-    let showsAds: Bool
     /// 開 app 時自動彈出記一筆。畫面測試要從別頁開始時帶 -noAutoEntry 關掉。
     let autoEntry: Bool
     /// 拿到成就時上面滑下的橫幅。畫面測試（資料放記憶體、或帶 -wipeStore）預設不出，
@@ -72,7 +70,6 @@ struct AppConfig {
             forceDark: arguments.contains("-forceDark"),
             today: value(after: "-today") ?? demoDay,
             toastSeconds: arguments.contains("-slowToast") ? 60 : 5,
-            showsAds: !inMemory || arguments.contains("-showAds"),
             autoEntry: !arguments.contains("-noAutoEntry"),
             achievementBanner: (!inMemory && !arguments.contains("-wipeStore"))
                 || arguments.contains("-achievementBanner"),

@@ -63,13 +63,10 @@ struct AnalysisView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: Gap.group) {
-                ToastSlot().padding(.horizontal, Gap.screenMargin)
-                // 推進某一類的明細時不放，只放在分析頁本身。
-                if picked == nil { AdSlot() }
-            }
-            // 跟螢幕底隔一點，不貼著。
-            .padding(.bottom, Gap.group)
+            ToastSlot()
+                .padding(.horizontal, Gap.screenMargin)
+                // 跟螢幕底隔一點，不貼著。
+                .padding(.bottom, Gap.group)
         }
         .navigationDestination(item: $picked) { CategoryDetailView(pick: $0) }
         .sheet(isPresented: $showBudget) { BudgetSheet() }

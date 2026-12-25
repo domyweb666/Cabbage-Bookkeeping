@@ -5,7 +5,7 @@ import VeggieKit
 
 extension EnvironmentValues {
     /// 這一頁是不是現在看得到的那頁。主畫面被別的頁推到後面時是 false，
-    /// 用它關掉只該出現一次的東西（提示條、廣告），免得同一則提示有兩條、復原按鈕有兩顆。
+    /// 用它關掉只該出現一次的東西（提示條），免得同一則提示有兩條、復原按鈕有兩顆。
     @Entry var isCurrentPage = true
 }
 
