@@ -36,7 +36,12 @@ struct DayLookupSheet: View {
                         month: Binding(get: { month ?? model.days.monthStart(of: day) }, set: { month = $0 }),
                         day: Binding(get: { day }, set: { picked = $0 })
                     )
+                    // 左右少留一點，小手機的格子才夠寬。
+                    .listRowInsets(
+                        EdgeInsets(top: Gap.item, leading: Gap.item, bottom: Gap.item, trailing: Gap.item)
+                    )
                 }
+                .listRowBackground(Theme.card)
                 Section {
                     addRow
                     if items.isEmpty {
@@ -57,6 +62,7 @@ struct DayLookupSheet: View {
                 } header: {
                     header(count: items.count, total: section?.expenseTotal ?? 0)
                 }
+                .listRowBackground(Theme.card)
             }
             .ledgerList()
             .background(Theme.background.ignoresSafeArea())

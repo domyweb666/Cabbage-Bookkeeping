@@ -84,6 +84,8 @@ final class LedgerModel {
     @ObservationIgnored var cachedBid: WeeklyBidCache?
     /// 今天自己記了幾筆（LedgerModel+Museum.swift）。
     @ObservationIgnored var cachedMuseumEntries: MuseumEntryCache?
+    /// 自己記過帳的日子（LedgerModel+MuseumLog.swift）。
+    @ObservationIgnored var cachedRecordedDays: RecordedDaysCache?
 
     /// saved 是開 app 時在背景讀好的（AIFinanceApp.load）。讀失敗就是 failure，整個不給記。
     init(store: LocalStore, saved: Result<SavedData, any Error>) {
@@ -199,6 +201,7 @@ final class LedgerModel {
         cachedWhatIf = nil
         cachedBid = nil
         cachedMuseumEntries = nil
+        cachedRecordedDays = nil
         onChange?()
     }
 

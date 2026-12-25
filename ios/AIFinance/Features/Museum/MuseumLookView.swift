@@ -70,8 +70,6 @@ struct MuseumLookView: View {
     private func controls(_ fish: [String]) -> some View {
         VStack(spacing: Gap.group) {
             header
-                .padding(.leading, safe.leading)
-                .padding(.trailing, safe.trailing)
             if voiceOver {
                 spokenFish(fish)
             } else {
@@ -88,6 +86,9 @@ struct MuseumLookView: View {
             if sites.count > 1 { pager }
         }
         .padding(.horizontal, Gap.group)
+        // 摺疊機右邊那一條，下面的卡片也要讓開。
+        .padding(.leading, safe.leading)
+        .padding(.trailing, safe.trailing)
         .padding(.top, safe.top)
         .padding(.bottom, max(Gap.group, safe.bottom))
     }

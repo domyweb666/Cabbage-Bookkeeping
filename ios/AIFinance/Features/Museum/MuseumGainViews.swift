@@ -26,8 +26,11 @@ extension Motion {
 // MARK: - 記一筆
 
 /// 記一筆白卡裡那一行：這一筆記下會拿到什麼、離下一個目標還差多少。還沒選分類只說幾份。
-/// 固定一排、字放大到這裡為止：再高就會吃掉下面的分類和數字鍵盤（跟喊價那一行一樣）。
+/// 平常固定一排：再高就會吃掉下面的分類和數字鍵盤（跟喊價那一行一樣）。
+/// 字放到無障礙大小時分類是用捲的，讓得出位置，兩句各自換行。
 struct MuseumEntryLine: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     let count: Int
     let category: TxCategory?
     /// 記下之後離下一個目標還差多少。nil 只說拿什麼。
@@ -45,16 +48,31 @@ struct MuseumEntryLine: View {
     private var full: String { gain + (goal.map { Words.EntryMaterials.goal($0) } ?? "") }
 
     var body: some View {
-        HStack(spacing: Gap.tight) {
+        HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: Gap.tight) {
             MuseumMaterialIcon(kind, size: isTight ? Theme.Part.museumEntryIconTight : Theme.Part.museumEntryIcon)
-            words
-                .foregroundStyle(Theme.onAccentSoft)
-                .lineLimit(1)
+            if typeSize.isAccessibilitySize {
+                sentences
+            } else {
+                words
+                    .foregroundStyle(Theme.onAccentSoft)
+                    .lineLimit(1)
+            }
         }
         .museumEntryBand(isTight: isTight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(full)
         .accessibilityIdentifier("museum-entry-gain")
+    }
+
+    /// 大字：一句一行，放不下就折行。
+    private var sentences: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(gain)
+            if let goal { Text(Words.EntryMaterials.goal(goal)) }
+        }
+        .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
+        .foregroundStyle(Theme.onAccentSoft)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 兩句放得下就都寫；放不下先換小一號，再不行只留第一句。
@@ -73,14 +91,17 @@ struct MuseumEntryLine: View {
 
 /// 今天的材料拿滿了：跟上面那一行同一個位置、一樣高。
 struct MuseumEntryFullLine: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var isTight = false
 
     var body: some View {
         Text(Words.EntryMaterials.full)
             .font(Typo.subheadline.font.weight(.medium))
             .foregroundStyle(Theme.onAccentSoft)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)
+            .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             .frame(minHeight: isTight ? Theme.Part.museumEntryIconTight : Theme.Part.museumEntryIcon)
             .museumEntryBand(isTight: isTight)
             .accessibilityIdentifier("museum-entry-full")

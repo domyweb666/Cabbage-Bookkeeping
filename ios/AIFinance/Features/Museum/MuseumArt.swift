@@ -109,8 +109,8 @@ extension Theme {
         static let middle = Color(domyLight: 0xA9D3D8, domyDark: 0x1F5966)
         static let deep = Color(domyLight: 0x6FB0BA, domyDark: 0x123C48)
         static let shade = Color(domyLight: 0x164A56, domyDark: 0x03171D)
-        /// 還沒見過的剪影，疊在 Theme.disabled 上。
-        static let silhouette = Color(domyLight: 0x000000, domyDark: 0xFFFFFF).opacity(0.23)
+        /// 還沒見過的剪影，疊在 Theme.disabled 上。深色 3.2，看得出是什麼魚。
+        static let silhouette = Color(domyLight: 0xA4B1B3, domyDark: 0x879FA5)
     }
 }
 

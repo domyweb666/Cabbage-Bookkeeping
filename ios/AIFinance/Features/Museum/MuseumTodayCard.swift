@@ -179,6 +179,8 @@ struct MuseumTodayCard: View {
     ) -> some View {
         Button(action: action) { MuseumMainLabel(title: title, isSoft: isSoft, symbol: symbol) }
             .buttonStyle(.press)
+            // 按鈕太高會把上面那幾列擠光。
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .accessibilityLabel(title)
             .accessibilityIdentifier(id)
     }

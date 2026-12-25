@@ -74,11 +74,14 @@ struct LedgerDayMarks: View {
     }
 }
 
-/// 沒有帳的一天：一列虛線框，左邊日期、右邊「這天沒記，館沒開」。按過「今天沒花錢」的多那天拿到的自選材料。
+/// 沒有帳的一天：一列虛線框，左邊日期、右邊「這天沒記，館沒開」。連著好幾天都沒記就合成一列。
+/// 按過「今天沒花錢」的多那天拿到的自選材料。
 struct LedgerQuietRow: View {
     @Environment(LedgerModel.self) private var model
 
-    let quiet: MuseumQuietDay
+    let run: LedgerQuietRun
+
+    private var quiet: MuseumQuietDay { run.last }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -110,11 +113,19 @@ struct LedgerQuietRow: View {
 
     private var date: some View {
         let label = model.days.sectionLabel(for: quiet.day, today: model.today)
-        return Text("\(label.title) \(label.detail)")
+        return Text(
+            run.count > 1
+                ? Words.LedgerDay.span(from: run.first, to: quiet.day) : "\(label.title) \(label.detail)"
+        )
+    }
+
+    private var noteText: String {
+        if quiet.isNoSpend { return Words.LedgerDay.noSpend }
+        return run.count > 1 ? Words.LedgerDay.closedRun(run.count) : Words.LedgerDay.closed
     }
 
     private var note: some View {
-        Text(quiet.isNoSpend ? Words.LedgerDay.noSpend : Words.LedgerDay.closed)
+        Text(noteText)
     }
 
     @ViewBuilder

@@ -18,6 +18,8 @@ extension Theme.Part {
     static let hallDockRadius: CGFloat = 32
     /// 下面的卡片最高佔畫面多少，字很大時超過的用捲的。
     static let hallDockShare: CGFloat = 0.55
+    /// 字放到無障礙大小時多給一點，主按鈕上面還看得到一兩列。
+    static let hallDockShareLarge: CGFloat = 0.64
     /// 蓋缸、缸內的視窗平常佔畫面多少，上面留著看那一缸。
     static let hallSheetShare: CGFloat = 0.58
     static let hallIcon: CGFloat = 26

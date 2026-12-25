@@ -27,6 +27,8 @@ enum MuseumTodayDensity {
 
 /// 「今天」、三格、右邊的「今天沒花錢」。
 struct MuseumTodayHead: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     let state: MuseumState
     let today: String
     let gains: [MuseumGain]
@@ -44,22 +46,31 @@ struct MuseumTodayHead: View {
         return current.noSpend
     }
 
+    /// 字放到無障礙大小，三格一律換到第二排。
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Gap.group) {
-                title
-                slots(fills: false)
-                Spacer(minLength: 0)
-                noSpendView
-            }
-            VStack(alignment: .leading, spacing: Gap.tight) {
+        if typeSize.isAccessibilitySize {
+            twoRows
+        } else {
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: Gap.group) {
                     title
+                    slots(fills: false)
                     Spacer(minLength: 0)
                     noSpendView
                 }
-                slots(fills: true)
+                twoRows
             }
+        }
+    }
+
+    private var twoRows: some View {
+        VStack(alignment: .leading, spacing: Gap.tight) {
+            HStack(spacing: Gap.group) {
+                title
+                Spacer(minLength: 0)
+                noSpendView
+            }
+            slots(fills: true)
         }
     }
 

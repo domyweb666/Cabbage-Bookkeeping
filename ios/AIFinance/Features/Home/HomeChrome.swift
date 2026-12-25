@@ -1,18 +1,11 @@
 import FinanceCore
 import SwiftUI
 
-// 帳本上面那一條（月份、分析、設定）、舊的那顆浮著的「記一筆」、底部淡出的那層。分頁列在 RootTabs.swift。
+// 帳本上面那一條（月份、分析、設定）、底部淡出的那層。分頁列在 RootTabs.swift。
 
 extension Theme.Part {
-    /// 主畫面底部的記一筆：主要動作約 60 點高（準則 3-19）。
-    static let entryButton: CGFloat = 60
-    /// 記一筆上面讓清單淡出去的那段，從按鈕上緣再往上多高開始變淡。
+    /// 分頁列上面讓清單淡出去的那段，從分頁列上緣再往上多高開始變淡。
     static let entryFade: CGFloat = 48
-}
-
-extension Theme {
-    /// 記一筆按鈕底下的陰影，用深褐，讓它看得出浮在清單上面。深色時看不太到，靠底色區分。
-    static let entryShadow = DomyShadow(y: 8, radius: 10, opacity: 0.28)
 }
 
 /// 帳本最上面一條：左邊月份（點了查某一天）和現在是哪一本帳、右邊月曆、分析和設定。
@@ -116,43 +109,7 @@ struct HomeTopBar: View {
     }
 }
 
-/// 主畫面最下面浮著的「記一筆」：左右留邊、膠囊、主色。點了彈出記一筆視窗。
-struct EntryButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.selected()
-            action()
-        } label: {
-            HStack(spacing: Gap.item) {
-                Image(systemName: "plus")
-                    .font(Typo.title3.font.weight(.bold))
-                    .accessibilityHidden(true)
-                Text(Words.Tab.entry)
-                    .lineLimit(1)
-            }
-            .font(Typo.title3.font)
-            .foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, Gap.cardPad)
-            .frame(maxWidth: .infinity, minHeight: Theme.Part.entryButton)
-            .background(Theme.accentFill, in: Capsule())
-            .contentShape(Capsule())
-            .shadow(
-                color: Theme.onAccent.opacity(Theme.entryShadow.opacity),
-                radius: Theme.entryShadow.radius,
-                y: Theme.entryShadow.y
-            )
-        }
-        .buttonStyle(.press)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.Tab.entry)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("entryButton")
-    }
-}
-
-/// 記一筆按鈕後面那層：上面透明、往下變成底色，清單捲到這裡淡出去，不會跟按鈕疊在一起看不清。
+/// 分頁列後面那層：上面透明、往下變成底色，清單捲到這裡淡出去，不會跟分頁列疊在一起看不清。
 /// 往上多畫 entryFade 那麼高；只是底色，不擋點擊，讀屏也不唸。
 struct EntryFade: View {
     var body: some View {

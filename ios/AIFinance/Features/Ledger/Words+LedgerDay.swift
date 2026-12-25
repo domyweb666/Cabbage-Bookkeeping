@@ -8,6 +8,9 @@ extension Words {
         // 沒有帳的日子。
 
         static let closed = "這天沒記，館沒開"
+        /// 連續幾天都沒記，合成一列。
+        static func closedRun(_ days: Int) -> String { "這 \(days) 天沒記，館沒開" }
+        static func span(from first: String, to last: String) -> String { "\(Days.slash(first)) 到 \(Days.slash(last))" }
         static let noSpend = "這天沒花錢"
 
         // 共用帳本，那天都是別人記的。

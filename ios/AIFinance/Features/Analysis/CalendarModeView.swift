@@ -135,7 +135,7 @@ private enum CalendarSize {
     static func fill(_ level: Int) -> Color {
         switch level {
         case 0: Theme.separator
-        case 1: Theme.tertiaryText
+        case 1: Theme.heatLow
         case 2: Theme.secondaryText
         default: Theme.primaryText
         }
@@ -181,6 +181,7 @@ struct DaySheet: View {
                                 .textCase(nil)
                                 .accessibilityIdentifier("dayHeader")
                         }
+                        .listRowBackground(Theme.card)
                     }
                     .ledgerList()
                 }

@@ -73,6 +73,8 @@ private struct MuseumHallTabs: View {
                     .onChange(of: hall, initial: true) { _, now in reader.scrollTo(now, anchor: .center) }
             }
         }
+        // 再大就把館擠掉了。
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, Gap.tight)
         .frame(maxWidth: .infinity, minHeight: Metric.touch)
         .clipShape(.rect(cornerRadius: Metric.touch / 2))

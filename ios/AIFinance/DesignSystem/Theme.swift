@@ -12,40 +12,46 @@ enum Theme {
     // 產品色：金幣黃配館的深藍綠（多米 2026-12-24 選的，之前是梅紫）。
     // 黃色只當底，不當字色（對白底只有 1.7）；字、圖示、線用深藍綠。
     // 設計系統沒有這組，色值寫在這裡，對比用 design/contrast.py 算過。
-    static let background = DomyTheme.plum.canvas
+    // 底和卡片 2026-12-25 改成淺藍綠一組：深色的卡片比底亮一階（1.34），分得開。小工具用同一份，會跟著變。
+    /// 帳本、推進去的頁、彈出視窗的底。
+    static let background = Color(domyLight: 0xEAF2F3, domyDark: 0x0C2A30)
     /// 主要按鈕、選中的膠囊的底。上面的字和圖示用 onAccent。
     static let accentFill = Color(domyLight: 0xF7BD2F, domyDark: 0xF7BD2F)
     /// 放在 accentFill 上面的字和圖示。不要放在 accent 上，深藍綠配深色字看不清楚。
     static let onAccent = Color(domyLight: 0x2B2006, domyDark: 0x2B2006)
     /// 文字連結、小圖示、.tint、進度線、外框、分頁小點。不拿來當按鈕的底。
-    static let accent = Color(domyLight: 0x17616D, domyDark: 0x7CC7D1)
+    static let accent = Color(domyLight: 0x17616D, domyDark: 0x6FD3DF)
     /// 卡片上要跳出來的數字。
     static let accentStrong = Color(domyLight: 0x17616D, domyDark: 0x9AD6DE)
     /// 淡底：次要按鈕、提示列、選單現在這一列。上面的字和圖示用 onAccentSoft。
-    static let accentSoft = Color(domyLight: 0xFDF0CC, domyDark: 0x3A2E10)
+    static let accentSoft = Color(domyLight: 0xFDF0CC, domyDark: 0x225560)
     /// 放在 accentSoft 上面的字和圖示。
-    static let onAccentSoft = Color(domyLight: 0x7A5600, domyDark: 0xF3D27A)
+    static let onAccentSoft = Color(domyLight: 0x7A5600, domyDark: 0xF2F7F7)
     /// 淡藍綠底：館的今天卡裡拿到的材料、下一個目標。上面的字用 primaryText，連結用 accent。
-    static let hallSoft = Color(domyLight: 0xE3EFF1, domyDark: 0x1D3238)
+    static let hallSoft = Color(domyLight: 0xE3EFF1, domyDark: 0x225560)
 
-    // 中性色。
-    static let card = DomyTokens.Neutral.surface
+    // 中性色。設計系統的深色是灰的，放在深藍綠的底上會髒，這幾個自己給值。
+    static let card = Color(domyLight: 0xFFFFFF, domyDark: 0x16404A)
     static let primaryText = DomyTokens.Neutral.textPrimary
-    static let secondaryText = DomyTokens.Neutral.textSecondary
-    static let tertiaryText = DomyTokens.Neutral.textTertiary
-    static let disabledText = DomyTokens.Neutral.textDisabled
-    static let separator = DomyTokens.Neutral.separator
-    static let destructive = DomyTokens.Neutral.destructive
+    static let secondaryText = Color(domyLight: 0x5A6166, domyDark: 0xB4C7CA)
+    static let tertiaryText = Color(domyLight: 0xA1A1A6, domyDark: 0x7FA0A6)
+    static let disabledText = Color(domyLight: 0x8E8E93, domyDark: 0x7FA0A6)
+    static let separator = Color(domyLight: 0xD3DFE1, domyDark: 0x2B5A65)
+    /// 輸入框的外框。
+    static let fieldBorder = Color(domyLight: 0xC5D3D6, domyDark: 0x7FA0A6)
+    static let destructive = Color(domyLight: 0xC4372C, domyDark: 0xFF8A7E)
 
     // 設計系統沒有、這個 app 自己要的顏色。對比用 design/contrast.py 算過。
 
     /// 收入的數字。
-    static let income = Color(domyLight: 0x24785C, domyDark: 0x4CC29B)
+    static let income = Color(domyLight: 0x24785C, domyDark: 0x6ED8B4)
     /// 還不能按的主要按鈕底色，字用 secondaryText。
-    /// 設計系統的 surfaceMuted 偏米色，在灰白底上看不出是按鈕（多米 2026-11-25 回報過）。
-    static let disabled = Color(domyLight: 0xE5E5EA, domyDark: 0x2C2C2E)
+    /// 設計系統的 surfaceMuted 偏米色，在淺色的底上看不出是按鈕（多米 2026-11-25 回報過）。
+    static let disabled = Color(domyLight: 0xD5E6E8, domyDark: 0x24505B)
     /// 圖上「平常範圍」那一段。
-    static let band = Color(domyLight: 0x8E8E93, domyDark: 0x7C7C82)
+    static let band = Color(domyLight: 0x8E8E93, domyDark: 0x8FA8AD)
+    /// 月曆花得最少的那一階：格子上的字是 primaryText，要壓得住，所以比 tertiaryText 暗。
+    static let heatLow = Color(domyLight: 0xA1A1A6, domyDark: 0x4C747C)
     /// 超出預算的那條線（多米 2026-12-20 手感「溫和的水位線」：超出不變紅，轉淡橘）。是圖形，對卡片過 3。
     static let overBudget = Color(domyLight: 0xD9772B, domyDark: 0xF2A65A)
     /// 超出多少的數字。字對卡片要過 4.5，淺色比線深一階；深色跟線同一色。
@@ -67,15 +73,15 @@ enum Theme {
     static let onTint = Color(domyLight: 0xFFFFFF, domyDark: 0x1D1D1F)
 
     /// 分類色塊的淡色版：常用分類頁「還沒放進記一筆」的方塊底，上面的圖示用 tint(_:)。
-    /// 深色模式是同一色相的暗底，圖示用 tint(_:) 的亮版，對比都過 3。
+    /// 深色模式是卡片加兩成的分類色，圖示用 tint(_:) 的亮版，對比都過 3。收入那個上面還會放字，只加一成五。
     static func tintSoft(_ tint: CategoryTint) -> Color {
         switch tint {
-        case .food: Color(domyLight: 0xF6EAE5, domyDark: 0x3A2620)
-        case .transport: Color(domyLight: 0xE7EDF4, domyDark: 0x1E2A38)
-        case .home: Color(domyLight: 0xF0EDE2, domyDark: 0x312B1A)
-        case .shopping: Color(domyLight: 0xECE9F3, domyDark: 0x2A2539)
-        case .other: Color(domyLight: 0xEEEEF0, domyDark: 0x2C2C2E)
-        case .income: Color(domyLight: 0xE3F1EB, domyDark: 0x163228)
+        case .food: Color(domyLight: 0xF6EAE5, domyDark: 0x3D5256)
+        case .transport: Color(domyLight: 0xE7EDF4, domyDark: 0x2E5666)
+        case .home: Color(domyLight: 0xF0EDE2, domyDark: 0x385653)
+        case .shopping: Color(domyLight: 0xECE9F3, domyDark: 0x335265)
+        case .other: Color(domyLight: 0xEEEEF0, domyDark: 0x32535D)
+        case .income: Color(domyLight: 0xE3F1EB, domyDark: 0x23575A)
         }
     }
 
@@ -188,9 +194,9 @@ enum Motion {
 /// 水族館的顏色都在這裡。對比用 design/contrast.py 的算法算過，值寫在旁邊。
 extension Theme {
     /// 缸裡的水。淺色是淡水色、深色是暗的水色：小魚用分類色（Theme.tint），五個分類色在上面都過 3。
-    static let tankWater = Color(domyLight: 0xB4DDE5, domyDark: 0x1B414D)
+    static let tankWater = Color(domyLight: 0xB4DDE5, domyDark: 0x0F3440)
     /// 水面上面空的那一段。
-    static let tankAir = Color(domyLight: 0xEFF5F7, domyDark: 0x26292C)
+    static let tankAir = Color(domyLight: 0xEFF5F7, domyDark: 0x225560)
     /// 水面那條線：水和空的那一段顏色接近，靠這條線看得出水位在哪。對空的那一段過 3。
     static let tankSurface = Color(domyLight: 0x3B8595, domyDark: 0x7CC0CE)
     /// 「水淺了」「退潮了」小標的底和字。淡橘，不用紅。字對底淺色 5.6、深色 6.7。

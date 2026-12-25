@@ -48,6 +48,7 @@ struct LedgerListView: View {
                         .font(Typo.footnote.font)
                         .foregroundStyle(Theme.secondaryText)
                     }
+                    .listRowBackground(Theme.card)
                 }
                 .ledgerList()
                 .animation(reduceMotion ? Motion.changeReduced : Motion.change, value: model.ledgerList)

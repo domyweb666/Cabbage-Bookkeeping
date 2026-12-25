@@ -40,6 +40,7 @@ struct CategoryDetailView: View {
                     .textCase(nil)
                     .accessibilityIdentifier("categoryDetailHeader")
             }
+            .listRowBackground(Theme.card)
         }
         .ledgerList()
         .animation(reduceMotion ? Motion.changeReduced : Motion.change, value: rows)

@@ -1,6 +1,6 @@
 import XCTest
 
-/// 分帳的畫面測試（截圖從 500 起）。用 -sharedDemo 的假資料：「家用」這本小美記了 320、自己記了 85，
+/// 分帳的畫面測試（截圖從 500 起，帳本上那一條是 662、663）。用 -sharedDemo 的假資料：「家用」這本小美記了 320、自己記了 85，
 /// 平分之後自己要給小美 117。不連 iCloud；兩支手機的結清有沒有對上要靠真機。
 /// 分帳要完整版：`-fullVersion` 是買過的，沒帶會先到付費頁（假商店，不連 Apple）。
 /// `-sharedDemoGuest bought／free`：自己是被邀請的，帳本是小美開的，值是小美買了沒。小美買了，自己沒買也能進。
@@ -83,6 +83,51 @@ final class SplitSettleUITests: XCTestCase {
         back.tap()
         XCTAssertTrue(app.buttons["splitSettle"].waitForExistence(timeout: 30))
         XCTAssertEqual(any("splitHeadline").label, "你要給小美 117 元")
+    }
+
+    /// 換到「家用」，停在帳本。
+    private func openLedgerPage(_ extra: [String] = []) {
+        app.launchArguments += extra
+        app.launch()
+        let chip = any("ledgerChip")
+        XCTAssertTrue(chip.waitForExistence(timeout: 60))
+        XCTAssertFalse(any("ledgerSplit").exists, "我的帳本沒有共用，沒有分帳那一條")
+        chip.tap()
+        let row = any("ledgerRow_家用")
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        row.tap()
+        XCTAssertTrue(any("ledgerSplit").waitForExistence(timeout: 30), "共用帳本的總額卡上面有分帳那一條")
+    }
+
+    /// 帳本上那一條寫誰要給誰，點了進分帳；結清之後那一條不見。
+    func testLedgerSplitBar() {
+        openLedgerPage(["-fullVersion"])
+        let bar = any("ledgerSplit")
+        XCTAssertEqual(bar.label, "分帳，你要給小美 117 元")
+        XCTAssertLessThan(bar.frame.maxY, any("monthTotal").frame.minY, "在總額卡上面")
+        shot("662-帳本-分帳那一條")
+
+        bar.tap()
+        XCTAssertTrue(any("splitHeadline").waitForExistence(timeout: 30))
+        XCTAssertEqual(any("splitHeadline").label, "你要給小美 117 元")
+        app.buttons["splitSettle"].tap()
+        let confirm = app.alerts.buttons["結清"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 30))
+        confirm.tap()
+        XCTAssertTrue(app.buttons["splitUndo"].waitForExistence(timeout: 30), "結清了，分帳這一頁還開著")
+        app.buttons["splitClose"].tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 30), "都結清了就沒有那一條")
+    }
+
+    /// 沒買：那一條只寫分帳，不寫金額，點了先到付費頁。
+    func testLedgerSplitBarNeedsFullVersion() {
+        openLedgerPage()
+        XCTAssertEqual(any("ledgerSplit").label, "分帳")
+        shot("663-帳本-分帳那一條-沒買")
+        any("ledgerSplit").tap()
+        let reason = any("fullReason")
+        XCTAssertTrue(reason.waitForExistence(timeout: 30))
+        XCTAssertEqual(reason.label, "分帳要完整版。")
     }
 
     func testSplitDark() {

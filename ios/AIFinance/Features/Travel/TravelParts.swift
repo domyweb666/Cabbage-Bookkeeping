@@ -213,6 +213,7 @@ struct TravelHomeSlot: View {
             Section {
                 content(figures).listRowInsets(inset)
             }
+            .listRowBackground(Theme.card)
             .listSectionSpacing(Gap.group)
         case .page:
             content(figures)

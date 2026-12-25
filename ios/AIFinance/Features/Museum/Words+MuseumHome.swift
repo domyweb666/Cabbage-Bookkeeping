@@ -1,6 +1,6 @@
 import FinanceCore
 
-// 經營水族館在記帳這邊的字：記一筆那一行、主畫面卡片、今天沒花錢、對帳和月結拿到的、改版說明（多米 2026-12-23）。
+// 經營水族館在記帳這邊的字：記一筆那一行、今天卡、今天沒花錢、對帳和月結拿到的、改版說明（多米 2026-12-23）。
 // 草稿 design/aquarium/museum-app/ 的 A、B、H、I。材料、缸、館的名字在 Words.Museum。
 // 注意：在這個 extension 裡寫 Museum 指的是 Words.Museum。
 
@@ -32,38 +32,14 @@ extension Words {
             .joined(separator: "、")
         }
 
-        // B 主畫面卡片。
-
-        static let title = "水族館"
-        static let hint = "點兩下進水族館"
+        // B 今天卡。
 
         static func due(_ count: Int) -> String { "\(Money.grouped(count)) 張門票可以收" }
-        static func tomorrow(_ count: Int) -> String { "明天有 \(Money.grouped(count)) 張門票" }
         static let missed = "昨天沒記帳，沒有門票"
-        static let collected = "今天的門票收好了"
-        static let recordFirst = "記一筆，明天就有門票"
-
-        static func tankNeedsMaterials(_ short: Int) -> String { "再 \(short) 份材料就能蓋一缸" }
-        static func tankNeedsTickets(_ short: Int) -> String { "蓋缸還差 \(Money.grouped(short)) 張門票" }
-        static let canBuild = "材料夠蓋一缸了"
-        static let allOpen = "五個館都開了"
-        static func canOpen(_ hall: Int) -> String { "可以開\(Museum.hall(hall))了" }
-        static func hallNeedsMaterials(_ hall: Int, _ short: Int) -> String {
-            "開\(Museum.hall(hall))還差 \(short) 份材料"
-        }
-        static func hallNeedsTickets(_ hall: Int, _ short: Int) -> String {
-            "開\(Museum.hall(hall))還差 \(Money.grouped(short)) 張門票"
-        }
-
-        /// 選單「水族館」右邊的小字。
-        static func menuTickets(_ count: Int) -> String { "\(Money.grouped(count)) 張門票" }
 
         // 今天沒花錢。
 
         static let noSpend = "今天沒花錢"
-        static func noSpendNote(_ count: Int) -> String { "拿 \(count) 份自選材料" }
-        static let noSpendDone = "記好了"
-        static let noSpendButton = "記下"
         static func noSpendSaved(_ gains: [MuseumGain]) -> String { "記好了，\(gained(gains))" }
 
         // H 對帳、月結拿到的。

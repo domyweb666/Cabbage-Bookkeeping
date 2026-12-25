@@ -430,7 +430,7 @@ final class EntryRedesignTests: XCTestCase {
         let keep = app.buttons["entryContinuous"]
         for _ in 0..<6 where !(keep.exists && keep.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(keep.exists, "大字時連續記帳捲得到")
-        shot("140-大字-記一筆-捲到日期")
+        shot("153-大字-記一筆-捲到日期")
         cancelEntry()
     }
 }

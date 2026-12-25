@@ -28,11 +28,6 @@ struct MuseumCamera: Equatable {
         )
     }
 
-    /// 主畫面的卡片：館占滿整張，標籤在別的地方。
-    static func card(hall: Int, size: CGSize) -> MuseumCamera {
-        MuseumCamera(x: -2.1, z: -Float(hall) * hallDepth - 2.2, zoom: Float(max(1, size.width / 13.5)), lift: 0)
-    }
-
     /// 手指拖多少點。拖得到下一個還沒開的工地。
     mutating func pan(_ dx: CGFloat, _ dy: CGFloat, halls: Int) {
         let a = Float(dx) / zoom / Float(2).squareRoot()

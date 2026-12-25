@@ -95,7 +95,7 @@ final class LedgerDayTests: MuseumUITestCase {
     // MARK: - 換帳本、共用帳本
 
     func testSwitchToSharedLedger() {
-        launchLedger(extra: ["-sharedDemo"])
+        launchLedger(extra: ["-sharedDemo", "-slowToast"])
         XCTAssertTrue(wait("ledgerChip", contains: "我的帳本"))
         openSwitcher()
         shot("656-換帳本")
@@ -107,8 +107,10 @@ final class LedgerDayTests: MuseumUITestCase {
         let mine = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "豆漿")).firstMatch
         reach(mine, "豆漿")
         mine.swipeLeft()
+        // 滑得不夠遠只會露出「刪除」，那就再點它；滑到底就直接刪了。
         let delete = app.buttons["刪除"].firstMatch
-        if delete.waitForExistence(timeout: 5) { delete.tap() }
+        if delete.waitForExistence(timeout: 3) { delete.tap() }
+        XCTAssertTrue(wait("toastText", contains: "已刪除「豆漿」"), "刪掉當下就有提示")
         XCTAssertTrue(wait("ledgerDay_2026-12-23", contains: "小美記的，沒有材料"))
         shot("657-共用帳本-別人記的")
     }

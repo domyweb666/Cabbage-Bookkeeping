@@ -11,7 +11,7 @@
       "appearances" : [ { "appearance" : "luminosity", "value" : "dark" } ],
       "color" : {
         "color-space" : "srgb",
-        "components" : { "alpha" : "1.000", "blue" : "0xD1", "green" : "0xC7", "red" : "0x7C" }
+        "components" : { "alpha" : "1.000", "blue" : "0xDF", "green" : "0xD3", "red" : "0x6F" }
       },
       "idiom" : "universal"
     }

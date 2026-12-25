@@ -26,8 +26,6 @@ enum Words {
     enum Tab {
         static let entry = "記一筆"
         static let ledger = "帳本"
-        static let analysis = "分析"
-        static let settings = "設定"
     }
 
     enum Failure {
@@ -45,7 +43,6 @@ enum Words {
 
     enum Ledger {
         static let monthTotal = "本月支出"
-        static let add = "記一筆"
 
         static func dayTotal(_ amount: Int) -> String { "共 \(Money.grouped(amount))" }
         static func monthSpoken(total: Int, budget: String?) -> String {

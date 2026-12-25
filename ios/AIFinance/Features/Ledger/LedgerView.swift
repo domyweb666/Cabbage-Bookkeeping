@@ -41,6 +41,9 @@ struct LedgerView: View {
     @State private var showSavings = false
     @State private var showDayLookup = false
     @State private var bidSheet: BidSheetKind?
+    /// 共用帳本總額卡上面那一條分帳，沒有人要給誰是 nil。算和打開都在 LedgerSplitBar.swift。
+    @State private var splitLine: LedgerSplitLine?
+    @State private var opensSplit = false
     /// 剛左滑刪掉、還在揉的那幾筆（刪之前的樣子）。資料當下就刪了、提示條也出來了；
     /// 清單多畫它們一下，揉完才拿掉（揉掉紙條，多米 2026-12-20 手感）。
     @State private var crumpling: [UUID: Txn] = [:]
@@ -75,8 +78,8 @@ struct LedgerView: View {
         // 清單會自己讓出這一塊的高度，最後一筆捲得到分頁列上面。
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Gap.group) {
-                // 預算視窗裡的固定支出自己有提示條，這條先收著，復原才不會有兩顆。
-                ToastSlot().environment(\.isCurrentPage, isCurrentPage && !showBudget)
+                // 預算視窗裡的固定支出、換帳本的視窗自己有提示條，這條先收著，復原才不會有兩顆。
+                ToastSlot().environment(\.isCurrentPage, isCurrentPage && !showBudget && !showLedgers)
                 RootTabBar(tab: .ledger, showsMuseum: showsMuseum, onPick: pick, onEntry: onEntry)
             }
             .padding(.horizontal, Gap.screenMargin)
@@ -91,6 +94,7 @@ struct LedgerView: View {
         .sheet(isPresented: $showSavings) { savingsSheet }
         .sheet(isPresented: $showDayLookup) { DayLookupSheet() }
         .bidSheets($bidSheet)
+        .ledgerSplit($splitLine, opens: $opensSplit)
     }
 
     private func pick(_ tab: RootTab) {
@@ -244,11 +248,23 @@ struct LedgerView: View {
         let items = MuseumLayer.shows(aquariumOn)
             ? model.ledgerDays(sections) : sections.map { LedgerDayItem.section($0) }
         return List {
+            // 剛換帳本的那一下還是上一本的，先不畫。
+            if let splitLine, splitLine.ledger == model.currentLedgerId {
+                Section {
+                    LedgerSplitBar(line: splitLine) { opensSplit = true }
+                        .listRowInsets(
+                            EdgeInsets(top: Gap.group, leading: Gap.cardPad, bottom: Gap.group, trailing: Gap.cardPad)
+                        )
+                }
+                .listRowBackground(Theme.card)
+                .listSectionSpacing(Gap.group)
+            }
             Section {
                 summary.listRowInsets(
                     EdgeInsets(top: Gap.cardPad, leading: Gap.cardPad, bottom: Gap.cardPad, trailing: Gap.cardPad)
                 )
             }
+            .listRowBackground(Theme.card)
             TravelHomeSlot(place: .list)
             BidHomeSlot(.list, sheet: $bidSheet, onAquarium: onAquarium)
             if !tanks.isEmpty {
@@ -258,6 +274,7 @@ struct LedgerView: View {
                             EdgeInsets(top: Gap.group, leading: Gap.cardPad, bottom: Gap.group, trailing: Gap.cardPad)
                         )
                 }
+                .listRowBackground(Theme.card)
                 .listSectionSpacing(Gap.group)
             }
             Section {
@@ -266,11 +283,12 @@ struct LedgerView: View {
                         EdgeInsets(top: Gap.group, leading: Gap.cardPad, bottom: Gap.group, trailing: Gap.cardPad)
                     )
             }
+            .listRowBackground(Theme.card)
             .listSectionSpacing(Gap.group)
             ForEach(items) { item in
                 switch item {
                 case .section(let section): daySection(section)
-                case .quiet(let quiet): quietSection(quiet)
+                case .quiet(let run): quietSection(run)
                 }
             }
         }
@@ -292,12 +310,13 @@ struct LedgerView: View {
         } header: {
             DayHeader(section: section)
         }
+        .listRowBackground(Theme.card)
     }
 
-    /// 沒有帳的一天，虛線框自己畫，不要清單的白底。
-    private func quietSection(_ quiet: MuseumQuietDay) -> some View {
+    /// 沒有帳的一天（連著幾天就合成一列），虛線框自己畫，不要清單的白底。
+    private func quietSection(_ run: LedgerQuietRun) -> some View {
         Section {
-            LedgerQuietRow(quiet: quiet)
+            LedgerQuietRow(run: run)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)

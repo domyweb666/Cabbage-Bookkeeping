@@ -686,10 +686,10 @@ final class AIFinanceUITests: XCTestCase {
 
         let others = app.buttons["familyRow"]
         for _ in 0..<4 where !others.isHittable { app.swipeUp(velocity: .slow) }
-        shot("19-設定-下半")
+        shot("52-設定-下半")
         others.tap()
         XCTAssertTrue(app.navigationBars["多米的其他 app"].waitForExistence(timeout: 30))
-        shot("19-多米的其他app")
+        shot("53-多米的其他app")
         app.backButton.tap()
         XCTAssertTrue(others.waitForExistence(timeout: 30))
         for _ in 0..<4 where !any("appearanceRow").isHittable { app.swipeDown(velocity: .slow) }

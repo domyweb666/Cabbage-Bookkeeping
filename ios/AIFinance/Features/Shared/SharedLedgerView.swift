@@ -25,24 +25,27 @@ struct SharedLedgerView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let trouble = shared.trouble(ledger.id) {
-                    Text(trouble)
-                        .font(Typo.subheadline.font)
-                        .foregroundStyle(Theme.destructive)
-                }
-                if isShared, !members.isEmpty { peopleSection }
-                if isShared { SplitEntrySection(ledger: ledger) }
-                Section {
-                    Text(Words.Shared.intro)
-                    Text(Words.Shared.need)
-                    if isOwner, needsFull {
-                        Text(Words.Store.inviteNote)
-                            .accessibilityIdentifier("sharedFullNote")
+                Group {
+                    if let trouble = shared.trouble(ledger.id) {
+                        Text(trouble)
+                            .font(Typo.subheadline.font)
+                            .foregroundStyle(Theme.destructive)
                     }
+                    if isShared, !members.isEmpty { peopleSection }
+                    if isShared { SplitEntrySection(ledger: ledger) }
+                    Section {
+                        Text(Words.Shared.intro)
+                        Text(Words.Shared.need)
+                        if isOwner, needsFull {
+                            Text(Words.Store.inviteNote)
+                                .accessibilityIdentifier("sharedFullNote")
+                        }
+                    }
+                    .font(Typo.subheadline.font)
+                    .foregroundStyle(Theme.secondaryText)
+                    if isShared { leaveSection }
                 }
-                .font(Typo.subheadline.font)
-                .foregroundStyle(Theme.secondaryText)
-                if isShared { leaveSection }
+                .listRowBackground(Theme.card)
             }
             .ledgerList()
             .background(Theme.background.ignoresSafeArea())

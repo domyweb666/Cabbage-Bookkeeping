@@ -57,8 +57,10 @@ struct LookupCalendar: View {
         let quiet = model.museumQuietDays(month: month)
         VStack(alignment: .leading, spacing: Gap.group) {
             monthRow
+                .padding(.horizontal, Gap.item)
             if let open = model.museumOpenDays(month: month) {
                 openLine(open, missed: quiet.filter { !$0.isNoSpend }.count)
+                    .padding(.horizontal, Gap.item)
             }
             MonthGrid(month: month, items: cells(quiet)) { item in
                 LookupCell(item: item, isPicked: item.day == day) { day = item.day }
@@ -200,7 +202,8 @@ private struct LookupCell: View {
                     shape.strokeBorder(Theme.tertiaryText, style: Theme.Part.lookupClosed)
                 }
             }
-            .contentShape(shape)
+            // 小手機一格只有 42 寬，連格子中間的縫一起算，按得到的範圍才有 44。
+            .contentShape(Rectangle().inset(by: -Gap.tight / 2))
         }
         .buttonStyle(.press)
         .disabled(isFuture)

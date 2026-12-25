@@ -72,11 +72,14 @@ struct CategoryEditView: View {
 
     var body: some View {
         List {
-            nameSection
-            if showsBidGroup { bidGroupSection }
-            iconSection
-            if let id = categoryID, let builtIn, model.book.isRenamed(id) { restoreSection(builtIn) }
-            if isCustom { deleteSection }
+            Group {
+                nameSection
+                if showsBidGroup { bidGroupSection }
+                iconSection
+                if let id = categoryID, let builtIn, model.book.isRenamed(id) { restoreSection(builtIn) }
+                if isCustom { deleteSection }
+            }
+            .listRowBackground(Theme.card)
         }
         .ledgerList()
         .background(Theme.background.ignoresSafeArea())

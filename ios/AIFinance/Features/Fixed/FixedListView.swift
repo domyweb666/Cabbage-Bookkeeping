@@ -87,6 +87,7 @@ struct FixedListView: View {
                 .foregroundStyle(Theme.secondaryText)
                 .textCase(nil)
         }
+        .listRowBackground(Theme.card)
     }
 }
 

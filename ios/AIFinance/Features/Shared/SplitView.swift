@@ -73,26 +73,29 @@ struct SplitView: View {
         let board = self.board
         NavigationStack {
             List {
-                Section {
-                    Text(board.headline)
-                        .font(Typo.title3.font)
-                        .foregroundStyle(Theme.primaryText)
-                        .frame(maxWidth: .infinity, minHeight: Metric.row, alignment: .leading)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("splitHeadline")
-                    if board.hasDrifted {
-                        Text(Words.Split.drifted)
-                            .font(Typo.subheadline.font)
-                            .foregroundStyle(Theme.destructive)
-                            .accessibilityIdentifier("splitDrifted")
+                Group {
+                    Section {
+                        Text(board.headline)
+                            .font(Typo.title3.font)
+                            .foregroundStyle(Theme.primaryText)
+                            .frame(maxWidth: .infinity, minHeight: Metric.row, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("splitHeadline")
+                        if board.hasDrifted {
+                            Text(Words.Split.drifted)
+                                .font(Typo.subheadline.font)
+                                .foregroundStyle(Theme.destructive)
+                                .accessibilityIdentifier("splitDrifted")
+                        }
                     }
+                    if board.showsNumbers {
+                        peopleSection(board)
+                        if !board.transfers.isEmpty { transfersSection(board) }
+                    }
+                    if board.kind != .alone { notesSection(board) }
+                    if board.lastSettlement != nil { undoSection }
                 }
-                if board.showsNumbers {
-                    peopleSection(board)
-                    if !board.transfers.isEmpty { transfersSection(board) }
-                }
-                if board.kind != .alone { notesSection(board) }
-                if board.lastSettlement != nil { undoSection }
+                .listRowBackground(Theme.card)
             }
             .ledgerList()
             .background(Theme.background.ignoresSafeArea())

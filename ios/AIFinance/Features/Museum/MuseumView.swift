@@ -29,6 +29,7 @@ struct MuseumView: View {
     @Environment(LedgerModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openReconcile) private var openReconcile
     @Environment(\.closeMonth) private var closeMonth
 
@@ -94,6 +95,10 @@ struct MuseumView: View {
 
     // MARK: - 畫面
 
+    private var dockShare: CGFloat {
+        typeSize.isAccessibilitySize ? Theme.Part.hallDockShareLarge : Theme.Part.hallDockShare
+    }
+
     @ViewBuilder
     private func page(_ state: MuseumState, size: CGSize, safe: EdgeInsets) -> some View {
         if let look {
@@ -127,12 +132,12 @@ struct MuseumView: View {
                 .padding(.bottom, safe.bottom + Gap.group)
                 .padding(.leading, safe.leading)
                 .padding(.trailing, safe.trailing)
-                .frame(maxHeight: size.height * Theme.Part.hallDockShare, alignment: .bottom)
+                .frame(maxHeight: size.height * dockShare, alignment: .bottom)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .opacity(showsPanel ? 0 : 1)
                 .animation(Motion.changeReduced, value: showsPanel)
                 .allowsHitTesting(!showsPanel)
-            if showsPanel, canLook(panel, state) { lookButton(size) }
+            if showsPanel, canLook(panel, state) { lookButton(size, safe) }
             noteView
                 .padding(.leading, safe.leading)
                 .padding(.trailing, safe.trailing)
@@ -157,6 +162,8 @@ struct MuseumView: View {
             ScrollView {
                 MuseumSiteList(tags: tags) { site in tapSite(site, state) }
                     .padding(.horizontal, Gap.cardPad)
+                    .padding(.leading, safe.leading)
+                    .padding(.trailing, safe.trailing)
                     .padding(.top, hudBottom + Gap.group)
                     .padding(.bottom, dockHeight + safe.bottom + Gap.group * 2)
                     .opacity(tags.isEmpty ? 0 : 1)
@@ -243,7 +250,7 @@ struct MuseumView: View {
         }
     }
 
-    private func lookButton(_ size: CGSize) -> some View {
+    private func lookButton(_ size: CGSize, _ safe: EdgeInsets) -> some View {
         Button {
             startLook(panel.site)
         } label: {
@@ -257,7 +264,7 @@ struct MuseumView: View {
         .buttonStyle(.press)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityIdentifier("museum-look-open")
-        .padding(.trailing, Gap.cardPad)
+        .padding(.trailing, safe.trailing + Gap.cardPad)
         .padding(.bottom, size.height * Theme.Part.hallSheetShare + Gap.group)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }

@@ -48,6 +48,7 @@ struct BidHomeSlot: View {
                             EdgeInsets(top: Gap.group, leading: Gap.cardPad, bottom: Gap.group, trailing: Gap.cardPad)
                         )
                 }
+                .listRowBackground(Theme.card)
                 .listSectionSpacing(Gap.group)
             case .page:
                 BidHomeRow(row: row, action: open)

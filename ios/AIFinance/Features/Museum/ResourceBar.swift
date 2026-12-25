@@ -40,7 +40,8 @@ struct ResourceBar: View {
         .padding(.vertical, Gap.tight)
         .frame(minHeight: Metric.touch)
         .modifier(MuseumLifted(fill: Theme.card, shape: .rect(cornerRadius: Metric.touch / 2)))
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // 三欄要放得下五位數的門票，字放大到這裡為止；讀屏念得到完整的份數。
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task(id: gainToast) { await dropGains() }
     }
 
@@ -167,8 +168,8 @@ struct ResourceBar: View {
 }
 
 extension Theme.Part {
-    /// 手上沒有的那種材料淡一點。
-    static let resourceEmpty: Double = 0.4
+    /// 手上沒有的那種材料淡一點。深色卡片上再淡就認不出是哪一種（這個值最低 3.0）。
+    static let resourceEmpty: Double = 0.65
 }
 
 /// 門票張數。收門票時等票飛到了往上跳，花掉時馬上換；減少動態時直接到位。

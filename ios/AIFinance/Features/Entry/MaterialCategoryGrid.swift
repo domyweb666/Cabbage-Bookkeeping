@@ -7,8 +7,8 @@ import SwiftUI
 extension Theme.Part {
     /// 每一區標題前面的材料圖示。
     static let materialSectionIcon: CGFloat = 24
-    /// 今天拿不到材料時，標題的圖示淡掉（不透明度）。
-    static let materialSectionFaded: Double = 0.4
+    /// 今天拿不到材料時，標題的圖示淡掉（不透明度）。再淡深色就看不清楚。
+    static let materialSectionFaded: Double = 0.65
     /// 分類卡最矮多高：跟 CategoryPager 的兩排加小圓點一樣高，數字鍵盤的位置才不會變。
     static let materialGrid: CGFloat = twoRows + pageDot + Gap.group
     /// 摺疊機外螢幕那種矮的：上內距 12＋標題 24＋間隔 8＋一排 72，跟 CategoryPager 的一排一樣高。
@@ -17,7 +17,8 @@ extension Theme.Part {
 
 /// 一區：同一種材料的分類，照常用分類排的順序。
 struct MaterialSection: Identifiable {
-    static let perRow = 4
+    /// 一排四格；字放到很大時三格，四個字的分類名才放得下。
+    static func perRow(_ size: DynamicTypeSize) -> Int { size >= .accessibility3 ? 3 : 4 }
 
     /// nil 是自選材料。
     let kind: MuseumKind?
@@ -25,10 +26,10 @@ struct MaterialSection: Identifiable {
 
     var id: String { kind?.rawValue ?? "any" }
 
-    /// 一排四格。
-    var rows: [[TxCategory]] {
-        stride(from: 0, to: items.count, by: Self.perRow).map { start in
-            Array(items[start ..< min(start + Self.perRow, items.count)])
+    /// 切成一排一排。
+    func rows(_ perRow: Int) -> [[TxCategory]] {
+        stride(from: 0, to: items.count, by: perRow).map { start in
+            Array(items[start ..< min(start + perRow, items.count)])
         }
     }
 
@@ -104,6 +105,8 @@ struct MaterialCategoryGrid: View {
 /// 五區的內容，不含捲動和底。字放到無障礙大小時 EntrySheet 直接用這個，跟日期一起捲。
 /// 不用 Lazy：分類頂多幾十格，全部先排好，畫面測試也找得到每一格。
 struct MaterialCategorySections: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     let categories: [TxCategory]
     @Binding var selection: UUID?
     let showsMaterials: Bool
@@ -140,14 +143,15 @@ struct MaterialCategorySections: View {
     }
 
     private func grid(_ section: MaterialSection) -> some View {
-        VStack(spacing: Theme.Part.cellRowGap) {
-            ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in
+        let perRow = MaterialSection.perRow(typeSize)
+        return VStack(spacing: Theme.Part.cellRowGap) {
+            ForEach(Array(section.rows(perRow).enumerated()), id: \.offset) { _, row in
                 HStack(alignment: .top, spacing: Gap.item) {
                     ForEach(row) { category in
                         cell(category)
                     }
-                    // 不滿四格的補空的，格子才對得齊。
-                    ForEach(row.count ..< MaterialSection.perRow, id: \.self) { _ in
+                    // 不滿一排的補空的，格子才對得齊。
+                    ForEach(row.count ..< perRow, id: \.self) { _ in
                         Color.clear
                             .frame(maxWidth: .infinity)
                             .frame(height: 0)
