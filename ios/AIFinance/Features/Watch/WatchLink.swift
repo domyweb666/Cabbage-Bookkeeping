@@ -44,6 +44,9 @@ final class WatchLink {
         session.activate()
     }
 
+    /// 清除所有資料（Preferences.reset）。
+    func forgetInbox() { inbox.forget() }
+
     /// 資料讀好時叫一次。
     func attach(_ model: LedgerModel) {
         self.model = model

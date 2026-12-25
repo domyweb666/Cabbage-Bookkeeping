@@ -147,6 +147,7 @@ final class TravelLedgerUITests: XCTestCase {
 
         typeEntry(["1", "2", "0", "0"], category: "飲食")
         XCTAssertTrue(wait("travelEntryAbout", contains: "約 NT$252"), "打金額的時候就看得到約合台幣多少")
+        XCTAssertFalse(app.buttons["scanInvoice"].exists, "旅行帳本不能掃台灣發票：發票是台幣")
         shot("523-旅行帳本-記一筆")
         saveEntry()
 
@@ -165,6 +166,8 @@ final class TravelLedgerUITests: XCTestCase {
         XCTAssertTrue(disappears(any("travelWhole")), "一般的帳本沒有約合台幣那一塊")
         typeEntry(["1", "8", "8"], category: "飲食")
         XCTAssertFalse(any("travelEntryAbout").exists, "一般的帳本記一筆沒有那一行")
+        XCTAssertTrue(app.buttons["scanInvoice"].exists, "一般的帳本照常有掃發票")
+        shot("539-一般帳本-記一筆有掃發票")
         saveEntry()
         XCTAssertTrue(wait("monthTotal", contains: "NT$188"))
     }

@@ -251,6 +251,25 @@ private enum SystemReminders {
     }
 }
 
+/// app 開著的時候，到期提醒也要跳出來。沒有這個，系統在前景不顯示通知。
+/// 只管固定支出的提醒（編號開頭是 FixedReminderPlan.idPrefix），其他通知照系統原本的：前景不顯示。
+final class ForegroundReminders: NSObject, UNUserNotificationCenterDelegate {
+    private static let shared = ForegroundReminders()
+
+    /// app 啟動時叫一次（AppDelegate）。通知中心只弱參考委派，所以用 shared 留著。
+    static func install() {
+        UNUserNotificationCenter.current().delegate = shared
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let isReminder = notification.request.identifier.hasPrefix(FixedReminderPlan.idPrefix)
+        completionHandler(isReminder ? [.banner, .sound, .list] : [])
+    }
+}
+
 #if DEBUG
 /// 畫面測試用的假通知：不碰系統，不會跳詢問視窗。
 /// `-reminderDemo denied` 是使用者關了通知；沒帶就是開著。

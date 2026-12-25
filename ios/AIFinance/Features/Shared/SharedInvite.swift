@@ -59,13 +59,15 @@ struct SharedInviteSheet: UIViewControllerRepresentable {
     }
 }
 
-/// 只為了接邀請連結。沒開放共用時什麼都不接，跟沒有這個檔一樣。
+/// 接邀請連結，沒開放共用時不接。另外在啟動時設好「app 開著也顯示到期提醒」。
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         // 對方改了帳，iCloud 用不出聲的通知叫醒 App。不會跳出詢問。
         if SharedLedgers.isCloudReady { application.registerForRemoteNotifications() }
+        // 固定支出的到期提醒，app 開著時也要跳出來（Features/Fixed/FixedReminders.swift）。
+        ForegroundReminders.install()
         return true
     }
 

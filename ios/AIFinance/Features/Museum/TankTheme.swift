@@ -35,7 +35,7 @@ enum TankTheme: String, CaseIterable, Identifiable {
 final class TankThemeChoice {
     static let shared = TankThemeChoice()
 
-    private static let memoryKey = "tankTheme.picked"
+    static let memoryKey = "tankTheme.picked"
 
     /// 選過哪一個，不管現在有沒有完整版。
     private(set) var picked: TankTheme

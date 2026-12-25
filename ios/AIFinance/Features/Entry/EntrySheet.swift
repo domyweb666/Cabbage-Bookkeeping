@@ -347,8 +347,9 @@ struct EntrySheet: View {
                 Button(Words.Entry.delete, role: .destructive) { confirmDelete = true }
                     .tint(Theme.destructive)
                     .accessibilityIdentifier("entryDelete")
-            } else {
+            } else if model.travel(of: ledgerId ?? model.currentLedgerId) == nil {
                 // 可有可無的捷徑：放在頂部列右邊的小圖示，不跟「記下」搶。
+                // 旅行帳本不放：台灣發票是台幣，在外幣帳本裡掃會把數字記錯。
                 Button { scanGate.run { scan() } } label: {
                     Image(systemName: "qrcode.viewfinder")
                         .frame(minWidth: Metric.touch, minHeight: Metric.touch)

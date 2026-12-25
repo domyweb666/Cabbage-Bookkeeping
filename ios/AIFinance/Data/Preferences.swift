@@ -15,6 +15,9 @@ enum Preferences {
     /// 回到第一次打開的樣子。
     static func reset() {
         forget()
+        // 手錶收件匣和魚缸主題在記憶體裡也有一份，一起回到空的。
+        WatchLink.shared.forgetInbox()
+        TankThemeChoice.shared.pick(.original)
         Appearance.system.apply()
     }
 
@@ -27,6 +30,10 @@ enum Preferences {
         UserDefaults.standard.removeObject(forKey: ContinuousEntry.storageKey)
         // 固定支出哪幾項開了到期前提醒。
         UserDefaults.standard.removeObject(forKey: FixedReminderStore.storageKey)
+        // 手錶送來還沒記的帳、記過的編號。
+        UserDefaults.standard.removeObject(forKey: WatchInboxStore.storageKey)
+        // 魚缸主題回到原本那一種。
+        UserDefaults.standard.removeObject(forKey: TankThemeChoice.memoryKey)
         // 水族館的開關回到開著。
         UserDefaults.standard.removeObject(forKey: GameLayer.storageKey)
         // 成就拿到的、看過的、匯出過幾次也一起清（多米 2026-12-15）：清除所有資料之後成就歸零。

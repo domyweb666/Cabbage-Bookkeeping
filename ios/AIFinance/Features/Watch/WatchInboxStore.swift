@@ -43,6 +43,14 @@ final class WatchInboxStore: @unchecked Sendable {
         save()
     }
 
+    /// 清除所有資料：等著的、記過的編號都清掉。
+    func forget() {
+        lock.lock()
+        defer { lock.unlock() }
+        inbox = WatchInbox()
+        defaults?.removeObject(forKey: Self.storageKey)
+    }
+
     private func save() {
         guard let defaults, let data = try? JSONEncoder().encode(inbox) else { return }
         defaults.set(data, forKey: Self.storageKey)
