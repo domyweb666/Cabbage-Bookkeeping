@@ -72,6 +72,7 @@ public enum MuseumRules {
             } else {
                 state.free += gain.count
             }
+            state.note(on: today) { $0.add(gain) }
             gains.append(gain)
         }
         day.credited = last
@@ -90,6 +91,10 @@ public enum MuseumRules {
         day.noSpend = true
         state.today = day
         state.free += params.noSpend
+        state.note(on: today) {
+            $0.noSpend = true
+            $0.free += params.noSpend
+        }
         return params.noSpend
     }
 
@@ -109,6 +114,7 @@ public enum MuseumRules {
         guard week > (state.lastReconcileWeek ?? "") else { return 0 }
         state.lastReconcileWeek = week
         state.free += params.reconcile
+        state.note(on: day) { $0.free += params.reconcile }
         return params.reconcile
     }
 
@@ -122,6 +128,7 @@ public enum MuseumRules {
         guard key < AquariumMonths.key(day), !state.closedMonths.contains(key) else { return 0 }
         state.closedMonths.append(key)
         state.free += params.monthClose
+        state.note(on: day) { $0.free += params.monthClose }
         return params.monthClose
     }
 
@@ -129,8 +136,10 @@ public enum MuseumRules {
 
     /// 要 count 份 kind，會怎麼扣：先用同一種，再用自選，最後拿最多的那種 2 份換 1 份。
     /// kind 是 nil（開新館）哪一種都收，先從最多的拿，不夠才用自選，不用換。
+    /// fills 是 false 就只收同一種，不用自選補、也不換，缺的都算在 short。開新館不受影響。
     public static func payment(
-        _ count: Int, of kind: MuseumKind?, from state: MuseumState, params: MuseumParams = .standard
+        _ count: Int, of kind: MuseumKind?, from state: MuseumState, fills: Bool = true,
+        params: MuseumParams = .standard
     ) -> MuseumPayment {
         var left = state.mats
         var result = MuseumPayment()
@@ -148,6 +157,10 @@ public enum MuseumRules {
                 take(most, 1)
                 need -= 1
             }
+        }
+        if kind != nil, !fills {
+            result.short = need
+            return result
         }
         result.free = min(state.free, need)
         need -= result.free
@@ -172,9 +185,10 @@ public enum MuseumRules {
 
     /// 付得起就扣掉，付不起什麼都不動。
     private static func pay(
-        _ price: MuseumPrice, of kind: MuseumKind?, from state: inout MuseumState, params: MuseumParams
+        _ price: MuseumPrice, of kind: MuseumKind?, from state: inout MuseumState, fills: Bool = true,
+        params: MuseumParams
     ) -> Bool {
-        let plan = payment(price.materials, of: kind, from: state, params: params)
+        let plan = payment(price.materials, of: kind, from: state, fills: fills, params: params)
         guard plan.short == 0, state.tickets >= price.tickets else { return false }
         for each in MuseumKind.allCases {
             state.mats[each] -= plan.use[each]
@@ -200,12 +214,14 @@ public enum MuseumRules {
         return MuseumPrice(materials: params.tankMaterials, tickets: tickets)
     }
 
+    /// 蓋一缸。fills 是 false 就只付同一種材料，不夠就不蓋（見 payment）。
     @discardableResult
     public static func build(
-        _ kind: MuseumKind, at site: Int, state: inout MuseumState, params: MuseumParams = .standard
+        _ kind: MuseumKind, at site: Int, state: inout MuseumState, fills: Bool = true,
+        params: MuseumParams = .standard
     ) -> Bool {
         guard let price = buildPrice(at: site, state: state, params: params),
-              pay(price, of: kind, from: &state, params: params) else { return false }
+              pay(price, of: kind, from: &state, fills: fills, params: params) else { return false }
         state.sites[site] = MuseumTank(kind: kind, hall: hall(ofSite: site, params: params))
         return true
     }
@@ -220,12 +236,13 @@ public enum MuseumRules {
         )
     }
 
+    /// 變大一次。fills 是 false 就只付同一種材料，不夠就不動（見 payment）。
     @discardableResult
     public static func upgrade(
-        at site: Int, state: inout MuseumState, params: MuseumParams = .standard
+        at site: Int, state: inout MuseumState, fills: Bool = true, params: MuseumParams = .standard
     ) -> Bool {
         guard let price = upgradePrice(at: site, state: state, params: params), let tank = state.tank(at: site),
-              pay(price, of: tank.kind, from: &state, params: params) else { return false }
+              pay(price, of: tank.kind, from: &state, fills: fills, params: params) else { return false }
         state.sites[site]?.level += 1
         return true
     }

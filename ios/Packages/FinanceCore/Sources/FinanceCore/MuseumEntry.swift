@@ -26,6 +26,20 @@ extension MuseumRules {
         entries(writtenOn: today, transactions: transactions, reconciliations: reconciliations, days: days).count
     }
 
+    /// 今天發過材料的那幾筆各拿了什麼，照記下的先後。今天還沒拿過是空的。
+    /// 刪掉的那幾筆不在了，只回還在的，所以可能比 today.credited 少。
+    /// 分類照現在的算：拿完才改分類的，這裡會跟當初拿到的不一樣。
+    public static func todayGains(
+        _ state: MuseumState, today: String, transactions: [Txn], reconciliations: [Reconciliation] = [],
+        days: Days, params: MuseumParams = .standard, kindOf: (Txn) -> MuseumKind? = MuseumRules.builtInKind(of:)
+    ) -> [MuseumGain] {
+        guard let current = state.today, current.day == today, current.credited > 0 else { return [] }
+        let rows = entries(writtenOn: today, transactions: transactions, reconciliations: reconciliations, days: days)
+        return zip(rows.prefix(current.credited), params.perEntry).map { row, count in
+            MuseumGain(kind: kindOf(row), count: count)
+        }
+    }
+
     /// 現在再記一筆會拿到幾份。written 是今天已經記了幾筆（entryCount）。
     /// 刪掉再記的那幾筆已經拿過了，是 0。
     public static func nextGain(

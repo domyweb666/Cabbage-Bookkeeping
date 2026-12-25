@@ -3,7 +3,8 @@ import Foundation
 // 經營水族館的存檔（docs/經營水族館規劃-2026-12-23.md）。
 // 記帳拿材料，材料蓋缸，客人買票，門票買魚、擴建、開新館。花了多少錢沒有任何一條規則會用到。
 // Museum 開頭的檔不碰存檔的讀寫和畫面：
-//   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換。
+//   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換、
+//   MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標。
 // 欄位在套件外只能讀，要改一律走規則，缸位的數目才不會跟館數對不上。
 
 /// 四種材料各有幾份。
@@ -167,6 +168,8 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var freeShips: Int
     /// 存錢存到、送過魚的目標（SavingsGoal.id）。同一個目標只送一次，見 MuseumSavings.swift。
     public internal(set) var gifted: [String]
+    /// 每天拿到什麼，日子早的在前，一天最多一筆。有這一欄之前的日子沒有，見 MuseumDayLog.swift。
+    public internal(set) var log: [MuseumDayLog]
     public internal(set) var schemaVersion: Int
 
     /// 剛開館：第一缸和兩條小魚已經在裡面。
@@ -188,12 +191,13 @@ public struct MuseumState: Codable, Hashable, Sendable {
         decorStock = [:]
         freeShips = 0
         gifted = []
+        log = []
         schemaVersion = Self.currentSchema
     }
 
     private enum CodingKeys: String, CodingKey {
         case openedOn, mats, free, tickets, halls, sites, store, star, today, lastDay, lastReconcileWeek
-        case closedMonths, decor, decorStock, freeShips, gifted, schemaVersion
+        case closedMonths, decor, decorStock, freeShips, gifted, log, schemaVersion
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -233,6 +237,8 @@ public struct MuseumState: Codable, Hashable, Sendable {
         decorStock = stock.map { Self.validStock($0.compactMapValues { $0?.value }) } ?? Self.stock(from: bought)
         freeShips = box.amount(.freeShips)
         gifted = box.list(.gifted) ?? []
+        let logs: [LooseItem<MuseumDayLog>?]? = box.value(.log)
+        log = MuseumDayLog.tidy((logs ?? []).compactMap { $0?.value }.filter { Self.validDay($0.day) != nil })
         schemaVersion = box.value(.schemaVersion) ?? Self.currentSchema
     }
 

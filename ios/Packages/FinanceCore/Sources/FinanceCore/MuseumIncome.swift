@@ -150,6 +150,7 @@ public enum MuseumIncome {
             state.sites[site]?.due += sold
             total += sold
         }
+        if total > 0 { state.note(on: past.day) { $0.tickets += total } }
         return total
     }
 
