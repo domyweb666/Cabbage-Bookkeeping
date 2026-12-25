@@ -57,6 +57,7 @@ struct AnalysisView: View {
                     PieModeView(report: report, onPick: { picked = $0 })
                 }
                 savingsSlot
+                LongViewEntryCard()
             }
         }
         .navigationTitle(Words.Analysis.title)

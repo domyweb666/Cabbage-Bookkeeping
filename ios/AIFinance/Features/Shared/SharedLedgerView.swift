@@ -10,10 +10,16 @@ struct SharedLedgerView: View {
     @State private var sheet: SharedInvite.Sheet?
     @State private var isPreparing = false
     @State private var confirmLeave = false
+    @State private var gate = FullGate()
 
     private var shared: SharedLedgers { .shared }
     private var isShared: Bool { shared.isShared(ledger.id) }
     private var isOwner: Bool { shared.isOwner(ledger.id) }
+    /// 還沒共用的這本要邀人，得先有完整版。被邀請的人、已經共用的都不用：
+    /// 退款之後，已經開的那本照常同步、照樣管得了人，只是不能再開新的。
+    private var needsFull: Bool {
+        FullAccess.needsPurchaseToInvite(FullVersion.shared.status, isShared: isShared)
+    }
     private var members: [SharedMember] { shared.members(ledger.id) }
 
     var body: some View {
@@ -28,6 +34,10 @@ struct SharedLedgerView: View {
                 Section {
                     Text(Words.Shared.intro)
                     Text(Words.Shared.need)
+                    if isOwner, needsFull {
+                        Text(Words.Store.inviteNote)
+                            .accessibilityIdentifier("sharedFullNote")
+                    }
                 }
                 .font(Typo.subheadline.font)
                 .foregroundStyle(Theme.secondaryText)
@@ -78,6 +88,16 @@ struct SharedLedgerView: View {
                 }
             )
             .ignoresSafeArea()
+        }
+        // 買好付費頁自己關，關好才接著邀請，不用再按一次。
+        .fullVersionGate($gate, reason: Words.Store.forInvite)
+    }
+
+    private func invite() {
+        isPreparing = true
+        Task {
+            sheet = await shared.prepareInvite(ledger)
+            isPreparing = false
         }
     }
 
@@ -134,11 +154,7 @@ struct SharedLedgerView: View {
     @ViewBuilder private var inviteButton: some View {
         if isOwner {
             Button {
-                isPreparing = true
-                Task {
-                    sheet = await shared.prepareInvite(ledger)
-                    isPreparing = false
-                }
+                if needsFull { gate.run { invite() } } else { invite() }
             } label: {
                 Group {
                     if isPreparing {

@@ -4,7 +4,7 @@ import UIKit
 import UpdateNotice
 import VeggieKit
 
-/// 設定頁的順序：app 專屬 → 一般 → 資料 →（購買還沒有）→ 支援 → 關於 → 頁尾。
+/// 設定頁的順序：app 專屬 → 一般 → 資料 → 購買 → 支援 → 關於 → 頁尾。
 /// 只放現在真的能用的列。寄信回饋、評分、分享、隱私權政策等 Veggie.swift 填了值再加。
 struct SettingsView: View {
     @Environment(LedgerModel.self) private var model
@@ -19,6 +19,7 @@ struct SettingsView: View {
 
     @State private var exportFile: ExportFile?
     @State private var alertText: String?
+    @State private var showsFull = false
     @State private var confirmDelete = false
     @State private var confirmDeleteAgain = false
 
@@ -34,6 +35,7 @@ struct SettingsView: View {
             appSection
             generalSection
             dataSection
+            purchaseSection
             supportSection
             aboutSection
             updateTestSection
@@ -72,6 +74,7 @@ struct SettingsView: View {
             Button(Words.ok, role: .cancel) {}
         }
         .sheet(item: $exportFile) { ActivityView(url: $0.url) }
+        .sheet(isPresented: $showsFull) { FullVersionSheet() }
         .veggieStyle(.baicai)
         .tint(Theme.accent)
     }
@@ -153,6 +156,34 @@ struct SettingsView: View {
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("deleteAllButton")
+        }
+    }
+
+    /// 完整版（一次買斷）和恢復購買。買了沒買都看得到恢復。
+    private var purchaseSection: some View {
+        RowCard(VeggieText.purchase) {
+            Button {
+                showsFull = true
+            } label: {
+                VeggieRow(
+                    icon: "checkmark.seal", title: Words.Store.title,
+                    value: FullVersion.shared.isUnlocked ? Words.Store.owned : nil
+                )
+            }
+            .buttonStyle(.row)
+            .accessibilityIdentifier("fullVersionRow")
+            RowDivider()
+            Button {
+                Task {
+                    await FullVersion.shared.restore()
+                    alertText = FullVersion.shared.message?.text
+                }
+            } label: {
+                VeggieRow(icon: "arrow.clockwise", title: VeggieText.restore)
+            }
+            .buttonStyle(.row)
+            .disabled(FullVersion.shared.isBusy)
+            .accessibilityIdentifier("restoreRow")
         }
     }
 
