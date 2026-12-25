@@ -113,7 +113,7 @@ struct SavingsBar: View {
 }
 
 /// 存錢那一頁：記帳頁點那一條、設定頁點「存錢」都到這裡。還沒開始時說怎麼開始。
-/// 每個目標一張卡，先開始的在上面；最下面是「再加一個」（完整版，最多 SavingsBoard.maxGoals 個）。
+/// 每個目標一張卡，先開始的在上面；最下面是「再加一筆」（完整版，最多 SavingsBoard.maxGoals 個）。
 struct SavingsPage: View {
     @Environment(LedgerModel.self) private var model
 

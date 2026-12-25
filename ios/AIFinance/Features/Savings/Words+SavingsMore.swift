@@ -6,11 +6,11 @@ import FinanceCore
 
 extension Words {
     enum SavingMore {
-        static let add = "再加一個"
+        static let add = "再加一筆"
         static let addHint = "同時存好幾筆錢，各有各的金額和日子。"
         /// 付費頁最上面那一句。
         static let needsFull = "同時存好幾筆錢要完整版。"
-        /// 兩個以上時說明錢怎麼算。
+        /// 兩筆以上時說明錢怎麼算。
         static let order = "存下來的錢先算給上面的，存滿了再算下一筆。"
 
         static func limit(_ count: Int) -> String { "最多同時存 \(count) 筆。" }

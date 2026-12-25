@@ -92,7 +92,10 @@ final class FullVersion {
 
     /// answer 是 nil：沒問到，留著上次知道的。
     private func settle(_ answer: FullStatus?) {
+        let before = status
         status = FullAccess.next(status, answer: answer)
+        // 自己開的共用帳本上記著買了沒，一起記的人靠它進分帳。
+        if status != before { SharedLedgers.shared.fullVersionChanged() }
         if let answer { memory?.set(answer.rawValue, forKey: Self.memoryKey) }
     }
 

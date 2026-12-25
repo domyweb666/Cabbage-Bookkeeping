@@ -3,6 +3,7 @@ import XCTest
 /// 分帳的畫面測試（截圖從 500 起）。用 -sharedDemo 的假資料：「家用」這本小美記了 320、自己記了 85，
 /// 平分之後自己要給小美 117。不連 iCloud；兩支手機的結清有沒有對上要靠真機。
 /// 分帳要完整版：`-fullVersion` 是買過的，沒帶會先到付費頁（假商店，不連 Apple）。
+/// `-sharedDemoGuest bought／free`：自己是被邀請的，帳本是小美開的，值是小美買了沒。小美買了，自己沒買也能進。
 final class SplitSettleUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -116,5 +117,41 @@ final class SplitSettleUITests: XCTestCase {
         app.buttons["fullClose"].tap()
         XCTAssertTrue(app.buttons["splitEntry"].waitForExistence(timeout: 30))
         XCTAssertFalse(any("splitHeadline").exists, "沒買就不會進去")
+    }
+
+    /// 被邀請的人自己沒買，開這本帳的人買了：直接進分帳，不出付費頁。
+    func testGuestEntersWhenOwnerBought() {
+        openSharedLedger(["-sharedDemoGuest", "bought"]).tap()
+        let headline = any("splitHeadline")
+        XCTAssertTrue(headline.waitForExistence(timeout: 30))
+        XCTAssertEqual(headline.label, "你要給小美 117 元")
+        XCTAssertFalse(any("fullReason").exists, "開這本帳的人買了，不出付費頁")
+        shot("506-分帳-主人買了成員直接進")
+    }
+
+    /// 被邀請的人和開這本帳的人都沒買：出付費頁，上面那句說開這本帳的人買了大家都能用；按先不用沒有進去。
+    func testGuestSeesWhoCanBuyWhenNobodyBought() {
+        openSharedLedger(["-sharedDemoGuest", "free"]).tap()
+        let reason = any("fullReason")
+        XCTAssertTrue(reason.waitForExistence(timeout: 30))
+        XCTAssertEqual(reason.label, "分帳要完整版。開這本帳的人買了，大家都能用。")
+        XCTAssertFalse(any("splitHeadline").exists)
+        shot("507-分帳-成員和主人都沒買")
+        app.buttons["fullClose"].tap()
+        XCTAssertTrue(app.buttons["splitEntry"].waitForExistence(timeout: 30))
+        XCTAssertFalse(any("splitHeadline").exists, "都沒買就不會進去")
+    }
+
+    /// 開這本帳的人沒買，被邀請的人自己買：付費頁自己關，接著進分帳。
+    func testGuestCanBuyOnTheirOwn() {
+        openSharedLedger(["-sharedDemoGuest", "free"]).tap()
+        let buy = app.buttons["fullBuy"]
+        XCTAssertTrue(buy.waitForExistence(timeout: 30))
+        for _ in 0..<40 where !buy.isEnabled { Thread.sleep(forTimeInterval: 0.5) }
+        buy.tap()
+        let headline = any("splitHeadline")
+        XCTAssertTrue(headline.waitForExistence(timeout: 30))
+        XCTAssertEqual(headline.label, "你要給小美 117 元")
+        shot("508-分帳-成員自己買了進去")
     }
 }

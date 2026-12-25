@@ -59,6 +59,7 @@ final class SharedLedgers {
             for (id, state) in states where !state.isReady && state.isWhole { finish(id) }
         }
         model.onChange = { [weak self] in self?.noticeSoon() }
+        markOwnerFull()
         if !states.isEmpty || !saved.leaving.isEmpty || SharedInvite.waiting != nil { connect() }
         if let invite = SharedInvite.waiting {
             SharedInvite.waiting = nil
@@ -221,7 +222,24 @@ final class SharedLedgers {
     }
 
     private func flush() {
+        markOwnerFull()
         for id in Array(states.keys) { notice(id, now: Date()) }
+    }
+
+    /// 自己開的那幾本寫上「我買了完整版沒」，一起記的人靠它進分帳。還沒問到 Apple 就先不動，留著上次寫的。
+    /// 別人把這一欄改掉送回來，下一輪也是在這裡寫回去。
+    private func markOwnerFull() {
+        let status = FullVersion.shared.status
+        guard status != .unknown, let model else { return }
+        let owned = states.values.filter { $0.isOwner && $0.isReady }.map(\.ledgerId)
+        guard !owned.isEmpty else { return }
+        model.markOwnerFull(FullAccess.isUnlocked(status), ledgers: owned)
+    }
+
+    /// 買了、退款了（FullVersion 叫）：自己開的共用帳本要跟著改，送給一起記的人。
+    func fullVersionChanged() {
+        guard model != nil, !states.isEmpty else { return }
+        flush()
     }
 
     private func notice(_ ledger: UUID, now: Date?) {
@@ -409,12 +427,16 @@ final class SharedLedgers {
     // MARK: - 畫面測試的假資料
 
     private func startDemo(_ model: LedgerModel) {
-        let ledger = Ledger(name: "家用", color: .green, createdAt: Date())
+        // -sharedDemoGuest：自己是被邀請的，帳本是小美開的；值是小美買了完整版沒。沒帶就是自己開的。
+        let guest = AppConfig.current.sharedDemoGuest
+        let ledger = Ledger(name: "家用", color: .green, createdAt: Date()).withOwnerFull(guest)
         let friend = "demo"
-        var state = SharedLedgerState(ledgerId: ledger.id, isOwner: true, zoneOwner: "me", isReady: false)
+        var state = SharedLedgerState(
+            ledgerId: ledger.id, isOwner: guest == nil, zoneOwner: guest == nil ? "me" : friend, isReady: false
+        )
         state.members = [
-            SharedMember(id: "me", name: "多米", isMe: true, isOwner: true, hasJoined: true),
-            SharedMember(id: friend, name: "小美", isMe: false, isOwner: false, hasJoined: true),
+            SharedMember(id: "me", name: "多米", isMe: true, isOwner: guest == nil, hasJoined: true),
+            SharedMember(id: friend, name: "小美", isMe: false, isOwner: guest != nil, hasJoined: true),
             SharedMember(id: "wait", name: "", isMe: false, isOwner: false, hasJoined: false),
         ]
         func row(_ amount: Int, _ category: String, _ note: String) -> SharedItem {

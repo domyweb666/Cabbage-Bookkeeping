@@ -38,6 +38,9 @@ struct AppConfig {
     let rareFish: Bool
     /// 共用帳本的假資料（-sharedDemo）：多一本跟「小美」一起記的，不連 iCloud。
     let sharedDemo: Bool
+    /// 共用帳本的假資料裡自己是被邀請的（-sharedDemoGuest bought／free，要配 -sharedDemo）：
+    /// 帳本是小美開的，值是小美買了完整版沒。沒帶是 nil，帳本是自己開的。
+    let sharedDemoGuest: Bool?
     /// 每週喊價的假資料（-bidDemo canBid，七種見 WeeklyBidDemo）：強制用記憶體，水族館也跟著准。
     /// 沒帶 -today 時，今天用那一種自己的日子。跟 -demo 一起帶時，紀錄用這一份，預算和固定支出用 -demo 的。
     let bidDemo: WeeklyBidDemo?
@@ -82,6 +85,7 @@ struct AppConfig {
             aquariumPlayed: demo != nil && bidDemo == nil && arguments.contains("-aquariumPlayed"),
             rareFish: arguments.contains("-rareFish"),
             sharedDemo: inMemory && arguments.contains("-sharedDemo"),
+            sharedDemoGuest: value(after: "-sharedDemoGuest").flatMap { ["bought": true, "free": false][$0] },
             bidDemo: bidDemo,
             oldAquarium: arguments.contains("-oldAquarium"),
             museumDemo: museumDemo

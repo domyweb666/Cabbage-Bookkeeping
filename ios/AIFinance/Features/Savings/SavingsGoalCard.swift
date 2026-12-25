@@ -101,7 +101,7 @@ struct SavingsGoalCard: View {
     }
 }
 
-/// 存錢頁最下面的「再加一個」。沒買完整版先開付費頁，買好接著開新增那一頁。
+/// 存錢頁最下面的「再加一筆」。沒買完整版先開付費頁，買好接著開新增那一頁。
 /// 已經存到上限就換成一句話，不放按鈕。
 struct SavingsAddRow: View {
     @Environment(LedgerModel.self) private var model

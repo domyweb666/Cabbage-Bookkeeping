@@ -44,7 +44,7 @@ public enum SavingsBoard {
         active < maxGoals && (active == 0 || unlocked)
     }
 
-    /// 按「再加一個」要不要先買。
+    /// 按「再加一筆」要不要先買。
     public static func needsPurchaseToAdd(active: Int, unlocked: Bool) -> Bool {
         active >= 1 && active < maxGoals && !unlocked
     }

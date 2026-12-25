@@ -42,6 +42,28 @@ extension LedgerModel {
         return items
     }
 
+    /// 自己開的共用帳本上記著「我買了完整版沒」，一起記的人靠它進分帳。跟現在不一樣的才寫，寫了會跟著同步出去。
+    func markOwnerFull(_ bought: Bool, ledgers ids: [UUID]) {
+        guard !loadFailed else { return }
+        var didWrite = false
+        for id in ids {
+            guard let place = savedLedgers.firstIndex(where: { $0.id == id && $0.deletedAt == nil }),
+                  savedLedgers[place].ownerFull != bought else { continue }
+            let ledger = savedLedgers[place].withOwnerFull(bought)
+            guard (try? store.save(ledger)) != nil else { continue }
+            savedLedgers[place] = ledger
+            didWrite = true
+        }
+        if didWrite { changed() }
+    }
+
+    /// 別人開的共用帳本：開這本的人買了完整版沒。照上次同步到的；從沒收到過、自己開的、沒共用的都是 false。
+    func ownerBoughtFull(_ id: UUID) -> Bool {
+        let shared = SharedLedgers.shared
+        guard shared.isShared(id), !shared.isOwner(id) else { return false }
+        return ledgerList.first { $0.id == id }?.ownerFull == true
+    }
+
     /// 把收到的寫進手機。編號跟別本帳的東西撞到的不收，別人不能改到這本以外的資料。
     /// 同步進度跟帳一次存：分開存的話，中間 app 被關掉，下次會把舊的當成新改的。
     /// 沒存成回傳 false，手機上的不變。
@@ -63,8 +85,11 @@ extension LedgerModel {
             case .fixed(let fixed) where elsewhere.contains(fixed.id): continue
             case .savings(let goal) where elsewhere.contains(goal.id): continue
             // 舊版 app 送回來的帳本沒有幣別那一欄，手機上原本有的留著，不然旅行帳本會變回台幣。
+            // 「主人買了沒」那一欄：自己開的留自己寫的，別人開的照收到的（Ledger.keepingOwnerFull）。
             case .ledger(let ledger):
-                accepted.append(.ledger(ledger.keepingTravel(from: savedLedgers.first { $0.id == ledger.id })))
+                let old = savedLedgers.first { $0.id == ledger.id }
+                let isOwner = SharedLedgers.shared.isOwner(ledger.id)
+                accepted.append(.ledger(ledger.keepingTravel(from: old).keepingOwnerFull(from: old, isOwner: isOwner)))
             default: accepted.append(item)
             }
         }

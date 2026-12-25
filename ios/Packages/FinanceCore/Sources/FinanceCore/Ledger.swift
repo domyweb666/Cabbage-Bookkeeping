@@ -25,6 +25,9 @@ public struct Ledger: Codable, Identifiable, Hashable, Sendable {
     /// 旅行帳本才有：記的是哪一國的錢、匯率多少（Travel.swift）。一般的帳本是 nil，存檔裡也不會多這一欄。
     /// 舊資料沒有這欄，讀出來是 nil；舊版 app 讀到有這欄的會略過，當成一般的帳本。
     public private(set) var travel: TravelMoney?
+    /// 共用帳本才有：開這本的人（主人）買了完整版沒。只有主人的手機會寫，一起記的人只讀，靠它進分帳。
+    /// 沒共用過的帳本是 nil，存檔裡也不會多這一欄；舊資料讀出來是 nil，舊版 app 讀到會略過。
+    public private(set) var ownerFull: Bool?
 
     public init(id: UUID = UUID(), name: String, color: LedgerColor, createdAt: Date) {
         self.id = id
@@ -54,6 +57,22 @@ public struct Ledger: Codable, Identifiable, Hashable, Sendable {
         var copy = self
         copy.travel = money
         return copy
+    }
+
+    /// 主人買了完整版沒。名字、顏色、編號都不動。
+    public func withOwnerFull(_ bought: Bool?) -> Ledger {
+        var copy = self
+        copy.ownerFull = bought
+        return copy
+    }
+
+    /// 同步收到的帳本，「主人買了沒」那一欄不照收到的：
+    /// 主人的手機留自己寫的（別人送回來的不算；手機上還沒有才先用收到的）；
+    /// 成員的手機照收到的，收到的沒有這欄（舊版 app 改名字再送回來會不見）才留手機上原本的。
+    public func keepingOwnerFull(from old: Ledger?, isOwner: Bool) -> Ledger {
+        if isOwner { return withOwnerFull(old?.ownerFull ?? ownerFull) }
+        guard ownerFull == nil, let kept = old?.ownerFull else { return self }
+        return withOwnerFull(kept)
     }
 
     /// 前後空白拿掉，太長的截掉。

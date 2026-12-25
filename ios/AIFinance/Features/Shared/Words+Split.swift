@@ -14,6 +14,8 @@ extension Words {
     enum Split {
         static let title = "分帳"
         static let forSplit = "分帳要完整版。"
+        /// 被邀請的人點分帳、自己和開這本帳的人都沒買時，付費頁最上面那一句。
+        static let forSplitGuest = "分帳要完整版。開這本帳的人買了，大家都能用。"
         static let me = "我"
         static let former = "已離開的成員"
 

@@ -140,7 +140,7 @@ final class SavingsMoreUITests: XCTestCase {
 
     // MARK: - 免費：一個
 
-    /// 沒買完整版只能有一個。點「再加一個」出付費頁；按「先不用」回來什麼都沒多；買了就接著開新增那一頁。
+    /// 沒買完整版只能有一個。點「再加一筆」出付費頁；按「先不用」回來什麼都沒多；買了就接著開新增那一頁。
     func testFreeHasOneGoalAndAddOpensOffer() {
         launch()
         startFirstGoal("30000")

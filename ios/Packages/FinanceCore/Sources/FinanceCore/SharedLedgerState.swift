@@ -163,9 +163,11 @@ public struct SharedLedgerState: Codable, Sendable {
             ? mine.item.tieBreaker > entry.item.tieBreaker
             : mine.editedAt > entry.editedAt
         let stamp = max(mine.editedAt, entry.editedAt)
-        let merged = mineWins
+        // 「主人買了沒」只有主人說了算：成員就算後改（例如改名字），也不會把主人送來的蓋掉。
+        let merged = (mineWins
             ? mine.item.absorbing(entry.item, base: before, at: stamp)
-            : entry.item.absorbing(mine.item, base: before, at: stamp)
+            : entry.item.absorbing(mine.item, base: before, at: stamp))
+            .takingOwnerFull(from: isOwner ? mine.item : entry.item)
         pending[key] = merged == entry.item ? nil : SharedPayload(editedAt: stamp, item: merged)
         return merged == mine.item ? nil : merged
     }

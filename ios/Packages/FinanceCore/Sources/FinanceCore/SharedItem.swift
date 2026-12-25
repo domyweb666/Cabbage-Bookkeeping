@@ -112,6 +112,14 @@ public enum SharedItem: Codable, Hashable, Sendable {
         }
         return self
     }
+
+    /// 帳本上「主人買了沒」那一欄不看誰後改，照 source 的：主人的手機給自己那一份，成員的手機給雲端來的那一份。
+    /// source 沒有這欄就不動。不是帳本也不動。
+    func takingOwnerFull(from source: SharedItem) -> SharedItem {
+        guard case .ledger(let ledger) = self, case .ledger(let other) = source,
+              let bought = other.ownerFull else { return self }
+        return .ledger(ledger.withOwnerFull(bought))
+    }
 }
 
 /// 一起記的人。

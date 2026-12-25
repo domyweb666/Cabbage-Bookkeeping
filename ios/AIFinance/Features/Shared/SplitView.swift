@@ -1,7 +1,8 @@
 import FinanceCore
 import SwiftUI
 
-/// 共用帳本頁上的「分帳」那一列。要完整版：沒買先開付費頁，買好付費頁自己關，接著進去。
+/// 共用帳本頁上的「分帳」那一列。要完整版：自己買了，或開這本帳的人買了，都能進。
+/// 都沒買先開付費頁，買好付費頁自己關，接著進去；被邀請的人看到的那句會多說「開這本帳的人買了，大家都能用」。
 struct SplitEntrySection: View {
     @Environment(LedgerModel.self) private var model
 
@@ -10,10 +11,17 @@ struct SplitEntrySection: View {
     @State private var gate = FullGate()
     @State private var isOpen = false
 
+    /// 被邀請的人，不是開這本帳的人。
+    private var isGuest: Bool { !SharedLedgers.shared.isOwner(ledger.id) }
+
     var body: some View {
         Section {
             Button {
-                gate.run { isOpen = true }
+                if model.ownerBoughtFull(ledger.id) {
+                    isOpen = true
+                } else {
+                    gate.run { isOpen = true }
+                }
             } label: {
                 HStack(spacing: Gap.group) {
                     Image(systemName: "arrow.left.arrow.right.circle.fill")
@@ -34,7 +42,7 @@ struct SplitEntrySection: View {
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("splitEntry")
-            .fullVersionGate($gate, reason: Words.Split.forSplit)
+            .fullVersionGate($gate, reason: isGuest ? Words.Split.forSplitGuest : Words.Split.forSplit)
             .sheet(isPresented: $isOpen) {
                 SplitView(ledger: ledger)
                     .environment(model)
