@@ -207,8 +207,8 @@ final class LocalStore {
                     } else {
                         context.insert(StoredBudget(id: id, payload: payload))
                     }
-                // 分類設定整份存一列，在下面。
-                case .category: break
+                // 分類設定整份存一列，在下面。分帳的結清在同步進度裡（SharedInfo.settlements）。
+                case .category, .settlement: break
                 }
             }
             if let book {
@@ -269,7 +269,9 @@ final class LocalStore {
         let info = try decoder.decode(SharedInfo.self, from: saved.payload)
         var rows: [UUID: [String: SharedLedgerState.Row]] = [:]
         for row in try context.fetch(FetchDescriptor<StoredSharedRow>()) {
-            rows[row.ledger, default: [:]][row.key] = try decoder.decode(SharedLedgerState.Row.self, from: row.payload)
+            // 解不出來的那一列先跳過（裝回舊版時，新版才有的種類）：不能因為一列就讓整個共用停掉。
+            guard let value = try? decoder.decode(SharedLedgerState.Row.self, from: row.payload) else { continue }
+            rows[row.ledger, default: [:]][row.key] = value
         }
         return (info, info.ledgers.map { SharedLedgerState(header: $0, rows: rows[$0.ledgerId] ?? [:]) })
     }

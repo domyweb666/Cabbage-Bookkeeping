@@ -80,7 +80,8 @@ extension LedgerModel {
             case .budget(let budget): Self.put([budget], into: &allBudgets)
             case .fixed(let fixed): Self.put([fixed], into: &allFixed)
             case .savings(let goal): Self.put([goal], into: &allGoals)
-            case .category: break
+            // 分帳的結清跟同步進度存在一起（SharedLedgers.settled），不在這裡。
+            case .category, .settlement: break
             }
         }
         Self.put(rows, into: &allTransactions)

@@ -22,6 +22,8 @@ final class SharedLedgers {
     private(set) var joining: UUID?
     /// 主人的 iCloud 滿了、改動送不出去的那幾本。
     private(set) var full: Set<UUID> = []
+    /// 分帳按過的結清，每一本的都在，收回的也在。
+    private(set) var settled: [SplitSettlement] = []
     var problem: String?
 
     @ObservationIgnored private(set) var saved = SharedInfo()
@@ -41,6 +43,7 @@ final class SharedLedgers {
         } else {
             guard !model.loadFailed, let read = try? model.store.sharedProgress() else { return }
             saved = read.info
+            settled = read.info.settlements ?? []
             states = Dictionary(read.states.map { ($0.ledgerId, $0) }, uniquingKeysWith: { first, _ in first })
             // 換了版本就從頭抓一次：新版才看得懂的資料，舊版收到時跳過了。
             let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
@@ -181,6 +184,7 @@ final class SharedLedgers {
         for ledger in Array(states.keys) { forget(ledger, tellCloud: true) }
         // 帳都清空了，誰記的也不用留。
         saved.pastAuthors = [:]
+        settled = []
         refreshAuthors()
         save()
     }
@@ -191,6 +195,8 @@ final class SharedLedgers {
         guard let state = states.removeValue(forKey: ledger) else { return }
         // 帳留在手機上的話，別人記的還是別人記的，不能突然算進自己的成就。
         if state.isOwner { saved.pastAuthors.merge(state.otherAuthors) { _, new in new } }
+        // 帳還留在手機上的話結清紀錄也留著，之後再開共用會接著算；帳不在了才拿掉。
+        if !state.isOwner || model?.hasLedger(ledger) != true { settled.removeAll { $0.ledgerId == ledger } }
         if tellCloud, Self.isCloudReady {
             let place = SharedInfo.Place(isOwner: state.isOwner, zoneOwner: state.zoneOwner)
             saved.leaving[ledger] = place
@@ -220,7 +226,7 @@ final class SharedLedgers {
 
     private func notice(_ ledger: UUID, now: Date?) {
         guard let model, !model.loadFailed, var state = states[ledger], state.isReady else { return }
-        let keys = state.notice(model.sharedItems(of: ledger), now: now)
+        let keys = state.notice(model.sharedItems(of: ledger) + settledItems(ledger), now: now)
         guard !state.touched.isEmpty else { return }
         states[ledger] = state
         save()
@@ -250,7 +256,7 @@ final class SharedLedgers {
     func finish(_ ledger: UUID) {
         guard let model, var state = states[ledger], !state.isReady,
               state.base["ledger-" + ledger.uuidString] != nil else { return }
-        let writes = state.finishFirstFetch(local: model.sharedItems(of: ledger))
+        let writes = state.finishFirstFetch(local: model.sharedItems(of: ledger) + settledItems(ledger))
         states[ledger] = state
         write(writes, ledger, model)
         refreshAuthors()
@@ -265,6 +271,8 @@ final class SharedLedgers {
     }
 
     private func write(_ items: [SharedItem], _ ledger: UUID, _ model: LedgerModel) {
+        // 結清紀錄不放在帳的那幾張表，跟同步進度存在一起，下面一次存。
+        for case .settlement(let record) in items { put(record) }
         if model.takeShared(items, ledger: ledger, progress: progress()) {
             markSaved()
             return
@@ -360,6 +368,7 @@ final class SharedLedgers {
     /// 要存的：動過的那幾列，加上其他的進度。
     private func progress(forgetting ledgers: Set<UUID> = []) -> SharedProgress {
         saved.ledgers = states.values.map(\.header)
+        saved.settlements = settled.isEmpty ? nil : settled
         var rows: [UUID: [String: SharedLedgerState.Row]] = [:]
         for (id, state) in states where !state.touched.isEmpty {
             rows[id] = Dictionary(uniqueKeysWithValues: state.touched.map { ($0, state.row($0)) })
@@ -376,6 +385,25 @@ final class SharedLedgers {
         guard let model, !model.loadFailed else { return }
         guard (try? model.store.save(progress(forgetting: ledgers))) != nil else { return }
         markSaved()
+    }
+
+    // MARK: - 分帳的結清
+
+    private func settledItems(_ ledger: UUID) -> [SharedItem] {
+        settled.filter { $0.ledgerId == ledger }.map(SharedItem.settlement)
+    }
+
+    private func put(_ record: SplitSettlement) {
+        settled.removeAll { $0.id == record.id }
+        settled.append(record)
+    }
+
+    /// 存一筆結清：剛按的，或收回之後的樣子。跟這本的其他東西一起送給一起記的人。
+    func keep(_ record: SplitSettlement) {
+        guard states[record.ledgerId] != nil else { return }
+        put(record)
+        save()
+        notice(record.ledgerId, now: Date())
     }
 
     // MARK: - 畫面測試的假資料

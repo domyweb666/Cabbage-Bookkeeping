@@ -22,6 +22,8 @@ struct SharedInfo: Codable {
     /// iCloud 抓到哪裡：自己開的、別人的。
     var ownEngine: Data?
     var joinedEngine: Data?
+    /// 分帳按過的結清，收回的也在。舊的存檔沒有這一欄，所以是可以沒有的。
+    var settlements: [SplitSettlement]?
 }
 
 /// 一次要存的進度。

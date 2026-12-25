@@ -31,6 +31,7 @@ struct SharedLedgerView: View {
                         .foregroundStyle(Theme.destructive)
                 }
                 if isShared, !members.isEmpty { peopleSection }
+                if isShared { SplitEntrySection(ledger: ledger) }
                 Section {
                     Text(Words.Shared.intro)
                     Text(Words.Shared.need)

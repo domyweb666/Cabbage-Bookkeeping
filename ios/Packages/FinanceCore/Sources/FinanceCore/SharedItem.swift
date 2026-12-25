@@ -33,6 +33,8 @@ public enum SharedItem: Codable, Hashable, Sendable {
     case fixed(FixedExpense)
     case savings(SavingsGoal)
     case category(SharedCategory)
+    /// 分帳按過的結清（2026-12-25 加的）。沒有這一種的舊版收到時解不出來，會整份略過，其他的照收。
+    case settlement(SplitSettlement)
 
     /// 雲端上的編號。不同種類的不會撞在一起。
     public var key: String {
@@ -43,6 +45,7 @@ public enum SharedItem: Codable, Hashable, Sendable {
         case .fixed(let item): return "fixed-" + item.id.uuidString
         case .savings(let item): return "savings-" + item.id.uuidString
         case .category(let item): return "category-" + item.id.uuidString
+        case .settlement(let item): return "settle-" + item.id.uuidString
         }
     }
 
@@ -55,6 +58,8 @@ public enum SharedItem: Codable, Hashable, Sendable {
         case .fixed(let item): return item.belongs(to: ledger) && item.amount > 0
         case .savings(let item): return item.belongs(to: ledger) && item.target > 0
         case .category(let item): return !item.name.isEmpty
+        case .settlement(let item):
+            return item.ledgerId == ledger && item.total >= 0 && !item.transfers.contains { $0.amount <= 0 }
         }
     }
 
@@ -65,6 +70,8 @@ public enum SharedItem: Codable, Hashable, Sendable {
         // 固定支出自動記的，刪了也要讓對方知道，不然對方的手機會再記一次。
         case .txn(let item): return item.deletedAt != nil && item.fixed == nil
         case .savings(let item): return item.deletedAt != nil
+        // 按了又馬上收回、還沒送出去過的結清，不用送。
+        case .settlement(let item): return item.deletedAt != nil
         case .budget, .fixed, .category: return false
         }
     }
@@ -82,6 +89,7 @@ public enum SharedItem: Codable, Hashable, Sendable {
         case .fixed(let item): return item.createdAt
         case .savings(let item): return item.deletedAt ?? item.createdAt
         case .category(let item): return item.createdAt
+        case .settlement(let item): return item.deletedAt ?? item.settledAt
         }
     }
 
