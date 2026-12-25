@@ -59,6 +59,8 @@ struct InvoiceScanSheet: View {
     }
 
     @State private var status: Status = .checking
+    /// 鏡頭裡只看到右邊那個 QR 碼。
+    @State private var seesRightCode = false
 
     var body: some View {
         NavigationStack {
@@ -91,16 +93,18 @@ struct InvoiceScanSheet: View {
             ProgressView()
         case .ready:
             ZStack(alignment: .bottom) {
-                QRCameraView(onFound: onFound)
+                QRCameraView(onFound: onFound, onRightCode: { seesRightCode = $0 })
                     .ignoresSafeArea(edges: .bottom)
                     .accessibilityHidden(true)
-                Text(Words.Invoice.hint)
+                Text(seesRightCode ? Words.Invoice.rightCode : Words.Invoice.hint)
                     .font(Typo.subheadline.font)
                     .foregroundStyle(Theme.primaryText)
                     .padding(.horizontal, Gap.cardPad)
                     .padding(.vertical, Gap.item)
                     .background(Theme.card, in: Capsule())
+                    .padding(.horizontal, Gap.screenMargin)
                     .padding(.bottom, Gap.section)
+                    .accessibilityIdentifier("scanHint")
             }
         case .blocked:
             message(Words.Camera.offMessage, title: Words.Camera.offTitle) {
@@ -108,10 +112,19 @@ struct InvoiceScanSheet: View {
                     .font(Typo.body.font.weight(.semibold))
                     .frame(minHeight: Metric.touch)
                     .accessibilityIdentifier("scanOpenSettings")
+                manualButton
             }
         case .noCamera:
-            message(Words.Camera.missing, title: nil) { EmptyView() }
+            message(Words.Camera.missing, title: nil) { manualButton }
         }
+    }
+
+    /// 掃不了的退路：收起這一頁，回記一筆自己打。
+    private var manualButton: some View {
+        Button(Words.Invoice.manual) { dismiss() }
+            .font(Typo.body.font.weight(.semibold))
+            .frame(minHeight: Metric.touch)
+            .accessibilityIdentifier("scanManual")
     }
 
     private func message<Action: View>(
@@ -142,8 +155,10 @@ struct InvoiceScanSheet: View {
 /// 相機預覽加 QR 碼辨識。
 private struct QRCameraView: UIViewRepresentable {
     let onFound: (String) -> Void
+    /// 這一格畫面裡只有右邊那個（true），或沒有了（false）。
+    let onRightCode: (Bool) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(onFound: onFound) }
+    func makeCoordinator() -> Coordinator { Coordinator(onFound: onFound, onRightCode: onRightCode) }
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
@@ -169,10 +184,12 @@ private struct QRCameraView: UIViewRepresentable {
         /// 開關相機會卡住呼叫的那條線，放到自己的佇列。
         private let queue = DispatchQueue(label: "org.domyweb.baicai.scanner")
         private let onFound: (String) -> Void
+        private let onRightCode: (Bool) -> Void
         private var found = false
 
-        init(onFound: @escaping (String) -> Void) {
+        init(onFound: @escaping (String) -> Void, onRightCode: @escaping (Bool) -> Void) {
             self.onFound = onFound
+            self.onRightCode = onRightCode
         }
 
         func start(on layer: AVCaptureVideoPreviewLayer) {
@@ -205,16 +222,22 @@ private struct QRCameraView: UIViewRepresentable {
             from connection: AVCaptureConnection
         ) {
             guard !found else { return }
+            var sawRight = false
             for object in metadataObjects {
                 guard let code = object as? AVMetadataMachineReadableCodeObject,
-                      let text = code.stringValue,
-                      InvoiceQR.parse(text) != nil
+                      let text = code.stringValue
                 else { continue }
+                guard InvoiceQR.parse(text) != nil else {
+                    if InvoiceQR.isRightCode(text) { sawRight = true }
+                    continue
+                }
                 found = true
                 stop()
                 onFound(text)
                 return
             }
+            // 兩個都在鏡頭裡時上面就讀到左邊的了；到這裡是只看到右邊的，或什麼都沒有。
+            onRightCode(sawRight)
         }
     }
 }

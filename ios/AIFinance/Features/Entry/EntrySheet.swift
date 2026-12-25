@@ -40,6 +40,8 @@ struct EntrySheet: View {
     @State private var scannedText: String?
     @State private var invoice: InvoiceQR?
     @State private var repeatedInvoice: InvoiceQR?
+    /// 掃發票要完整版：沒買先開付費頁，買好接著掃。
+    @State private var scanGate = FullGate()
     /// 連續記帳（多米 2026-12-09）：開著的時候，記下之後不收起來，清成下一筆接著記。只有記新的才有。
     @AppStorage(ContinuousEntry.storageKey) private var continuous = false
     /// 這次打開連續記了幾筆。記過就把「取消」換成「關閉」，也用來把分類格捲回最上面。
@@ -168,6 +170,7 @@ struct EntrySheet: View {
                         scanning = false
                     }
                 }
+                .fullVersionGate($scanGate, reason: Words.Invoice.needsFull)
         }
         .tint(Theme.accent)
         .interactiveDismissDisabled(isDirty)
@@ -346,7 +349,7 @@ struct EntrySheet: View {
                     .accessibilityIdentifier("entryDelete")
             } else {
                 // 可有可無的捷徑：放在頂部列右邊的小圖示，不跟「記下」搶。
-                Button(action: scan) {
+                Button { scanGate.run { scan() } } label: {
                     Image(systemName: "qrcode.viewfinder")
                         .frame(minWidth: Metric.touch, minHeight: Metric.touch)
                         .contentShape(Rectangle())

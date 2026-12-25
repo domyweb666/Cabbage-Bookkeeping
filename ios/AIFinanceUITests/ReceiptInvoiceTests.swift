@@ -75,7 +75,8 @@ final class ReceiptInvoiceTests: XCTestCase {
 
     /// 掃一張 → 金額、日期、備註填好 → 記下 → 再掃同一張 → 提醒記過了。
     func testScanInvoiceTwice() {
-        app.launchArguments += ["-invoiceQR", Self.invoiceQR]
+        // 掃發票要完整版，這條測的是掃，所以當作買了。沒買的在 InvoiceScanGateTests。
+        app.launchArguments += ["-fullVersion", "-invoiceQR", Self.invoiceQR]
         app.launch()
 
         openEntry()

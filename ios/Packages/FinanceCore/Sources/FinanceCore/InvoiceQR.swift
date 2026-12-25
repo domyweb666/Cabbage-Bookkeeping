@@ -5,7 +5,8 @@ import Foundation
 /// 前 77 碼是固定欄位：發票號碼 10、開立日期 7（民國 yyyMMdd）、隨機碼 4、
 /// 銷售額 8（十六進位）、總計額 8（十六進位）、買方統編 8、賣方統編 8、加密驗證 24。
 /// 後面用冒號隔開：營業人自用區、這張 QR 的品目筆數、總品目筆數、中文編碼（0 Big5、1 UTF-8、2 Base64），
-/// 接著每三格一組：品名、數量、單價。右邊那個 QR 碼以 ** 開頭，只裝品名，這裡不認。
+/// 接著每三格一組：品名、數量、單價。右邊那個 QR 碼以 ** 開頭，裝左邊放不下的品項，這裡不讀，只認得出是它。
+/// 規格：財政部「電子發票證明聯一維及二維條碼規格說明」Ver 1.9（111 年 5 月 10 日）貳、二。
 public struct InvoiceQR: Hashable, Sendable {
     public struct Item: Hashable, Sendable {
         public let name: String
@@ -32,34 +33,67 @@ public struct InvoiceQR: Hashable, Sendable {
 
     static let fixedLength = 77
 
-    /// 解不出來（不是左邊那個、長度不對、日期不存在）一律回傳 nil。
+    /// 讀不出來的原因。畫面照這個決定要說哪一句。
+    public enum ReadError: Error, Hashable, Sendable {
+        /// 右邊那個（** 開頭），只裝接下去的品項。要掃左邊的。
+        case rightCode
+        /// 不是電子發票的 QR 碼。
+        case notInvoice
+        /// 開頭像發票，可是不到 77 碼。
+        case tooShort
+        /// 隨機碼或統編不是數字。
+        case badField
+        /// 銷售額或總計額不是十六進位。
+        case badAmount
+        /// 開立日期不存在，或早到不可能有電子發票。
+        case badDay
+    }
+
+    /// 解不出來一律回傳 nil。要知道原因用 read。
     public static func parse(_ text: String) -> InvoiceQR? {
+        try? read(text).get()
+    }
+
+    /// 是不是右邊那個 QR 碼。
+    public static func isRightCode(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("**")
+    }
+
+    /// 讀左邊那個 QR 碼。品項讀不出來不算失敗，items 是空的而已。
+    public static func read(_ text: String) -> Result<InvoiceQR, ReadError> {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.hasPrefix("**") else { return nil }
+        guard !trimmed.hasPrefix("**") else { return .failure(.rightCode) }
         let chars = Array(trimmed)
-        guard chars.count >= fixedLength, chars[0..<fixedLength].allSatisfy(\.isASCII) else { return nil }
+        // 先看開頭十碼像不像字軌號碼，不像就不是發票；像了才談長度夠不夠。
+        guard chars.count >= 10 else { return .failure(.notInvoice) }
+        let number = String(chars[0..<10])
+        guard number.prefix(2).allSatisfy({ $0.isASCII && $0.isUppercase && $0.isLetter }),
+              isDigits(number.dropFirst(2))
+        else { return .failure(.notInvoice) }
+        guard chars.count >= fixedLength else { return .failure(.tooShort) }
+        guard chars[0..<fixedLength].allSatisfy(\.isASCII) else { return .failure(.notInvoice) }
 
         func field(_ start: Int, _ length: Int) -> String { String(chars[start..<(start + length)]) }
 
-        let number = field(0, 10)
-        guard number.prefix(2).allSatisfy({ $0.isUppercase && $0.isLetter }), isDigits(number.dropFirst(2)) else {
-            return nil
-        }
-        guard let day = westernDay(field(10, 7)) else { return nil }
+        guard let day = westernDay(field(10, 7)) else { return .failure(.badDay) }
         let randomCode = field(17, 4)
-        guard isDigits(randomCode[...]),
-              let sales = Int(field(21, 8), radix: 16),
-              let total = Int(field(29, 8), radix: 16)
-        else { return nil }
+        guard isDigits(randomCode[...]) else { return .failure(.badField) }
+        guard let sales = hex(field(21, 8)), let total = hex(field(29, 8)) else { return .failure(.badAmount) }
         let buyer = field(37, 8)
         let seller = field(45, 8)
-        guard isDigits(buyer[...]), isDigits(seller[...]) else { return nil }
+        guard isDigits(buyer[...]), isDigits(seller[...]) else { return .failure(.badField) }
 
         let rest = String(chars[fixedLength...])
-        return InvoiceQR(
+        return .success(InvoiceQR(
             number: number, day: day, randomCode: randomCode, salesAmount: sales, total: total,
             buyerId: buyer, sellerId: seller, items: items(in: rest)
-        )
+        ))
+    }
+
+    /// 八碼十六進位。Int(_:radix:) 會收正負號，這裡只收 0-9、A-F。
+    private static func hex(_ text: String) -> Int? {
+        guard text.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+        return Int(text, radix: 16)
     }
 
     private static func isDigits(_ text: Substring) -> Bool {
@@ -73,6 +107,8 @@ public struct InvoiceQR: Hashable, Sendable {
               let month = Int(text.dropFirst(3).prefix(2)),
               let day = Int(text.suffix(2))
         else { return nil }
+        // 電子發票民國 95 年才開始試辦，再早的一定是讀錯。
+        guard year >= 95 else { return nil }
         let western = year + 1911
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -92,25 +128,36 @@ public struct InvoiceQR: Hashable, Sendable {
         fields = Array(fields.dropFirst(4))
         if encoding == "2" {
             // Base64：後面整段是編過的，解開後一樣是冒號隔開。
-            let joined = fields.joined(separator: ":")
-            guard let data = Data(base64Encoded: joined), let decoded = String(data: data, encoding: .utf8) else {
-                return []
-            }
+            guard let decoded = decodeBase64(fields.joined(separator: ":")) else { return [] }
             fields = decoded.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
         }
         var items: [Item] = []
         var i = 0
-        while i + 2 < fields.count {
+        while i < fields.count {
             let name = fields[i].trimmingCharacters(in: .whitespacesAndNewlines)
-            if !name.isEmpty {
-                items.append(Item(
-                    name: name,
-                    quantity: fields[i + 1].trimmingCharacters(in: .whitespaces),
-                    unitPrice: fields[i + 2].trimmingCharacters(in: .whitespaces)
-                ))
+            // 左邊裝不下時會斷在一半（數量、單價在右邊那個），有品名就先收。
+            let quantity = i + 1 < fields.count ? fields[i + 1].trimmingCharacters(in: .whitespaces) : ""
+            let unitPrice = i + 2 < fields.count ? fields[i + 2].trimmingCharacters(in: .whitespaces) : ""
+            if !name.isEmpty, encoding != "0" || name.allSatisfy(\.isASCII) {
+                // Big5（0）：字串到這裡已經被相機猜過編碼，中文認不回來，只留英數的品名，其他略過。
+                items.append(Item(name: name, quantity: quantity, unitPrice: unitPrice))
             }
             i += 3
         }
         return items
+    }
+
+    /// 左邊那個可能把 Base64 切在一半：解不開就從尾巴四碼四碼丟，最多丟兩次。
+    private static func decodeBase64(_ text: String) -> String? {
+        var chars = Array(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        chars.removeLast(chars.count % 4)
+        for _ in 0..<3 {
+            guard !chars.isEmpty else { return nil }
+            if let data = Data(base64Encoded: String(chars)), let decoded = String(data: data, encoding: .utf8) {
+                return decoded
+            }
+            chars.removeLast(4)
+        }
+        return nil
     }
 }

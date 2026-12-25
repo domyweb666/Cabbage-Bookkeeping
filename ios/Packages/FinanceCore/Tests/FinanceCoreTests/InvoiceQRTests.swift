@@ -68,4 +68,110 @@ final class InvoiceQRTests: XCTestCase {
     func testTrimsWhitespace() {
         XCTAssertEqual(InvoiceQR.parse(" \(fixed)\n")?.number, "AB12345678")
     }
+
+    // MARK: - 讀不出來的原因
+
+    private func failure(_ text: String) -> InvoiceQR.ReadError? {
+        if case .failure(let error) = InvoiceQR.read(text) { return error }
+        return nil
+    }
+
+    func testReadGivesTheSameAsParse() throws {
+        XCTAssertEqual(try InvoiceQR.read(fixed).get(), InvoiceQR.parse(fixed))
+    }
+
+    func testRightCodeSaysSo() {
+        XCTAssertEqual(failure("**口罩:1:210:牛奶:1:25"), .rightCode)
+        XCTAssertEqual(failure(" **\n"), .rightCode, "前後空白不影響")
+        XCTAssertTrue(InvoiceQR.isRightCode("**口罩:1:210"))
+        XCTAssertFalse(InvoiceQR.isRightCode(fixed))
+    }
+
+    func testOtherCodesAreNotInvoices() {
+        XCTAssertEqual(failure(""), .notInvoice)
+        XCTAssertEqual(failure("https://example.com/a-very-long-path/that-goes-on-and-on-and-on-and-on-and-on-and-on"), .notInvoice)
+        XCTAssertEqual(failure("ab" + fixed.dropFirst(2)), .notInvoice)
+        XCTAssertEqual(failure("AB1234567X" + fixed.dropFirst(10)), .notInvoice)
+        XCTAssertEqual(failure("ＡＢ" + fixed.dropFirst(2)), .notInvoice, "全形字母不算")
+    }
+
+    func testShortInvoiceIsTooShort() {
+        XCTAssertEqual(failure(String(fixed.dropLast())), .tooShort)
+        XCTAssertEqual(failure("AB12345678"), .tooShort)
+        XCTAssertEqual(failure("AB1234567"), .notInvoice, "十碼都不到，看不出是不是發票")
+    }
+
+    func testBrokenHexIsBadAmount() {
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "00000064", with: "0000006G")), .badAmount)
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "0000006E", with: "000000 E")), .badAmount)
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "0000006E", with: "+000006E")), .badAmount, "不收正負號")
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "0000006E", with: "-000006E")), .badAmount)
+    }
+
+    func testLowercaseHexIsFine() {
+        XCTAssertEqual(InvoiceQR.parse(fixed.replacingOccurrences(of: "0000006E", with: "0000006e"))?.total, 110)
+    }
+
+    func testBadDayIsBadDay() {
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "1151120", with: "1151131")), .badDay)
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "1151120", with: "1150020")), .badDay)
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "1151120", with: "115112A")), .badDay)
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "1151120", with: "0941120")), .badDay, "那時候還沒有電子發票")
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "1151120", with: "2026112")), .badDay, "寫成西元年")
+    }
+
+    func testBadRandomCodeOrSellerIsBadField() {
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "1234" + "00000064", with: "12X4" + "00000064")), .badField)
+        XCTAssertEqual(failure(fixed.replacingOccurrences(of: "12345678" + "ABCD", with: "1234567X" + "ABCD")), .badField)
+    }
+
+    // MARK: - 規格書上的範例（財政部 Ver 1.9 貳、四）
+
+    private let specFixed = "AB11223344" + "1020523" + "9999" + "00000144" + "00000154"
+        + "00000000" + "01234567" + "ydXZt4LAN1UHN/j1juVcRA=="
+
+    func testSpecExampleInUTF8() throws {
+        XCTAssertEqual(specFixed.count, 77)
+        let invoice = try InvoiceQR.read(specFixed + ":**********:3:3:1:乾電池:1:105:").get()
+        XCTAssertEqual(invoice.number, "AB11223344")
+        XCTAssertEqual(invoice.day, "2013-05-23")
+        XCTAssertEqual(invoice.salesAmount, 324)
+        XCTAssertEqual(invoice.total, 340)
+        XCTAssertEqual(invoice.sellerId, "01234567")
+        XCTAssertEqual(invoice.items, [InvoiceQR.Item(name: "乾電池", quantity: "1", unitPrice: "105")], "最後那個冒號後面是空的")
+    }
+
+    func testSpecExampleInBase64StopsAfterTheName() throws {
+        // 左邊只裝得下品名，數量和單價在右邊那個。
+        let invoice = try InvoiceQR.read(specFixed + ":**********:3:3:2:5Lm+6Zu75rGg").get()
+        XCTAssertEqual(invoice.items, [InvoiceQR.Item(name: "乾電池", quantity: "", unitPrice: "")])
+        XCTAssertEqual(invoice.total, 340)
+    }
+
+    func testBase64CutInTheMiddleKeepsWhatItCan() throws {
+        let encoded = Data("便當:1:120:紅茶:1:30".utf8).base64EncodedString()
+        // 少掉最後兩碼，整段不是四的倍數。
+        let invoice = try InvoiceQR.read(fixed + ":**********:2:2:2:" + encoded.dropLast(2)).get()
+        XCTAssertEqual(invoice.firstItemName, "便當")
+        XCTAssertEqual(invoice.total, 110)
+    }
+
+    func testBrokenBase64MeansNoItems() throws {
+        let invoice = try InvoiceQR.read(fixed + ":**********:1:1:2:!!!!").get()
+        XCTAssertTrue(invoice.items.isEmpty)
+        XCTAssertEqual(invoice.total, 110)
+    }
+
+    func testBig5KeepsOnlyPlainNames() throws {
+        // 編碼 0：中文品名到這裡已經認不回來，略過；英數的照收。Linux 和 iOS 都一樣，不靠系統的 Big5。
+        let invoice = try InvoiceQR.read(fixed + ":**********:2:2:0:®³ÅK:1:65:COLA 600ml:1:45").get()
+        XCTAssertEqual(invoice.items, [InvoiceQR.Item(name: "COLA 600ml", quantity: "1", unitPrice: "45")])
+        XCTAssertEqual(invoice.total, 110)
+    }
+
+    func testNameWithoutPriceStillCounts() throws {
+        let invoice = try InvoiceQR.read(fixed + ":**********:2:2:1:拿鐵:1:65:可頌").get()
+        XCTAssertEqual(invoice.items.count, 2)
+        XCTAssertEqual(invoice.items[1], InvoiceQR.Item(name: "可頌", quantity: "", unitPrice: ""))
+    }
 }
