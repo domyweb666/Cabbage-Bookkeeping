@@ -92,6 +92,15 @@ struct SettingsView: View {
             }
             .buttonStyle(.row)
             .accessibilityIdentifier("ledgersRow")
+            RowDivider()
+            // 教人把「記一筆」放到鎖定畫面、控制中心、動作按鈕。
+            NavigationLink {
+                QuickEntryGuideView()
+            } label: {
+                VeggieRow(icon: "bolt", title: Words.QuickEntry.title, value: nil, accessory: .push)
+            }
+            .buttonStyle(.row)
+            .accessibilityIdentifier("quickEntryRow")
         }
     }
 
