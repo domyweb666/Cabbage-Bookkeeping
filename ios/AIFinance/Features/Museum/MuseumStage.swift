@@ -137,7 +137,6 @@ struct MuseumStage: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.press)
-                .disabled(!tag.isEnabled)
                 .accessibilityLabel(tag.spoken)
                 .accessibilityIdentifier("museum-site-\(tag.id)")
                 .layoutValue(key: MuseumPinnedPoint.self, value: tagPoint(tag.id))

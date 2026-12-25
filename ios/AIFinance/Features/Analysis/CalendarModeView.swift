@@ -28,27 +28,13 @@ struct CalendarModeView: View {
     // MARK: - 月曆
 
     private func calendarCard(_ daily: DailySpending) -> some View {
-        let lead = model.days.weekday(of: report.month)
-        let columns = Array(repeating: GridItem(.flexible(), spacing: CalendarSize.gap), count: Days.weekdayNames.count)
-        return VStack(alignment: .leading, spacing: Gap.group) {
+        VStack(alignment: .leading, spacing: Gap.group) {
             AnalysisCardTitle(AnalysisText.calendarTitle)
             AnalysisAnswer(
                 AnalysisText.dailyAnswer(daily) ?? AnalysisText.headline(report), id: "calendarAnswer"
             )
-            LazyVGrid(columns: columns, spacing: CalendarSize.gap) {
-                ForEach(Days.weekdayNames, id: \.self) { name in
-                    Text(name)
-                        .font(Typo.caption.font)
-                        .foregroundStyle(Theme.secondaryText)
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        .accessibilityHidden(true)
-                }
-                ForEach(0..<lead, id: \.self) { _ in
-                    Color.clear.frame(height: Metric.touch).accessibilityHidden(true)
-                }
-                ForEach(daily.days) { item in
-                    dayCell(item, level: daily.level(of: item))
-                }
+            MonthGrid(month: report.month, items: daily.days) { item in
+                dayCell(item, level: daily.level(of: item))
             }
             legend
             if let text = AnalysisText.dailyHidden(daily.hidden) { AnalysisSmall(text) }

@@ -81,6 +81,11 @@ struct MaterialCategoryGrid: View {
                 guard let id else { return }
                 withAnimation(motion) { proxy.scrollTo(id) }
             }
+            // 打開才量得到高度、改成矮的：選好的那一格可能被擠出去，再捲一次。
+            .onChange(of: isShort) { _, _ in
+                guard let id = selection else { return }
+                Task { proxy.scrollTo(id, anchor: .center) }
+            }
             .onChange(of: resetKey) { _, _ in
                 withAnimation(motion) { proxy.scrollTo(Self.topID, anchor: .top) }
             }

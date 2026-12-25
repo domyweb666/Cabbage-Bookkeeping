@@ -23,15 +23,12 @@ struct SavingsGoalCard: View {
         let today = model.today
         let finished = progress.isReached || progress.isOver(today: today)
         return VStack(alignment: .leading, spacing: Gap.group) {
-            VStack(alignment: .leading, spacing: Gap.tight) {
-                Text(goal.name.isEmpty ? Words.Saving.title : "\(Words.Saving.title)・\(goal.name)")
-                    .font(Typo.subheadline.font)
-                    .foregroundStyle(Theme.secondaryText)
-                Text(SavingsText.headline(progress, today: today))
-                    .font(Typo.headline.font)
-                    .foregroundStyle(Theme.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("savingsHeadline" + suffix)
+            HStack(spacing: Gap.group) {
+                heading
+                // 魚照存到的先後送，所以只有第一張說送哪一條。
+                if position == 0, !finished, let fish = model.savingsGift(for: goal) {
+                    MuseumFishImage(fish, size: Theme.Part.savingsFish)
+                }
             }
             if progress.hasIncome {
                 VStack(alignment: .leading, spacing: Gap.item) {
@@ -92,6 +89,27 @@ struct SavingsGoalCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("savingsCard" + suffix)
         .sheet(item: $editing) { SavingsSheet(goal: $0.goal, replacing: $0.replacing) }
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: Gap.tight) {
+            Text(goal.name.isEmpty ? Words.Saving.title : "\(Words.Saving.title)・\(goal.name)")
+                .font(Typo.subheadline.font)
+                .foregroundStyle(Theme.secondaryText)
+            Text(SavingsText.headline(progress, today: model.today))
+                .font(Typo.headline.font)
+                .foregroundStyle(Theme.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("savingsHeadline" + suffix)
+            if position == 0, !progress.isReached, !progress.isOver(today: model.today),
+               let fish = model.savingsGift(for: goal) {
+                Text(Words.LedgerDay.gift(fish))
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(Theme.secondaryText)
+                    .accessibilityIdentifier("savingsGift")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func caption(_ text: String) -> some View {

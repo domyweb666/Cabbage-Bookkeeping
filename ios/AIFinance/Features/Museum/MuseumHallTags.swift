@@ -5,8 +5,6 @@ import SwiftUI
 
 /// 館現在在做什麼。平常是 nil。
 enum MuseumMode: Equatable {
-    /// 選今天的招牌缸。
-    case star
     /// 搬家，裡面是要搬的那一缸。
     case move(Int)
 }
@@ -14,7 +12,7 @@ enum MuseumMode: Equatable {
 /// 一個缸位的標籤。
 struct MuseumSiteTag: Identifiable, Equatable {
     enum Look {
-        case plain, star, can, void, held, aim, off
+        case plain, star, can, void, held, aim
     }
 
     /// 第幾個缸位（全部館一起算）。
@@ -24,14 +22,11 @@ struct MuseumSiteTag: Identifiable, Equatable {
     let look: Look
     let spoken: String
 
-    var isEnabled: Bool { look != .off }
-
     /// 這一館 6 個缸位的標籤。還沒開的館是空的。
-    static func all(in hall: Int, state: MuseumState, guest: MuseumGuest, mode: MuseumMode?) -> [MuseumSiteTag] {
+    static func all(in hall: Int, state: MuseumState, mode: MuseumMode?) -> [MuseumSiteTag] {
         sites(in: hall, state: state).map { site in
             switch mode {
             case nil: plain(site, state: state)
-            case .star: picking(site, state: state, guest: guest)
             case .move(let held): moving(site, held: held, state: state)
             }
         }
@@ -76,26 +71,6 @@ struct MuseumSiteTag: Identifiable, Equatable {
         )
     }
 
-    private static func picking(_ site: Int, state: MuseumState, guest: MuseumGuest) -> MuseumSiteTag {
-        guard let tank = state.tank(at: site) else {
-            return MuseumSiteTag(
-                id: site, title: Words.MuseumHall.emptySite, popularity: nil, look: .off,
-                spoken: Words.MuseumHall.spokenSite(number(site), [Words.MuseumHall.emptySite])
-            )
-        }
-        let wanted = MuseumIncome.wants(guest, tank: tank)
-        let popularity = MuseumIncome.score(at: site, state: state)?.popularity ?? 0
-        let name = Words.Museum.tank(tank.kind)
-        let parts = [
-            name, Words.MuseumHall.spokenPopularity(popularity),
-            wanted ? Words.MuseumHall.pickThis : Words.MuseumHall.spokenNotWanted,
-        ]
-        return MuseumSiteTag(
-            id: site, title: wanted ? Words.MuseumHall.pickThis : name, popularity: popularity,
-            look: wanted ? .aim : .off, spoken: Words.MuseumHall.spokenSite(number(site), parts)
-        )
-    }
-
     private static func moving(_ site: Int, held: Int, state: MuseumState) -> MuseumSiteTag {
         let tank = state.tank(at: site)
         let isHeld = site == held
@@ -127,7 +102,7 @@ struct MuseumLinkTag: Identifiable, Equatable {
 
 // MARK: - 樣子
 
-/// 缸位標籤的膠囊。
+/// 缸位標籤的膠囊。招牌和要搬的那一缸用深藍綠，金黃留給今天卡的主按鈕。
 struct MuseumPill: View {
     let tag: MuseumSiteTag
 
@@ -137,7 +112,7 @@ struct MuseumPill: View {
             if let popularity = tag.popularity {
                 Text(Words.MuseumHall.popularity)
                     .font(Typo.footnote.font.weight(.medium))
-                    .foregroundStyle(isFilled ? Theme.onAccent : Theme.secondaryText)
+                    .foregroundStyle(isFilled ? Theme.card : Theme.secondaryText)
                 Text("\(popularity)").font(Typo.subheadline.font.weight(.semibold).monospacedDigit())
             }
         }
@@ -155,19 +130,19 @@ struct MuseumPill: View {
 
     private var ink: Color {
         switch tag.look {
-        case .star, .held: Theme.onAccent
+        case .star, .held: Theme.card
         case .can: Theme.onAccentSoft
         case .plain, .aim: Theme.primaryText
-        case .void, .off: Theme.secondaryText
+        case .void: Theme.secondaryText
         }
     }
 
     private var fill: Color {
         switch tag.look {
-        case .star, .held: Theme.accentFill
+        case .star, .held: Theme.accent
         case .can: Theme.accentSoft
         case .plain, .aim: Theme.card
-        case .void, .off: Theme.background
+        case .void: Theme.background
         }
     }
 }
@@ -212,7 +187,6 @@ struct MuseumSiteList: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.row)
-                .disabled(!tag.isEnabled)
                 .accessibilityLabel(tag.spoken)
                 .accessibilityIdentifier("museum-site-\(tag.id)")
             }

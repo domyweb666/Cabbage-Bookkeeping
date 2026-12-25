@@ -24,6 +24,15 @@ extension LedgerModel {
         }
         if saved, !fish.isEmpty { SavingsGifts.shared.add(fish) }
     }
+
+    /// 這個目標存到了會送哪一種魚（MuseumFish.id）。goal 是 nil 代表還沒開始存。
+    /// 送過了、水族館關著都是 nil。存到了沒、過了那天沒，由叫的人看。
+    func savingsGift(for goal: SavingsGoal?) -> String? {
+        guard MuseumLayer.isOn, !loadFailed else { return nil }
+        let gifted = museum.gifted
+        if let goal, gifted.contains(goal.id.uuidString) { return nil }
+        return MuseumRules.savingsFish(after: gifted.count)
+    }
 }
 
 /// 剛送的魚，等著跳小卡。只放在記憶體：小卡沒看到就關 app 的話魚還是在，只是不再跳。

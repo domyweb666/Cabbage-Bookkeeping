@@ -1,22 +1,30 @@
 import FinanceCore
 import SwiftUI
 
-/// 明細頁點月份跳出來：上面月曆點一天，下面就是那天的每一筆和總共花多少（多米 2026-11-28）。
+/// 帳本頁點月份或右上的月曆跳出來：上面月曆點一天，下面就是那天的每一筆和總共花多少（多米 2026-11-28）。
 /// 點一筆可以改。日期最多選到今天。
 /// 多米 2026-12-15：查到某一天也能直接記一筆，就記在那天（清單最上面的「記在這天」）。
 struct DayLookupSheet: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    @State private var date = Date()
+    /// 選到的那一天，還沒點過是今天。
+    @State private var picked: String?
+    /// 現在看的月份，還沒換過是選到的那一天那個月。
+    @State private var month: String?
     @State private var editing: Txn?
     /// 正在記一筆到選的那一天。
     @State private var adding = false
-    /// 月曆一開始停在今天，只設一次。畫面不讀它，改它不會重畫。
-    @State private var settled = false
 
-    private var latest: Date { model.days.date(of: model.today) ?? Date() }
-    private var day: String { model.days.day(of: date) }
+    private var day: String { picked ?? model.today }
+
+    /// 那天一筆都沒有時寫什麼。
+    private var emptyText: String {
+        guard let quiet = model.museumQuietDays(month: day).first(where: { $0.day == day }) else {
+            return Words.DayLookup.empty
+        }
+        return quiet.isNoSpend ? Words.LedgerDay.noSpend : Words.LedgerDay.closed
+    }
 
     var body: some View {
         let section = model.sections.first { $0.day == day }
@@ -24,15 +32,15 @@ struct DayLookupSheet: View {
         NavigationStack {
             List {
                 Section {
-                    DatePicker(Words.DayLookup.pick, selection: $date, in: ...latest, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
-                        .tint(Theme.accent)
-                        .accessibilityIdentifier("dayLookupPicker")
+                    LookupCalendar(
+                        month: Binding(get: { month ?? model.days.monthStart(of: day) }, set: { month = $0 }),
+                        day: Binding(get: { day }, set: { picked = $0 })
+                    )
                 }
                 Section {
                     addRow
                     if items.isEmpty {
-                        Text(Words.DayLookup.empty)
+                        Text(emptyText)
                             .font(Typo.subheadline.font)
                             .foregroundStyle(Theme.secondaryText)
                             .accessibilityIdentifier("dayLookupEmpty")
@@ -47,11 +55,7 @@ struct DayLookupSheet: View {
                         }
                     }
                 } header: {
-                    Text(Words.DayLookup.header(day: model.title(for: day), count: items.count, total: section?.expenseTotal ?? 0))
-                        .font(Typo.footnote.font.monospacedDigit())
-                        .foregroundStyle(Theme.secondaryText)
-                        .textCase(nil)
-                        .accessibilityIdentifier("dayLookupHeader")
+                    header(count: items.count, total: section?.expenseTotal ?? 0)
                 }
             }
             .ledgerList()
@@ -71,12 +75,21 @@ struct DayLookupSheet: View {
         // 記一筆疊在這張上面，日期預設選的那一天。記完回來，那天的清單就有那一筆。
         // 跟改一筆的視窗掛在不同層，兩個彈出視窗不會搶同一個位置。
         .sheet(isPresented: $adding) { EntrySheet(mode: .new, day: day) }
-        .onAppear {
-            // 只在第一次出現時停到今天。記完一筆回來不重設，選的那一天要留著。
-            guard !settled else { return }
-            settled = true
-            date = latest
+    }
+
+    /// 選到的那天：幾筆、花多少，右邊是那天拿到的材料和門票。
+    private func header(count: Int, total: Int) -> some View {
+        MuseumFlow {
+            Text(Words.DayLookup.header(day: model.title(for: day), count: count, total: total))
+                .font(Typo.footnote.font.monospacedDigit())
+                .foregroundStyle(Theme.secondaryText)
+                .accessibilityIdentifier("dayLookupHeader")
+            if let log = model.museumLog(on: day) {
+                LedgerDayMarks(log: log)
+                    .accessibilityIdentifier("dayLookupMarks")
+            }
         }
+        .textCase(nil)
     }
 
     /// 清單最上面一列：記一筆到這一天。左邊的加號跟下面每一筆的分類色塊同寬，字才會對齊。
@@ -111,7 +124,6 @@ struct DayLookupSheet: View {
 extension Words {
     enum DayLookup {
         static let title = "查某一天"
-        static let pick = "日期"
         static let empty = "這天沒有紀錄。"
         static let openHint = "點一下用月曆查某一天花了多少"
         /// 清單最上面那一列：記一筆到選的那一天。

@@ -434,14 +434,8 @@ final class AIFinanceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["dayLookupDone"].waitForExistence(timeout: 30), "要跳出查某一天")
         XCTAssertTrue(wait("dayLookupHeader", contains: "筆"), "今天有紀錄，標題寫幾筆、花多少")
         shot("100-查某一天-今天")
-        // 點月曆上的 24 號（標籤依語系不同，找含「24」的那顆）。
-        // 明細總額卡和預算鈕的字裡也可能有「24」（預算 NT$24,000），它們在視窗後面點不到，所以排除掉。
-        let day24 = app.buttons.matching(
-            NSPredicate(
-                format: "label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)",
-                "24", "本月支出", "預算"
-            )
-        ).firstMatch
+        // 點月曆上的 24 號。
+        let day24 = app.buttons["dayLookupDay_24"]
         if day24.waitForExistence(timeout: 5) {
             day24.tap()
             XCTAssertTrue(wait("dayLookupHeader", contains: "筆"), "24 號也有紀錄")

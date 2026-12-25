@@ -39,14 +39,14 @@ extension MuseumView {
         hall = min(model.museum.halls - 1, MuseumRules.hall(ofSite: model.museum.star))
     }
 
-    /// 讀螢幕的「返回」手勢：退掉選招牌、搬家。館是分頁，沒有上一頁。
+    /// 讀螢幕的「返回」手勢：退掉搬家。館是分頁，沒有上一頁。
     func leave() {
         mode = nil
     }
 
     // MARK: 選
 
-    /// 換館。搬家、選招牌時可以換到別館再選；還沒開的館沒有缸位，選到就算取消。
+    /// 換館。搬家時可以換到別館再選；還沒開的館沒有缸位，選到就算取消。
     func select(_ next: Int, _ state: MuseumState) {
         guard next != hall else { return }
         closePanel()
@@ -80,10 +80,6 @@ extension MuseumView {
         case .move(let held):
             mode = nil
             if held != site { move(held, to: site) }
-        case .star:
-            guard let tank = state.tank(at: site), MuseumIncome.wants(model.museumGuest, tank: tank) else { return }
-            mode = nil
-            setStar(site)
         case nil:
             panel = state.tank(at: site) == nil ? .build(site) : .tank(site)
             showsPanel = true

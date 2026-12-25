@@ -1,46 +1,30 @@
 import FinanceCore
 import SwiftUI
 
-/// 記帳頁月份旁邊的「帳本名 ▾」（K4、K5）。點下去是系統選單：每本這個月花多少，打勾的是現在這本，最下面新增帳本。
-/// 只有一本時不放這顆（由 LedgerView 決定）。
+extension Ledger {
+    /// 這一本是哪一種：旅行、共用、一般。
+    @MainActor
+    var symbol: String {
+        if isTravel { return "airplane" }
+        return SharedLedgers.shared.isShared(id) ? "person.2.fill" : "book.closed.fill"
+    }
+}
+
+/// 帳本頁月份右邊那一顆：現在是哪一本。點了打開換帳本（LedgerSwitchSheet）。只有一本時也在，從這裡新增。
 struct LedgerChip: View {
     @Environment(LedgerModel.self) private var model
 
-    let onAdd: () -> Void
+    let action: () -> Void
 
     var body: some View {
         let current = model.currentLedger
-        Menu {
-            ForEach(model.ledgerList) { ledger in
-                let spent = model.monthSpentShort(ledger)
-                if ledger.id == model.currentLedgerId {
-                    Button {} label: {
-                        Label(ledger.name, systemImage: "checkmark")
-                        Text(spent)
-                    }
-                } else {
-                    Button {
-                        model.switchLedger(to: ledger.id)
-                    } label: {
-                        Text(ledger.name)
-                        Text(spent)
-                    }
-                }
-            }
-            Divider()
-            Button(action: onAdd) {
-                Label(Words.Ledgers.add, systemImage: "plus")
-            }
-        } label: {
-            HStack(spacing: Gap.item) {
-                Circle()
-                    .fill(current.color.color)
-                    .frame(width: Gap.group, height: Gap.group)
+        Button(action: action) {
+            HStack(spacing: Gap.tight) {
+                Image(systemName: current.symbol)
+                    .font(Typo.footnote.font)
+                    .foregroundStyle(current.color.color)
                 Text(current.name)
                     .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(Typo.footnote.font.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
             }
             .font(Typo.subheadline.font.weight(.medium))
             .foregroundStyle(Theme.primaryText)
@@ -50,7 +34,11 @@ struct LedgerChip: View {
             .frame(minHeight: Metric.touch)
             .contentShape(Rectangle())
         }
+        .buttonStyle(.press)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Words.Ledgers.chipSpoken(current.name))
+        .accessibilityHint(Words.LedgerDay.switchLedger)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("ledgerChip")
     }
 }

@@ -21,7 +21,6 @@ extension Words {
         static let swapHere = "跟這缸對調"
         static let moveHere = "搬到這裡"
         static let moving = "這一缸"
-        static let pickThis = "選這缸"
         static let star = "招牌"
 
         /// 「+10%」「−20%」。
@@ -41,7 +40,6 @@ extension Words {
         static let spokenStar = "今天的招牌"
         static let spokenCanBuild = "空的，可以蓋一缸"
         static let spokenVoid = "空的，材料或門票還不夠"
-        static let spokenNotWanted = "今天的客人不想看"
 
         // MARK: 下面的卡片
 
@@ -75,7 +73,6 @@ extension Words {
 
         static let moveTitle = "要搬去哪裡？"
         static let moveNote = "搬家不用錢。"
-        static let starTitle = "今天哪一缸當招牌？"
 
         // MARK: 開新館
 

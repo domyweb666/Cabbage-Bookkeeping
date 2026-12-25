@@ -3,8 +3,9 @@ import SwiftUI
 import UIKit
 
 /// 帳本分頁：總額卡和每天的明細。
-/// 最上面是資源列（ResourceBar，水族館開著才有），再來一條：左邊月份（點了跳月曆查某一天）、右邊分析和設定。
-/// 最下面浮著分頁列（RootTabBar）。兩本以上的帳多一顆換帳本；總額卡下面是存錢。
+/// 最上面是資源列（ResourceBar，水族館開著才有），再來一條：左邊月份（點了跳月曆查某一天）和現在是哪一本帳
+/// （點了換帳本）、右邊月曆、分析和設定。最下面浮著分頁列（RootTabBar）。總額卡下面是存錢。
+/// 水族館開著時，每天的標題有那天拿到的材料和門票，這個月沒記的日子有一列「這天沒記，館沒開」。
 /// 對帳、月結、「今天沒花錢」在館的今天卡（MuseumTodayCard）上，不在這一頁。
 /// 喊價（BidHomeSlot）、小魚缸（HomeTanksStrip）是舊的水族館，帶 -oldAquarium 才有。
 struct LedgerView: View {
@@ -36,7 +37,7 @@ struct LedgerView: View {
 
     @State private var editing: Txn?
     @State private var showBudget = false
-    @State private var showNewLedger = false
+    @State private var showLedgers = false
     @State private var showSavings = false
     @State private var showDayLookup = false
     @State private var bidSheet: BidSheetKind?
@@ -86,7 +87,7 @@ struct LedgerView: View {
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(item: $editing) { EntrySheet(mode: .edit($0)) }
         .sheet(isPresented: $showBudget) { BudgetSheet() }
-        .sheet(isPresented: $showNewLedger) { LedgerEditView(ledger: nil) }
+        .sheet(isPresented: $showLedgers) { LedgerSwitchSheet() }
         .sheet(isPresented: $showSavings) { savingsSheet }
         .sheet(isPresented: $showDayLookup) { DayLookupSheet() }
         .bidSheets($bidSheet)
@@ -121,18 +122,16 @@ struct LedgerView: View {
         }
     }
 
-    /// 上面這幾排固定不捲，總額那張卡跟著清單捲。兩本以上時下面多一顆換帳本。
+    /// 上面這幾排固定不捲，總額那張卡跟著清單捲。
     private var topBar: some View {
         VStack(alignment: .leading, spacing: Gap.item) {
             if MuseumLayer.shows(aquariumOn), !model.loadFailed {
                 ResourceBar(state: model.museum)
                     .padding(.horizontal, Theme.Part.hallEdge)
             }
-            HomeTopBar(onMonth: openDayLookup, onAnalysis: onAnalysis, onSettings: onSettings)
-            if model.hasManyLedgers, !model.loadFailed {
-                LedgerChip { showNewLedger = true }
-                    .padding(.horizontal, Gap.screenMargin)
-            }
+            HomeTopBar(
+                onMonth: openDayLookup, onLedger: { showLedgers = true }, onAnalysis: onAnalysis, onSettings: onSettings
+            )
         }
         .padding(.bottom, Gap.group)
     }
@@ -242,6 +241,8 @@ struct LedgerView: View {
 
     private var list: some View {
         let sections = shownSections
+        let items = MuseumLayer.shows(aquariumOn)
+            ? model.ledgerDays(sections) : sections.map { LedgerDayItem.section($0) }
         return List {
             Section {
                 summary.listRowInsets(
@@ -266,24 +267,41 @@ struct LedgerView: View {
                     )
             }
             .listSectionSpacing(Gap.group)
-            ForEach(sections) { section in
-                Section {
-                    ForEach(section.items) { item in
-                        row(item)
-                            .moveActions(item, in: section, model: model)
-                    }
-                    // 按住一筆可以拖到同一天的別的位置（多米 2026-12-15）。只在同一天裡換，不會拖到別天。
-                    .onMove { source, destination in
-                        model.move(in: section.day, from: source, to: destination)
-                    }
-                } header: {
-                    DayHeader(section: section)
+            ForEach(items) { item in
+                switch item {
+                case .section(let section): daySection(section)
+                case .quiet(let quiet): quietSection(quiet)
                 }
             }
         }
         .ledgerList()
         .contentMargins(.top, 0, for: .scrollContent)
-        .animation(reduceMotion ? Motion.changeReduced : Motion.change, value: sections)
+        .animation(reduceMotion ? Motion.changeReduced : Motion.change, value: items)
+    }
+
+    private func daySection(_ section: DaySection) -> some View {
+        Section {
+            ForEach(section.items) { item in
+                row(item)
+                    .moveActions(item, in: section, model: model)
+            }
+            // 按住一筆可以拖到同一天的別的位置（多米 2026-12-15）。只在同一天裡換，不會拖到別天。
+            .onMove { source, destination in
+                model.move(in: section.day, from: source, to: destination)
+            }
+        } header: {
+            DayHeader(section: section)
+        }
+    }
+
+    /// 沒有帳的一天，虛線框自己畫，不要清單的白底。
+    private func quietSection(_ quiet: MuseumQuietDay) -> some View {
+        Section {
+            LedgerQuietRow(quiet: quiet)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
     }
 
     /// 明細的一列：點了改，左滑刪除。

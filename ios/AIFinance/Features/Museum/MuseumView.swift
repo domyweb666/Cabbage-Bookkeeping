@@ -145,7 +145,7 @@ struct MuseumView: View {
 
     @ViewBuilder
     private func stage(_ state: MuseumState, size: CGSize, safe: EdgeInsets) -> some View {
-        let tags = MuseumSiteTag.all(in: hall, state: state, guest: model.museumGuest, mode: mode)
+        let tags = MuseumSiteTag.all(in: hall, state: state, mode: mode)
         if MuseumScene.isAvailable {
             MuseumStage(
                 state: state, spots: MuseumScene.spots(state), aim: aim(size, safe), tags: tags,
@@ -186,7 +186,7 @@ struct MuseumView: View {
         VStack(spacing: Gap.group) {
             dock(state)
                 .overlay(alignment: .top) { awayTickets }
-            // 選招牌、搬家到一半不能換頁。
+            // 搬家到一半不能換頁。
             RootTabBar(
                 tab: .museum, showsMuseum: true, onPick: { target in afterPanel { onTab(target) } },
                 onEntry: { afterPanel(onEntry) }
@@ -203,7 +203,7 @@ struct MuseumView: View {
     @ViewBuilder
     private func dock(_ state: MuseumState) -> some View {
         if let mode {
-            MuseumDockCard { MuseumModeDock(mode: mode, guest: model.museumGuest) { self.mode = nil } }
+            MuseumDockCard { MuseumModeDock(mode: mode) { self.mode = nil } }
         } else if hall >= state.halls {
             MuseumDockCard { MuseumOpenCard(state: state, onOpen: openHall) }
         } else {
@@ -299,6 +299,8 @@ struct MuseumView: View {
                 state: state, site: site, onBuild: { kind, fills in build(kind, at: site, fills: fills) },
                 onClose: closePanel
             )
+            // 換一個缸位就重來，選過的「用自選材料補」不會帶過去。
+            .id(site)
         case .tank(let site):
             MuseumTankSheet(
                 state: state, site: site, met: Set(SmallFishDex.shared.met.map { "s\($0)" }), actions: actions(site)

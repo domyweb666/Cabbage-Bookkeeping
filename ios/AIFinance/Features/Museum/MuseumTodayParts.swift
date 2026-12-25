@@ -38,6 +38,12 @@ struct MuseumTodayHead: View {
         return current.credited
     }
 
+    /// 按過「今天沒花錢」。之後又記了帳，今天也不會再發材料，三格不能變回還沒拿。
+    private var tookNoSpend: Bool {
+        guard let current = state.today, current.day == today else { return false }
+        return current.noSpend
+    }
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Gap.group) {
@@ -68,7 +74,7 @@ struct MuseumTodayHead: View {
 
     @ViewBuilder
     private func slots(fills: Bool) -> some View {
-        if noSpend == .done {
+        if tookNoSpend {
             noSpendSlot
         } else {
             HStack(spacing: Gap.item) {

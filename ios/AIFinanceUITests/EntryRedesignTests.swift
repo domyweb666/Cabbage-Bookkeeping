@@ -348,15 +348,9 @@ final class EntryRedesignTests: XCTestCase {
         XCTAssertTrue(any("dayLookupEmpty").exists, "這天沒有紀錄那句照舊")
         shot("133-查某一天-記在這天")
 
-        // 點月曆上的 24 號（標籤依語系不同，找含「24」的那顆）。找不到就記在今天，流程一樣驗得到。
+        // 點月曆上的 24 號。找不到就記在今天，流程一樣驗得到。
         var pickedYesterday = false
-        // 明細總額卡和預算鈕的字裡也可能有「24」（預算 NT$24,000），它們在視窗後面點不到，所以排除掉。
-        let day24 = app.buttons.matching(
-            NSPredicate(
-                format: "label CONTAINS %@ AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)",
-                "24", "本月支出", "預算"
-            )
-        ).firstMatch
+        let day24 = app.buttons["dayLookupDay_24"]
         if day24.waitForExistence(timeout: 5), day24.isHittable {
             day24.tap()
             pickedYesterday = wait("dayLookupHeader", contains: "昨天", timeout: 5)

@@ -4,14 +4,34 @@ import SwiftUI
 // 帳本每天那一段的零件：一天的標題、一筆紀錄的列、分類色塊、提示條。從 LedgerView.swift 搬出來的，內容沒變。
 
 /// 一天的標題：日期粗、星期灰，右邊是小計。只有一筆的時候小計跟那筆一樣，不重複寫。
+/// 水族館開著時，小計移到日期旁邊，右邊換成那天拿到的材料和門票；共用帳本那天都是別人記的，寫一句沒有材料。
 struct DayHeader: View {
     @Environment(LedgerModel.self) private var model
 
     let section: DaySection
 
+    /// 設定頁一關水族館，標題要跟著變。
+    @AppStorage(GameLayer.storageKey) private var aquariumOn = true
+
     var body: some View {
         let label = model.days.sectionLabel(for: section.day, today: model.today)
-        // 字放大到一排放不下時，小計換到下一排。
+        let extra = MuseumLayer.shows(aquariumOn) ? model.ledgerDayExtra(section) : .nothing
+        Group {
+            if extra == .nothing {
+                plain(label)
+            } else {
+                marked(label, extra)
+            }
+        }
+        .textCase(nil)
+        .listRowInsets(EdgeInsets(top: 0, leading: Gap.cardPad, bottom: Gap.item, trailing: Gap.cardPad))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("ledgerDay_\(section.day)")
+    }
+
+    /// 字放大到一排放不下時，小計換到下一排。
+    private func plain(_ label: (title: String, detail: String)) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: Gap.item) {
                 date(label)
@@ -24,10 +44,44 @@ struct DayHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .textCase(nil)
-        .listRowInsets(EdgeInsets(top: 0, leading: Gap.cardPad, bottom: Gap.item, trailing: Gap.cardPad))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// 一排放不下時，材料先換到下一排，再不行小計也換。
+    private func marked(_ label: (title: String, detail: String), _ extra: LedgerDayExtra) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Gap.item) {
+                date(label)
+                totals
+                Spacer(minLength: Gap.item)
+                extraView(extra)
+            }
+            VStack(alignment: .leading, spacing: Gap.tight) {
+                HStack(alignment: .firstTextBaseline, spacing: Gap.item) {
+                    date(label)
+                    Spacer(minLength: Gap.item)
+                    totals
+                }
+                extraView(extra)
+            }
+            VStack(alignment: .leading, spacing: Gap.tight) {
+                date(label)
+                totals
+                extraView(extra)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func extraView(_ extra: LedgerDayExtra) -> some View {
+        switch extra {
+        case .nothing: EmptyView()
+        case .marks(let log): LedgerDayMarks(log: log)
+        case .note(let text):
+            Text(text)
+                .font(Typo.footnote.font)
+                .foregroundStyle(Theme.secondaryText)
+        }
     }
 
     private func date(_ label: (title: String, detail: String)) -> some View {

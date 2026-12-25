@@ -8,7 +8,7 @@ struct LedgerTarget: Identifiable {
     var id: String { ledger?.id.uuidString ?? "new" }
 }
 
-/// 設定 › 帳本（K7）：一本一列，寫這個月花多少，打勾的是現在這本。
+/// 設定 › 帳本（K7），帳本頁的換帳本（LedgerSwitchSheet）也是這一份：一本一列，寫這個月花多少，打勾的是現在這本。
 /// 點一下換過去；左滑或按住可以改名字、刪除（最後一本不能刪）；最下面新增帳本。
 struct LedgerListView: View {
     @Environment(LedgerModel.self) private var model
@@ -18,6 +18,15 @@ struct LedgerListView: View {
     @State private var deleting: Ledger?
     /// 打開哪一本的「一起記」。
     @State private var sharing: Ledger?
+
+    private let title: String
+    /// 點了一本之後做什麼。換帳本的視窗要收起來，設定裡的清單留著。
+    private let onPick: () -> Void
+
+    init(title: String = Words.Ledgers.title, onPick: @escaping () -> Void = {}) {
+        self.title = title
+        self.onPick = onPick
+    }
 
     private var shared: SharedLedgers { .shared }
 
@@ -32,9 +41,12 @@ struct LedgerListView: View {
                             row(ledger)
                         }
                     } footer: {
-                        Text(model.hasManyLedgers ? Words.Ledgers.listHint : Words.Ledgers.note)
-                            .font(Typo.footnote.font)
-                            .foregroundStyle(Theme.secondaryText)
+                        VStack(alignment: .leading, spacing: Gap.tight) {
+                            Text(model.hasManyLedgers ? Words.Ledgers.listHint : Words.Ledgers.note)
+                            if MuseumLayer.isOn, SharedLedgers.isOffered { Text(Words.LedgerDay.sharedNote) }
+                        }
+                        .font(Typo.footnote.font)
+                        .foregroundStyle(Theme.secondaryText)
                     }
                 }
                 .ledgerList()
@@ -44,7 +56,7 @@ struct LedgerListView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
-        .navigationTitle(Words.Ledgers.title)
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .sheet(item: $target) { LedgerEditView(ledger: $0.ledger) }
@@ -111,9 +123,10 @@ struct LedgerListView: View {
         let isCurrent = ledger.id == model.currentLedgerId
         return Button {
             model.switchLedger(to: ledger.id)
+            onPick()
         } label: {
             HStack(spacing: Gap.group) {
-                Image(systemName: "book.closed.fill")
+                Image(systemName: ledger.symbol)
                     .font(Typo.body.font)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .foregroundStyle(Theme.onTint)

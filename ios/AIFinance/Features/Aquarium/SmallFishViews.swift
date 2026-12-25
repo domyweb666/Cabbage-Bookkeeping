@@ -321,7 +321,7 @@ private let smallFishPollNanoseconds: UInt64 = 400_000_000
 /// 小卡什麼時候出來。排隊的方法跟成就橫幅同一套：
 /// - 有視窗開著（記一筆、對帳、預算、新功能頁、確認框）就等它收了才出，不疊在別人上面。
 ///   連續記帳時視窗一直開著，就等到回主畫面才出。
-/// - 成就橫幅正要出來、或還掛在上面，就等它收了才出。
+/// - 成就橫幅正要出來、或還掛在上面，就等它收了才出。剛拿到的材料還在飛，也等它飛完。
 /// - 小卡自己是系統的視窗：它開著的時候，自動彈的記一筆、成就橫幅、新功能頁看到有視窗開著，自己會等或不開。
 private struct SmallFishHost<Content: View>: View {
     let content: Content
@@ -336,6 +336,8 @@ private struct SmallFishHost<Content: View>: View {
 
     var body: some View {
         content
+            // 剛拿到的材料飛進資源列（ResourceBar.swift）。
+            .overlay { MuseumDropLayer() }
             .onAppear {
                 dex.start(model)
             }
@@ -375,7 +377,7 @@ private struct SmallFishHost<Content: View>: View {
         repeat {
             try? await Task.sleep(nanoseconds: smallFishPollNanoseconds)
             if Task.isCancelled { return }
-        } while Self.hasPresentedScreen || bannerIsBusy
+        } while Self.hasPresentedScreen || bannerIsBusy || MuseumDrop.shared.isBusy
         // 等的時候水族館被關掉了就不跳（圖鑑照樣記著）。
         guard let news = dex.takePending(), GameLayer.isOn else { return }
         shown = SmallFishMeet(number: news.number, isRare: news.isRare)

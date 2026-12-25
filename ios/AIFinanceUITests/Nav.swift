@@ -17,7 +17,7 @@ extension XCUIApplication {
     private static let closers = [
         "savingsDone", "categoriesDone", "budgetCancel", "entryCancel", "reconcileClose", "reconcileCancel",
         "museum-dex-close", "museum-tank-close", "museum-build-close", "museum-star-close",
-        "museum-look-back",
+        "museum-look-back", "ledgerSwitchDone", "dayLookupDone",
     ]
 
     /// 退回根頁：推進去的頁按返回、開著的視窗關掉，一層一層來。

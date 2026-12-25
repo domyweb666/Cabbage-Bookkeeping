@@ -107,9 +107,15 @@ final class LedgersSavingsTests: XCTestCase {
         XCTAssertTrue(wait("toastText", contains: "記好了"))
     }
 
-    /// 選單裡的一本（標題開頭是帳本名，後面可能接這個月的金額）。
-    private func menuItem(_ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    /// 點月份右邊那顆，等換帳本的視窗出來。CI 偶爾吃掉第一下，沒反應再點。
+    private func openSwitcher() {
+        let chip = app.buttons["ledgerChip"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 30))
+        for _ in 0..<3 {
+            if chip.exists, chip.isHittable { chip.tap() }
+            if app.buttons["ledgerSwitchDone"].waitForExistence(timeout: 10) { return }
+        }
+        XCTFail("換帳本的視窗沒有出來")
     }
 
     private func openLedgers() {
@@ -138,12 +144,12 @@ final class LedgersSavingsTests: XCTestCase {
 
     // MARK: - 多帳本
 
-    /// 只有一本時明細頁跟以前一樣；新增第二本、換過去、記的只在那本；換回來看不到。
+    /// 新增第二本、換過去、記的只在那本；換回來看不到。
     func testSecondLedgerKeepsItsOwnRecords() {
         launch()
         record(["1", "8", "8"], category: "飲食")
         XCTAssertTrue(row("飲食", "NT$188").waitForExistence(timeout: 30))
-        XCTAssertFalse(app.buttons["ledgerChip"].exists, "只有一本時不出現換帳本")
+        XCTAssertTrue(wait("ledgerChip", contains: "我的帳本"), "只有一本時也在，寫現在是哪一本")
         XCTAssertFalse(any("savingsBar").exists, "沒在存錢時沒有那一條")
 
         openLedgers()
@@ -165,11 +171,12 @@ final class LedgersSavingsTests: XCTestCase {
         XCTAssertTrue(wait("monthTotal", contains: "NT$500"))
         XCTAssertFalse(row("飲食", "NT$188").exists, "別本的紀錄不出現")
 
-        app.buttons["ledgerChip"].tap()
-        let main = menuItem("我的帳本")
+        openSwitcher()
+        let main = any("ledgerRow_我的帳本")
         XCTAssertTrue(main.waitForExistence(timeout: 10))
-        settledShot("84-帳本選單")
+        settledShot("84-換帳本")
         main.tap()
+        XCTAssertTrue(disappears(app.buttons["ledgerSwitchDone"]), "點一本就收起來")
         XCTAssertTrue(wait("ledgerChip", contains: "我的帳本"))
         XCTAssertTrue(row("飲食", "NT$188").waitForExistence(timeout: 30))
         XCTAssertTrue(wait("monthTotal", contains: "NT$188"))
@@ -223,10 +230,9 @@ final class LedgersSavingsTests: XCTestCase {
         addLedger("工作室")
         shot("89-深色-帳本清單")
         showLedger()
-        XCTAssertTrue(app.buttons["ledgerChip"].waitForExistence(timeout: 30))
-        app.buttons["ledgerChip"].tap()
-        XCTAssertTrue(menuItem("我的帳本").waitForExistence(timeout: 10))
-        settledShot("90-深色-帳本選單")
+        openSwitcher()
+        XCTAssertTrue(any("ledgerRow_我的帳本").waitForExistence(timeout: 10))
+        settledShot("90-深色-換帳本")
     }
 
     func testLedgersInLargeText() {

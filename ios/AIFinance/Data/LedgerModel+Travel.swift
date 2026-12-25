@@ -44,11 +44,6 @@ extension LedgerModel {
         return Words.Trip.monthSpent(local, twd: money.twd(spent))
     }
 
-    /// 換帳本的選單上每本右邊的金額。選單很窄，只寫這一本自己的錢。
-    func monthSpentShort(_ ledger: Ledger) -> String {
-        moneyText(monthExpense(of: ledger.id), of: ledger.id)
-    }
-
     /// 主畫面總額卡下面那幾個數字。不是旅行帳本就是 nil。
     var travelFigures: TravelFigures? {
         guard let money = travel else { return nil }

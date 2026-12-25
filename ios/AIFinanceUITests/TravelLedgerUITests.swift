@@ -144,9 +144,9 @@ final class TravelLedgerUITests: XCTestCase {
 
         // 換回「我的帳本」：金額前面變回 NT$，旅行那一塊不見。
         app.buttons["ledgerChip"].tap()
-        let main = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "我的帳本")).firstMatch
+        let main = any("ledgerRow_我的帳本")
         XCTAssertTrue(main.waitForExistence(timeout: 30))
-        shot("525-換帳本選單-兩種錢")
+        shot("525-換帳本-兩種錢")
         main.tap()
         XCTAssertTrue(disappears(any("travelWhole")), "一般的帳本沒有約合台幣那一塊")
         typeEntry(["1", "8", "8"], category: "飲食")

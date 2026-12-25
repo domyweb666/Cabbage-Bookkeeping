@@ -3,16 +3,23 @@ import SwiftUI
 import UIKit
 
 // 全 app 同一條資源列：門票、海藻、礁石、珊瑚、貝殼、自選材料，順序固定。館和帳本的最上面都是它。
-// 下面另外放著剛拿到的材料掉進來要用的動畫零件（原本在帳本的水族館卡片上），還沒接上。
+// 記完一筆、視窗收了，剛拿到的材料從畫面中間飛進對應那一格：時間在 ResourceBar 算，
+// 圖示畫在最外層（MuseumDropLayer，掛在 smallFishHost），才不會被帳本的清單蓋到。
 
 struct ResourceBar: View {
+    @Environment(LedgerModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let state: MuseumState
     /// 剛收門票：數字等票飛到了才跳。帳本上沒有票在飛，一律 false。
     var isCollecting = false
     /// 門票圖示在館那一頁的位置，門票要飛過去。帳本不用給。
     var onTicketPoint: ((CGPoint) -> Void)?
+
+    /// 已經飛完的那一則提示。沒飛完之前，那幾格的數字先扣著。
+    @State private var landed: Toast.ID?
+    @State private var bumping: Set<MuseumKind?> = []
 
     /// 四種材料，最後一個 nil 是自選。
     private static let kinds: [MuseumKind?] = MuseumKind.allCases.map { Optional($0) } + [nil]
@@ -34,6 +41,7 @@ struct ResourceBar: View {
         .frame(minHeight: Metric.touch)
         .modifier(MuseumLifted(fill: Theme.card, shape: .rect(cornerRadius: Metric.touch / 2)))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .task(id: gainToast) { await dropGains() }
     }
 
     private var oneRow: some View {
@@ -79,20 +87,82 @@ struct ResourceBar: View {
     }
 
     private func material(_ kind: MuseumKind?) -> some View {
-        let count = kind.map { state.mats[$0] } ?? state.free
+        let held = kind.map { state.mats[$0] } ?? state.free
+        let coming = arriving.reduce(0) { $0 + ($1.kind == kind ? $1.count : 0) }
+        let count = max(0, held - coming)
         return HStack(spacing: Gap.tight) {
             MuseumMaterialIcon(kind, size: Theme.Part.hallIcon)
                 .opacity(count == 0 ? Theme.Part.resourceEmpty : 1)
+                .onGeometryChange(for: CGPoint.self) { proxy in
+                    let frame = proxy.frame(in: .global)
+                    return CGPoint(x: frame.midX, y: frame.midY)
+                } action: { point in
+                    MuseumDrop.shared.targets[kind] = point
+                }
             Text(Money.grouped(count))
                 .font(Typo.headline.font.weight(count == 0 ? .medium : .semibold).monospacedDigit())
                 .foregroundStyle(count == 0 ? Theme.secondaryText : Theme.primaryText)
                 .lineLimit(1)
                 .fixedSize()
+                .contentTransition(reduceMotion ? .opacity : .identity)
         }
         .frame(minHeight: Metric.buttonCompact)
+        .scaleEffect(bumping.contains(kind) ? Motion.museumBumpScale : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.MuseumHall.amount(Words.Museum.material(kind), count))
+        // 讀屏念真的份數，不等動畫。
+        .accessibilityLabel(Words.MuseumHall.amount(Words.Museum.material(kind), held))
         .accessibilityIdentifier("museum-mat-\(kind?.rawValue ?? "any")")
+    }
+
+    // MARK: 材料飛進來
+
+    /// 畫面測試（資料放記憶體、或帶 -wipeStore）不動，數字直接是新的。
+    private static let isStill = AppConfig.current.inMemory || AppConfig.current.wipe
+
+    /// 有拿到材料的那一則提示。
+    private var gainToast: Toast.ID? {
+        guard let toast = model.toast, !toast.gains.isEmpty else { return nil }
+        return toast.id
+    }
+
+    /// 還沒飛進來的材料。換分頁會換一條新的資源列，所以也看 MuseumDrop 記的，同一則不飛第二次。
+    private var arriving: [MuseumGain] {
+        guard !Self.isStill, let toast = model.toast, toast.id != landed, toast.id != MuseumDrop.shared.landed
+        else { return [] }
+        return toast.gains
+    }
+
+    /// 等記一筆的視窗收完才飛。連續記帳時視窗一直開著，提示換成下一則這裡就重來，收掉之後只飛最後那一則；
+    /// 提示時間到了就不飛，數字直接是新的。減少動態時不飛，數字淡入淡出換成新的。
+    private func dropGains() async {
+        let gains = arriving
+        guard let id = gainToast, !gains.isEmpty else { return }
+        let drop = MuseumDrop.shared
+        drop.begin(id, reduceMotion ? [] : gains)
+        defer { drop.end(id) }
+        repeat {
+            guard await pause(Motion.afterSheet) else { return }
+        } while MuseumScreens.hasPresented
+        if !reduceMotion {
+            withAnimation(Motion.museumPop) { drop.phase = .above }
+            guard await pause(Motion.museumPopStay) else { return }
+            withAnimation(Motion.museumFall) { drop.phase = .landed }
+            guard await pause(Motion.museumPopStay) else { return }
+        }
+        drop.landed = id
+        drop.end(id)
+        withAnimation(reduceMotion ? Motion.changeReduced : Motion.museumBump) {
+            landed = id
+            if !reduceMotion { bumping = Set(gains.map(\.kind)) }
+        }
+        _ = await pause(Motion.museumPopStay / 2)
+        withAnimation(Motion.change) { bumping = [] }
+    }
+
+    /// 等一下。中途被取消（換了一則提示、離開這一頁）回 false。
+    private func pause(_ seconds: Double) async -> Bool {
+        try? await Task.sleep(for: .seconds(seconds))
+        return !Task.isCancelled
     }
 }
 
@@ -132,7 +202,7 @@ enum MuseumScreens {
 }
 
 extension Motion {
-    /// 剛拿到的材料：先在畫面中間冒出來，再掉進資源列，那一格彈一下。減少動態時整段不做，數字直接是新的。
+    /// 剛拿到的材料：先在畫面中間冒出來，再掉進資源列，那一格彈一下。減少動態時不飛，數字淡入淡出。
     static let museumPop = Animation.snappy(duration: 0.25)
     static let museumFall = Animation.easeIn(duration: 0.35)
     static let museumBump = Animation.easeOut(duration: 0.15)
@@ -146,4 +216,73 @@ extension Motion {
 /// 剛拿到的材料掉到哪了：還沒冒出來、在畫面中間、進資源列。
 enum MuseumCardDrop {
     case hidden, above, landed
+}
+
+/// 正在飛的材料。資源列管時間、記下每一格在哪；MuseumDropLayer 照著畫。
+@MainActor
+@Observable
+final class MuseumDrop {
+    static let shared = MuseumDrop()
+
+    /// 一份材料一個圖示。
+    private(set) var pieces: [MuseumKind?] = []
+    var phase = MuseumCardDrop.hidden
+    /// 每種材料那一格在整個畫面上的位置。
+    @ObservationIgnored var targets: [MuseumKind?: CGPoint] = [:]
+    /// 已經飛完的那一則提示。
+    @ObservationIgnored var landed: Toast.ID?
+    @ObservationIgnored private var active: Toast.ID?
+
+    private init() {}
+
+    /// 等著飛、或正在飛。小魚卡等它飛完才出。
+    var isBusy: Bool { active != nil }
+
+    func begin(_ id: Toast.ID, _ gains: [MuseumGain]) {
+        active = id
+        phase = .hidden
+        pieces = gains.flatMap { Array(repeating: $0.kind, count: $0.count) }
+    }
+
+    /// 換了下一則之後，前一則才收尾的話不動。
+    func end(_ id: Toast.ID) {
+        guard active == id else { return }
+        active = nil
+        pieces = []
+        phase = .hidden
+    }
+}
+
+/// 飛的那幾個圖示，蓋在整個畫面上。平常什麼都沒有。
+struct MuseumDropLayer: View {
+    private var drop: MuseumDrop { .shared }
+
+    var body: some View {
+        let pieces = drop.pieces
+        if !pieces.isEmpty {
+            GeometryReader { proxy in
+                let area = proxy.frame(in: .global)
+                ForEach(Array(pieces.enumerated()), id: \.offset) { index, kind in
+                    MuseumMaterialIcon(kind, size: Theme.Part.hallIcon)
+                        .scaleEffect(drop.phase == .landed ? 1 : Motion.museumPopScale)
+                        .opacity(drop.phase == .hidden ? 0 : 1)
+                        .position(place(index, of: pieces, in: area))
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// 先在畫面中間，好幾份就左右排開；再到自己那一格。
+    private func place(_ index: Int, of pieces: [MuseumKind?], in area: CGRect) -> CGPoint {
+        if drop.phase == .landed, let target = drop.targets[pieces[index]] {
+            return CGPoint(x: target.x - area.minX, y: target.y - area.minY)
+        }
+        let middle = CGFloat(pieces.count - 1) / 2
+        return CGPoint(
+            x: area.width / 2 + (CGFloat(index) - middle) * Motion.museumPopSpread, y: area.height / 2
+        )
+    }
 }

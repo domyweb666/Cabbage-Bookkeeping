@@ -15,18 +15,51 @@ extension Theme {
     static let entryShadow = DomyShadow(y: 8, radius: 10, opacity: 0.28)
 }
 
-/// 帳本最上面一條：左邊月份（點了查某一天）、右邊分析和設定。
+/// 帳本最上面一條：左邊月份（點了查某一天）和現在是哪一本帳、右邊月曆、分析和設定。
+/// 帳本名字長、字放大時一排放不下，帳本那顆換到下一排。
 struct HomeTopBar: View {
     @Environment(LedgerModel.self) private var model
 
     let onMonth: () -> Void
+    let onLedger: () -> Void
     let onAnalysis: () -> Void
     let onSettings: () -> Void
 
     var body: some View {
-        HStack(spacing: Gap.item) {
-            monthButton
-            Spacer(minLength: 0)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Gap.tight) {
+                monthButton
+                ledgerChip
+                Spacer(minLength: 0)
+                icons
+            }
+            VStack(alignment: .leading, spacing: Gap.tight) {
+                HStack(spacing: Gap.tight) {
+                    monthButton
+                    Spacer(minLength: 0)
+                    icons
+                }
+                ledgerChip
+                    .padding(.leading, Gap.item)
+            }
+        }
+        .padding(.horizontal, Gap.group)
+        .frame(minHeight: Metric.touch)
+    }
+
+    /// 資料讀不出來時不能換。
+    @ViewBuilder
+    private var ledgerChip: some View {
+        if !model.loadFailed { LedgerChip(action: onLedger) }
+    }
+
+    private var icons: some View {
+        HStack(spacing: Gap.tight) {
+            iconButton(
+                "calendar", label: Words.LedgerDay.calendar, hint: Words.DayLookup.openHint, id: "calendarButton",
+                action: onMonth
+            )
+            .disabled(model.loadFailed)
             iconButton("chart.bar", label: Words.Analysis.title, hint: Words.Home.analysisHint, id: "analysisButton") {
                 onAnalysis()
             }
@@ -34,8 +67,6 @@ struct HomeTopBar: View {
                 onSettings()
             }
         }
-        .padding(.horizontal, Gap.group)
-        .frame(minHeight: Metric.touch)
     }
 
     /// 點一下跳月曆，查某一天花了多少。旁邊的小箭頭讓人看得出點得下去。

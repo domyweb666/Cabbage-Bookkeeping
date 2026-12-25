@@ -63,45 +63,86 @@ struct SavingsEditTarget: Identifiable {
     var id: String { goal?.id.uuidString ?? (adds ? "add" : "new") }
 }
 
+extension Theme.Part {
+    /// 存錢那一條右邊、存錢卡上的魚。
+    static let savingsFish: CGFloat = 64
+    /// 還沒開始存的那一列，矮一點。
+    static let savingsFishSmall: CGFloat = 44
+}
+
 /// 記帳頁那一條（K11）：哪天前存到多少、還差多少，下面一條細的進度。點了打開存錢那一頁。
+/// 水族館開著時改寫「存到就送皇帶魚」，右邊畫那條魚，哪天前存到多少移到進度下面。
 struct SavingsBar: View {
     @Environment(LedgerModel.self) private var model
 
     let progress: SavingsProgress
     let action: () -> Void
 
+    /// 設定頁一關水族館，魚要跟著不見。
+    @AppStorage(GameLayer.storageKey) private var aquariumOn = true
+
+    /// 會送哪一條魚。存到了、過了那天就不說。
+    private var gift: String? {
+        guard MuseumLayer.shows(aquariumOn), !progress.isReached, !progress.isOver(today: model.today) else { return nil }
+        return model.savingsGift(for: model.savingsGoal)
+    }
+
     var body: some View {
+        let gift = self.gift
         Button(action: action) {
-            VStack(alignment: .leading, spacing: Gap.item) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Gap.item) {
-                        title
-                        Spacer(minLength: Gap.item)
-                        amount
-                    }
-                    VStack(alignment: .leading, spacing: Gap.tight) {
-                        title
-                        amount
-                    }
-                }
-                ProgressView(value: progress.fraction)
-                    .tint(Theme.primaryText)
+            HStack(spacing: Gap.group) {
+                bar(gift)
+                if let gift { MuseumFishImage(gift, size: Theme.Part.savingsFish) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.row)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(SavingsText.spoken(progress, today: model.today))
+        .accessibilityLabel(
+            [SavingsText.spoken(progress, today: model.today), gift.map { Words.LedgerDay.gift($0) }]
+                .compactMap { $0 }.joined(separator: "，")
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("savingsBar")
     }
 
-    private var title: some View {
-        Label(SavingsText.barTitle(progress), systemImage: "banknote")
-            .font(Typo.subheadline.font)
-            .foregroundStyle(Theme.secondaryText)
-            .lineLimit(1)
+    private func bar(_ gift: String?) -> some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Gap.item) {
+                    title(gift)
+                    Spacer(minLength: Gap.item)
+                    amount
+                }
+                VStack(alignment: .leading, spacing: Gap.tight) {
+                    title(gift)
+                    amount
+                }
+            }
+            ProgressView(value: progress.fraction)
+                .tint(gift == nil ? Theme.primaryText : Theme.accent)
+            if gift != nil {
+                Text(SavingsText.barTitle(progress))
+                    .font(Typo.footnote.font.monospacedDigit())
+                    .foregroundStyle(Theme.secondaryText)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func title(_ gift: String?) -> some View {
+        if let gift {
+            Text(Words.LedgerDay.gift(gift))
+                .font(Typo.subheadline.font.weight(.semibold))
+                .foregroundStyle(Theme.primaryText)
+                .lineLimit(1)
+        } else {
+            Label(SavingsText.barTitle(progress), systemImage: "banknote")
+                .font(Typo.subheadline.font)
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+        }
     }
 
     private var amount: some View {
@@ -114,14 +155,27 @@ struct SavingsBar: View {
 
 /// 還沒開始存錢時，帳本上的入口。點了打開存錢那一頁。
 struct SavingsEntryRow: View {
+    @Environment(LedgerModel.self) private var model
+
     let action: () -> Void
 
+    @AppStorage(GameLayer.storageKey) private var aquariumOn = true
+
     var body: some View {
+        let gift = MuseumLayer.shows(aquariumOn) ? model.savingsGift(for: nil) : nil
         Button(action: action) {
             HStack(spacing: Gap.item) {
-                Label(Words.Saving.title, systemImage: "banknote")
-                    .foregroundStyle(Theme.primaryText)
+                VStack(alignment: .leading, spacing: Gap.tight) {
+                    Label(Words.Saving.title, systemImage: "banknote")
+                        .foregroundStyle(Theme.primaryText)
+                    if let gift {
+                        Text(Words.LedgerDay.gift(gift))
+                            .font(Typo.footnote.font)
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                }
                 Spacer(minLength: Gap.item)
+                if let gift { MuseumFishImage(gift, size: Theme.Part.savingsFishSmall) }
                 Image(systemName: "chevron.right")
                     .font(Typo.footnote.font)
                     .foregroundStyle(Theme.accent)
@@ -172,6 +226,7 @@ struct SavingsPage: View {
                     }
                     SavingsAddRow(count: rows.count)
                 }
+                if model.savingsGift(for: nil) != nil { SavingsGiftsCard() }
             }
             .padding(Gap.screenMargin)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,5 +235,39 @@ struct SavingsPage: View {
         .navigationTitle(Words.Saving.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+    }
+}
+
+/// 存錢那一頁最下面：存到會送的三種魚，和送了之後去哪裡放。水族館開著才有。
+private struct SavingsGiftsCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            Text(Words.LedgerDay.gifts)
+                .font(Typo.headline.font)
+                .foregroundStyle(Theme.secondaryText)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Gap.group) {
+                HStack(alignment: .top, spacing: Gap.item) {
+                    ForEach(MuseumRules.savingsFish, id: \.self) { fish in
+                        VStack(spacing: Gap.tight) {
+                            MuseumFishImage(fish, size: Theme.Part.savingsFish)
+                            Text(Words.Museum.fish(fish))
+                                .font(Typo.footnote.font)
+                                .foregroundStyle(Theme.primaryText)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                Text(Words.LedgerDay.giftsNote)
+                    .font(Typo.subheadline.font)
+                    .foregroundStyle(Theme.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("savingsGifts")
     }
 }
