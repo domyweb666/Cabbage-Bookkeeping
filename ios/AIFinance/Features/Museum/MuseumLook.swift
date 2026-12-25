@@ -13,6 +13,8 @@ struct MuseumLookCanvas: UIViewRepresentable {
     let isMoving: Bool
     /// 鏡頭跟著第幾條魚，照存檔 tank.fish 的順序。nil 是看整缸。
     let picked: Int?
+    /// 魚缸主題。原本的話畫法什麼都不改。
+    var theme = TankTheme.original
     /// 點到第幾條魚；nil 是點到空的地方。
     let onTapFish: (_ index: Int?) -> Void
 
@@ -209,7 +211,7 @@ final class MuseumLookMetalView: MTKView, UIGestureRecognizerDelegate {
             step(looking, shown)
             renderer.drawLook(
                 looking, shot: move.shot, size: bounds.size, isNight: shown.isNight, time: clock,
-                mirror: mirror, pass: pass, buffer: buffer
+                skin: shown.theme.skin, mirror: mirror, pass: pass, buffer: buffer
             )
         } else {
             renderer.drawNothing(isNight: shown.isNight, pass: pass, buffer: buffer)

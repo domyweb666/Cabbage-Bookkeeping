@@ -14,18 +14,21 @@ struct MuseumCanvas: UIViewRepresentable {
     let isNight: Bool
     /// false 就停住，變了才補畫一格。
     let isMoving: Bool
+    /// 魚缸主題。原本的話畫法什麼都不改。
+    let theme: TankTheme
     /// 點到哪個缸位，nil 是點到空地。
     let onTap: (_ site: Int?) -> Void
 
     init(
         state: MuseumState, camera: Binding<MuseumCamera>, fit: Float, isNight: Bool, isMoving: Bool,
-        onTap: @escaping (_ site: Int?) -> Void
+        theme: TankTheme = .original, onTap: @escaping (_ site: Int?) -> Void
     ) {
         self.state = state
         _camera = camera
         self.fit = fit
         self.isNight = isNight
         self.isMoving = isMoving
+        self.theme = theme
         self.onTap = onTap
     }
 
@@ -192,7 +195,7 @@ final class MuseumMetalView: MTKView {
         else { return }
         renderer.drawHall(
             world.frame(halls: halls), camera: camera, size: bounds.size, isNight: shown.isNight, time: world.clock,
-            pass: pass, buffer: buffer
+            skin: shown.theme.skin, pass: pass, buffer: buffer
         )
         buffer.present(drawable)
         buffer.commit()

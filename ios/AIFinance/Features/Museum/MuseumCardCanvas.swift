@@ -25,8 +25,10 @@ struct MuseumCardCanvas: View {
     }
 
     var body: some View {
-        GeometryReader { box in
-            let look = MuseumCardLook(state, hall: hall, isNight: isNight, size: box.size, scale: scale)
+        // 在這裡讀，主題換了這張圖才會重畫。
+        let theme = TankThemeChoice.shared.active
+        return GeometryReader { box in
+            let look = MuseumCardLook(state, hall: hall, isNight: isNight, theme: theme, size: box.size, scale: scale)
             ZStack {
                 Theme.hallSea
                 if let image {
@@ -60,10 +62,11 @@ struct MuseumCardLook: Equatable {
     let guest: MuseumGuest
     let hall: Int
     let isNight: Bool
+    let theme: TankTheme
     let size: CGSize
     let scale: CGFloat
 
-    init(_ state: MuseumState, hall: Int, isNight: Bool, size: CGSize, scale: CGFloat) {
+    init(_ state: MuseumState, hall: Int, isNight: Bool, theme: TankTheme, size: CGSize, scale: CGFloat) {
         tanks = state.sites.map { tank in
             tank.map {
                 Tank(kind: $0.kind, level: $0.level, fish: $0.fish, hasShip: $0.hasShip, decor: $0.decor)
@@ -74,6 +77,7 @@ struct MuseumCardLook: Equatable {
         guest = MuseumToday.guest(state)
         self.hall = hall
         self.isNight = isNight
+        self.theme = theme
         self.size = size
         self.scale = scale
     }
@@ -121,7 +125,7 @@ final class MuseumCardPainter {
         let halls = MuseumRenderer.halls(camera, size: look.size, count: MuseumToday.halls(state))
         renderer.drawHall(
             world.frame(halls: halls), camera: camera, size: look.size, isNight: look.isNight, time: world.clock,
-            pass: pass, buffer: buffer
+            skin: look.theme.skin, pass: pass, buffer: buffer
         )
 
         guard let copy = buffer.makeBlitCommandEncoder() else { return nil }

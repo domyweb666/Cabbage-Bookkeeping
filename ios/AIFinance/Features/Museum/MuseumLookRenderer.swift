@@ -107,6 +107,7 @@ extension MuseumRenderer {
         let shot: MuseumLookShot
         let solids: [Run]
         let clears: [Museum3DItem]
+        let skin: MuseumSkin?
         let time: Float
     }
 
@@ -118,7 +119,7 @@ extension MuseumRenderer {
 
     func drawLook(
         _ scene: MuseumLookScene, shot: MuseumLookShot, size: CGSize, isNight: Bool, time: Float,
-        mirror: MuseumLookMirror, pass: MTLRenderPassDescriptor, buffer: MTLCommandBuffer
+        skin: MuseumSkin? = nil, mirror: MuseumLookMirror, pass: MTLRenderPassDescriptor, buffer: MTLCommandBuffer
     ) {
         let look = isNight ? model.nightShow : model.dayShow
         guard let water = model.water[scene.kind], model.stages.indices.contains(scene.level) else {
@@ -127,6 +128,7 @@ extension MuseumRenderer {
         }
         let light = Self.lamp(scene.size)
         var show = Self.show(look, water, scene.size, shot)
+        skin?.light(&show, isNight: isNight)
         let items = scene.tank.lookItems()
         let solids = items.filter { !$0.part.isClear }
         let stage = model.stages[scene.level]
@@ -140,12 +142,12 @@ extension MuseumRenderer {
         castShadows(casts, frame: frame, bones: nil, buffer: buffer)
 
         let props = [
-            prop(stage.stand, color: look.stand, rough: 1, vertex: "museumVertex", fragment: "lookLit"),
-            prop(stage.trim, color: look.trim, rough: 0.8, vertex: "museumVertex", fragment: "lookLit"),
+            prop(stage.stand, color: skin?.stand ?? look.stand, rough: 1, vertex: "museumVertex", fragment: "lookLit"),
+            prop(stage.trim, color: skin?.trim ?? look.trim, rough: 0.8, vertex: "museumVertex", fragment: "lookLit"),
         ]
         let set = LookSet(
-            scene: scene, shot: shot, solids: lookRuns(solids, scene.kind, look) + props,
-            clears: items.filter(\.part.isClear), time: time
+            scene: scene, shot: shot, solids: lookRuns(solids, scene.kind, look, skin) + props,
+            clears: items.filter(\.part.isClear), skin: skin, time: time
         )
         drawMirror(set, frame: frame, show: show, top: look.top, size: size, mirror: mirror, buffer: buffer)
 
@@ -159,7 +161,9 @@ extension MuseumRenderer {
             encode(Pipe(vertex: "lookRoomVertex", fragment: "lookRoom"), points: 288, items: [Self.blank], encoder)
         }
         useSolid(encoder)
-        let strip = prop(stage.strip, color: water.strip, rough: 1, vertex: "museumVertex", fragment: "lookFlat")
+        let strip = prop(
+            stage.strip, color: skin?.strip ?? water.strip, rough: 1, vertex: "museumVertex", fragment: "lookFlat"
+        )
         encode(set.solids + [strip], encoder)
         if let picture = mirror.picture {
             encoder.setFragmentTexture(picture, index: MuseumSlot.picture)
@@ -216,7 +220,8 @@ extension MuseumRenderer {
         func draw(_ orders: ClosedRange<Int>) {
             let list = sorted.filter { orders.contains($0.item.part.order) }.map(\.item)
             encode(
-                clearRuns(list, pipe: { lookPipe($0) }, make: { fill($0, color: $0.part.day) }), encoder
+                clearRuns(list, pipe: { lookPipe($0) }, make: { dressed(fill($0, color: $0.part.day), $0, set.skin) }),
+                encoder
             )
         }
         let size = set.scene.size
@@ -284,7 +289,9 @@ extension MuseumRenderer {
     }
 
     /// 缸裡不透明的。岩壁換成看魚用的顏色，跟水拉開。
-    private func lookRuns(_ items: [Museum3DItem], _ kind: MuseumKind, _ look: Museum3DModel.Show) -> [Run] {
+    private func lookRuns(
+        _ items: [Museum3DItem], _ kind: MuseumKind, _ look: Museum3DModel.Show, _ skin: MuseumSkin?
+    ) -> [Run] {
         solidRuns(items, pipe: { lookPipe($0) }, make: { item in
             var made = fill(item, color: item.part.day)
             if item.part.role == .cliff, let stone = look.cliff[kind] {
@@ -292,7 +299,7 @@ extension MuseumRenderer {
                 made.a.w = 1
                 made.fin.w = 1
             }
-            return made
+            return dressed(made, item, skin)
         })
     }
 

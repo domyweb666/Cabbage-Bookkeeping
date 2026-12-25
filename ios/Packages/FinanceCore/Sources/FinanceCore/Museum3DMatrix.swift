@@ -91,6 +91,8 @@ public struct Museum3DItem: Sendable {
     public var tip = SIMD4<Float>(0, 0, 0, 0)
     /// 人的六塊骨頭從第幾個開始。不是人是 -1。
     public var bones = -1
+    /// 缸和缸裡的東西（造景、魚）。魚缸主題只換這些，館的其他地方不動。
+    public var inTank = false
 
     init(_ part: Museum3DModel.Part, at place: Museum3DMatrix) {
         self.part = part

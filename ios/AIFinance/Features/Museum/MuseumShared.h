@@ -29,7 +29,7 @@ struct MuseumFrame {
     float4 foam;
 };
 
-/// 192 位元組。
+/// 208 位元組。
 struct MuseumItem {
     float4x4 model;
     float4 color;           // rgb 乘上去的顏色，w 透明度
@@ -40,6 +40,7 @@ struct MuseumItem {
     float4 fit;             // 位置還原：xyz 中心，w 一半多大
     float4 fin;             // 換色的鰭；看魚頁 w 是 1 表示不管點上的顏色
     float4 tip;             // 換色的鰭尖；看魚頁 w 是 1 表示不起霧
+    float4 glow;            // 魚缸主題：rgb 自己發多少光；w 是 1 魚換夜光配色、2 背板畫發光圓點。沒換主題整個是 0
 };
 
 struct MuseumOut {
@@ -121,6 +122,82 @@ static inline float3 bedColor(float2 uv, const device MuseumItem &item) {
         on = max(on, 1.0 - smoothstep(-soft, soft, distance(q, c) - (5.0 + float(i % 3) * 3.0)));
     }
     return mix(item.a.rgb, item.b.rgb, on) * item.color.rgb;
+}
+
+// ---------------------------------------------------------------- 魚缸主題（夜光）。item.glow 是 0 的時候，下面每一支加出來都是 0
+
+/// 兩個數字換一個 0…1 的亂數，不用 sin，每台手機算出來一樣。
+static inline float museumDice(float2 p) {
+    float3 q = fract(float3(p.x, p.y, p.x) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+static inline float museumHue(float low, float high, float t) {
+    t = t - floor(t);
+    if (t < 1.0 / 6.0) { return low + (high - low) * 6.0 * t; }
+    if (t < 0.5) { return high; }
+    if (t < 2.0 / 3.0) { return low + (high - low) * 6.0 * (2.0 / 3.0 - t); }
+    return low;
+}
+
+/// 魚的夜光配色：有顏色的地方把色相收進青到紫紅那一段、再鮮豔一點，白的黑的不動。照 three.js 的 getHSL、setHSL。
+static inline float3 museumNightFish(float3 c) {
+    float most = max(c.r, max(c.g, c.b));
+    float least = min(c.r, min(c.g, c.b));
+    float spread = most - least;
+    if (spread <= 0.0) { return c; }
+    float light = (most + least) * 0.5;
+    float rich = spread / max(light <= 0.5 ? most + least : 2.0 - most - least, 1e-4);
+    if (rich <= 0.25) { return c; }
+    float hue;
+    if (most == c.r) {
+        hue = (c.g - c.b) / spread + (c.g < c.b ? 6.0 : 0.0);
+    } else if (most == c.g) {
+        hue = (c.b - c.r) / spread + 2.0;
+    } else {
+        hue = (c.r - c.g) / spread + 4.0;
+    }
+    hue /= 6.0;
+    hue = 0.5 + 0.42 * (1.0 - abs(2.0 * hue - 1.0));
+    rich = min(1.0, rich * 1.2);
+    float high = light <= 0.5 ? light * (1.0 + rich) : light + rich - light * rich;
+    float low = 2.0 * light - high;
+    return float3(museumHue(low, high, hue + 1.0 / 3.0), museumHue(low, high, hue), museumHue(low, high, hue - 1.0 / 3.0));
+}
+
+/// 背板：下深上淺。local 是缸自己的座標。
+static inline float3 wallColor(float3 local, const device MuseumItem &item) {
+    return mix(item.a.rgb, item.b.rgb, saturate(local.y * 0.55));
+}
+
+/// 背板上發光的圓點有多亮：一格最多一顆，大小和位置每格不一樣。
+static inline float wallDots(float3 local) {
+    float2 g = local.xy * 5.5;
+    float h = museumDice(floor(g));
+    float h2 = fract(h * 91.7);
+    float2 d = fract(g) - 0.5 - float2(h2 - 0.5, h - 0.5) * 0.5;
+    return (h > 0.62 ? 1.0 : 0.0) * (1.0 - smoothstep(0.05 + 0.1 * h2, 0.1 + 0.14 * h2, length(d)));
+}
+
+/// 缸底自己發光的小點：一張圖切成 10×10 格，一格一顆，三種顏色。
+static inline float3 bedSpark(float2 uv, const device MuseumItem &item) {
+    float2 p = uv * item.extra.xy * 512.0;
+    float soft = max(length(fwidth(p)) * 0.7, 0.5);
+    float2 q = fract(p / 512.0) * 512.0;
+    q.y = 512.0 - q.y;
+    float2 cell = floor(q / 51.2);
+    float h = museumDice(cell + 3.0);
+    float2 at = (cell + 0.2 + 0.6 * float2(museumDice(cell + 17.0), museumDice(cell + 41.0))) * 51.2;
+    float wide = 1.5 + 2.5 * h;
+    float on = 1.0 - smoothstep(-soft, soft, distance(q, at) - wide);
+    on *= museumDice(cell + 71.0) < 0.9 ? 1.0 : 0.0;
+    // 遠看（館裡的小缸）一顆點比一個像素小：糊開的同時照比例變淡，整片缸底才不會亮起來。
+    float keep = saturate(wide / soft);
+    on *= keep * keep;
+    float3 tone = h < 1.0 / 3.0 ? float3(0.1144, 0.8963, 1.0)
+        : h < 2.0 / 3.0 ? float3(0.5841, 0.2582, 1.0) : float3(0.2051, 1.0, 0.4793);
+    return tone * on * item.glow.rgb;
 }
 
 #endif

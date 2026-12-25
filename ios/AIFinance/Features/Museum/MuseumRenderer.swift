@@ -35,6 +35,8 @@ struct MuseumItem {
     var fit = SIMD4<Float>.zero
     var fin = SIMD4<Float>.zero
     var tip = SIMD4<Float>.zero
+    /// 魚缸主題才會填，看 MuseumSkin.swift。
+    var glow = SIMD4<Float>.zero
 }
 
 enum MuseumSlot {

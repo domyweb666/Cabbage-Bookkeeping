@@ -50,7 +50,7 @@ extension MuseumRenderer {
 
     func drawHall(
         _ scene: Museum3DWorld.Frame, camera: MuseumCamera, size: CGSize, isNight: Bool, time: Float,
-        pass: MTLRenderPassDescriptor, buffer: MTLCommandBuffer
+        skin: MuseumSkin? = nil, pass: MTLRenderPassDescriptor, buffer: MTLCommandBuffer
     ) {
         let look = isNight ? model.night : model.day
         var frame = MuseumFrame(
@@ -72,7 +72,8 @@ extension MuseumRenderer {
 
         let shown = zip(scene.items, balls).filter { Self.sees(frame.view, $0.1) }
         let make: (Museum3DItem) -> MuseumItem = { item in
-            self.fill(item, color: item.bones >= 0 ? look.people : isNight ? item.part.night : item.part.day)
+            let made = self.fill(item, color: item.bones >= 0 ? look.people : isNight ? item.part.night : item.part.day)
+            return self.dressed(made, item, skin)
         }
         let choose: (Museum3DItem) -> Pipe = { Self.pipe($0, self.vertexName($0, isShadow: false)) }
         // 地上的光只有晚上才有。

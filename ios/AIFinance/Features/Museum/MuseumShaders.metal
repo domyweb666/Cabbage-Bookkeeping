@@ -43,6 +43,8 @@ static MuseumOut finish(MuseumVertex v, float3 p, float4x4 model, uint index, co
         out.color = item.a.rgb * raw.x + item.b.rgb * raw.y + item.fin.rgb * raw.z
             + item.tip.rgb * saturate(1.0 - raw.x - raw.y - raw.z);
     }
+    // 魚缸主題：只有夜光缸裡的魚會進來。
+    if (item.glow.w > 0.5 && item.glow.w < 1.5) { out.color = museumNightFish(out.color); }
     out.uv = raw.xy;
     out.item = index;
     return out;
@@ -107,7 +109,13 @@ fragment float4 museumLit(MuseumOut in [[stage_in]], bool front [[front_facing]]
                           constant MuseumFrame &frame [[buffer(1)]], const device MuseumItem *items [[buffer(2)]],
                           depth2d<float> shadow [[texture(0)]]) {
     const device MuseumItem &item = items[in.item];
-    return shown(lit(in.color * item.color.rgb, in, front, frame, item, shadow), 1.0);
+    float3 base = in.color * item.color.rgb;
+    float3 spark = in.color * item.glow.rgb;
+    if (item.glow.w > 1.5) {
+        base = wallColor(in.local, item);
+        spark = wallDots(in.local) * item.glow.rgb;
+    }
+    return shown(lit(base, in, front, frame, item, shadow) + spark, 1.0);
 }
 
 /// 圓角磚配細縫。一張圖 256 點、四塊磚。
@@ -128,7 +136,7 @@ fragment float4 museumBed(MuseumOut in [[stage_in]], bool front [[front_facing]]
                           constant MuseumFrame &frame [[buffer(1)]], const device MuseumItem *items [[buffer(2)]],
                           depth2d<float> shadow [[texture(0)]]) {
     const device MuseumItem &item = items[in.item];
-    return shown(lit(bedColor(in.uv, item), in, front, frame, item, shadow), 1.0);
+    return shown(lit(bedColor(in.uv, item), in, front, frame, item, shadow) + bedSpark(in.uv, item), 1.0);
 }
 
 // ---------------------------------------------------------------- 不吃光的

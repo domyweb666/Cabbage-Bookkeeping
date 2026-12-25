@@ -59,7 +59,7 @@ struct MuseumStage: View {
         ZStack {
             MuseumCanvas(
                 state: state, camera: held, fit: home.zoom, isNight: scheme == .dark, isMoving: isMoving,
-                onTap: { site in onTap(site) }
+                theme: TankThemeChoice.shared.active, onTap: { site in onTap(site) }
             )
             .accessibilityHidden(true)
             labels

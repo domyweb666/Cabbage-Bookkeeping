@@ -90,7 +90,12 @@ fragment float4 lookLit(MuseumOut in [[stage_in]], bool front [[front_facing]],
                         constant MuseumShow &show [[buffer(5)]], depth2d<float> shadow [[texture(0)]]) {
     const device MuseumItem &item = items[in.item];
     float3 base = item.fin.w > 0.5 ? item.color.rgb : in.color * item.color.rgb;
-    float4 color = shown(lookLight(base, in, front, frame, show, item, shadow), 1.0);
+    float3 spark = in.color * item.glow.rgb;
+    if (item.glow.w > 1.5) {
+        base = wallColor(in.local, item);
+        spark = wallDots(in.local) * item.glow.rgb;
+    }
+    float4 color = shown(lookLight(base, in, front, frame, show, item, shadow) + spark, 1.0);
     return item.tip.w > 0.5 ? color : fogged(color, in.world, show);
 }
 
@@ -98,7 +103,8 @@ fragment float4 lookBed(MuseumOut in [[stage_in]], bool front [[front_facing]],
                         constant MuseumFrame &frame [[buffer(1)]], const device MuseumItem *items [[buffer(2)]],
                         constant MuseumShow &show [[buffer(5)]], depth2d<float> shadow [[texture(0)]]) {
     const device MuseumItem &item = items[in.item];
-    float4 color = shown(lookLight(bedColor(in.uv, item), in, front, frame, show, item, shadow), 1.0);
+    float3 bed = lookLight(bedColor(in.uv, item), in, front, frame, show, item, shadow) + bedSpark(in.uv, item);
+    float4 color = shown(bed, 1.0);
     return fogged(color, in.world, show);
 }
 

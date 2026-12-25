@@ -23,6 +23,8 @@ struct MuseumLookView: View {
     /// 碰一次加一，淡掉的時間重新算。
     @State private var touches = 0
     @State private var glow: Double = 1
+    /// 魚缸主題的小卡開著沒有。
+    @State private var showsThemes = false
 
     private struct Wake: Equatable {
         let touches: Int
@@ -33,7 +35,7 @@ struct MuseumLookView: View {
         reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
     }
 
-    private var staysAwake: Bool { voiceOver || switchControl || !isMoving }
+    private var staysAwake: Bool { voiceOver || switchControl || !isMoving || showsThemes }
 
     /// 這一館有魚的缸，左右換著看。
     private var sites: [Int] {
@@ -47,7 +49,7 @@ struct MuseumLookView: View {
             Theme.hallRoom
             MuseumLookCanvas(
                 state: state, site: site, isNight: scheme == .dark, isMoving: isMoving,
-                picked: picked,
+                picked: picked, theme: TankThemeChoice.shared.active,
                 onTapFish: { index in tapped(index) }
             )
             .opacity(glow)
@@ -75,7 +77,10 @@ struct MuseumLookView: View {
             } else {
                 Spacer(minLength: 0)
             }
-            if let picked, fish.indices.contains(picked) {
+            if showsThemes {
+                TankThemeCard { showThemes(false) }
+                    .transition(cardTransition)
+            } else if let picked, fish.indices.contains(picked) {
                 MuseumFishCard(id: fish[picked]) { pick(nil) }
                     .id(picked)
                     .transition(cardTransition)
@@ -97,8 +102,9 @@ struct MuseumLookView: View {
                 .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
-            // 跟左邊的按鈕一樣寬，標題才在正中間。
-            Color.clear.frame(width: Metric.touch, height: Metric.touch)
+            MuseumRoundButton(
+                symbol: "paintpalette.fill", label: Words.TankTheme.title, id: "tank-theme-open"
+            ) { showThemes(!showsThemes) }
         }
         .padding(.horizontal, Gap.tight)
     }
@@ -167,6 +173,8 @@ struct MuseumLookView: View {
     private func tapped(_ index: Int?) {
         if isIdle {
             wake()
+        } else if showsThemes {
+            showThemes(false)
         } else {
             if let index, index != picked { Haptics.selected() }
             pick(index)
@@ -175,6 +183,15 @@ struct MuseumLookView: View {
 
     private func pick(_ index: Int?) {
         withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) { picked = index }
+        wake()
+    }
+
+    /// 開、關魚缸主題的小卡。開的時候把點著的魚放掉，兩張卡不會疊在一起。
+    private func showThemes(_ shows: Bool) {
+        withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) {
+            showsThemes = shows
+            if shows { picked = nil }
+        }
         wake()
     }
 

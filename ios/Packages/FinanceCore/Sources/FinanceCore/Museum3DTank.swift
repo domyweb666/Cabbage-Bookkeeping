@@ -83,10 +83,15 @@ public final class Museum3DTank {
             let flips = shape.isFlipped && part.kind == .lit && part.role != .trim
             var item = Museum3DItem(part, at: flips ? mirror : .identity)
             item.isFlipped = flips
+            item.inTank = true
             return item
         }
         for name in names {
-            parts += (model.groups[name] ?? []).map { Museum3DItem($0, at: .identity) }
+            parts += (model.groups[name] ?? []).map { part in
+                var item = Museum3DItem(part, at: .identity)
+                item.inTank = true
+                return item
+            }
         }
         stock(tank.fish)
         for _ in 0..<Self.warmUp { swim(0.05) }
@@ -296,6 +301,7 @@ public final class Museum3DTank {
             var item = Museum3DItem(part, at: place * self.place(of: fish))
             item.fin = fin
             item.tip = tip
+            item.inTank = true
             let much = fish.body.amp * (0.45 + 0.55 * fish.swing)
             let slow = fish.phase * (fish.body.flaps || fish.body.crawls ? 1 : 0.6)
             // 爬的停下來時腳幾乎不動。海星、海龜另外算。
