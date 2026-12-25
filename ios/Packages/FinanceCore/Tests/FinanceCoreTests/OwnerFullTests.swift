@@ -22,7 +22,7 @@ final class OwnerFullTests: XCTestCase {
         SharedEntry(item: .ledger(ledger), editedAt: at(seconds), author: author, tag: nil)
     }
 
-    private func ledger(in item: SharedItem?) -> Ledger? {
+    private func asLedger(_ item: SharedItem?) -> Ledger? {
         if case .ledger(let ledger)? = item { return ledger }
         return nil
     }
