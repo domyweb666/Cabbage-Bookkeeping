@@ -115,7 +115,7 @@ jobs:
           retention-days: 14
 
   ios:
-    # 畫面測試一輪要 75 分鐘以上，拆三份同時跑。「其他」跑前兩份沒點名的全部，新增的測試檔不會漏掉。
+    # 畫面測試一輪要 75 分鐘以上，拆四份同時跑。「其他」跑前三份沒點名的全部，新增的測試檔不會漏掉。
     name: iOS（${{ matrix.part }}）
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 240
@@ -136,6 +136,18 @@ jobs:
               -only-testing:AIFinanceUITests/AquariumNightTests
               -only-testing:AIFinanceUITests/AquariumPlayedTests
               -only-testing:AIFinanceUITests/AquariumTests
+          - part: 新館
+            slug: museum
+            pick: >-
+              -only-testing:AIFinanceUITests/EntryMaterialTests
+              -only-testing:AIFinanceUITests/LedgerDayTests
+              -only-testing:AIFinanceUITests/MuseumFinishTests
+              -only-testing:AIFinanceUITests/MuseumFlowTests
+              -only-testing:AIFinanceUITests/MuseumLooksTests
+              -only-testing:AIFinanceUITests/MuseumNeedsTests
+              -only-testing:AIFinanceUITests/MuseumTodayTests
+              -only-testing:AIFinanceUITests/RootTabsTests
+              -only-testing:AIFinanceUITests/TankThemeTests
           - part: 其他
             slug: rest
             pick: >-
@@ -146,6 +158,15 @@ jobs:
               -skip-testing:AIFinanceUITests/AquariumNightTests
               -skip-testing:AIFinanceUITests/AquariumPlayedTests
               -skip-testing:AIFinanceUITests/AquariumTests
+              -skip-testing:AIFinanceUITests/EntryMaterialTests
+              -skip-testing:AIFinanceUITests/LedgerDayTests
+              -skip-testing:AIFinanceUITests/MuseumFinishTests
+              -skip-testing:AIFinanceUITests/MuseumFlowTests
+              -skip-testing:AIFinanceUITests/MuseumLooksTests
+              -skip-testing:AIFinanceUITests/MuseumNeedsTests
+              -skip-testing:AIFinanceUITests/MuseumTodayTests
+              -skip-testing:AIFinanceUITests/RootTabsTests
+              -skip-testing:AIFinanceUITests/TankThemeTests
     steps:
       - uses: actions/checkout@v4
 
@@ -209,12 +230,13 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
+      # 一個測試最多 10 分鐘，超過就算失敗換下一個。2026-12-26 有一個卡住 75 分鐘，整份截圖都沒了。
       # 用本機臨時簽章（不用憑證、不碰 secret），entitlements 才會包進去，小工具才讀得到 App Group（準則 2-30）。
       - name: 建置並跑畫面測試
         run: |
           set -o pipefail
           cd ios
-          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ${{ matrix.pick }}             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
+          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900             ${{ matrix.pick }}             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
 
       - name: 小工具有包進 App
         if: always()
@@ -236,6 +258,11 @@ jobs:
           mkdir -p build/screenshots
           xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/screenshots || true
           ls build/screenshots | head -50
+          # app 當掉時的報告，畫面測試的紀錄只會說不見了，不會說為什麼。
+          mkdir -p build/crashes
+          # 圖形驅動、SpringBoard、記憶體不足的報告也要，所以全收。
+          cp -R ~/Library/Logs/DiagnosticReports/. build/crashes/ 2>/dev/null || true
+          ls build/crashes
 
       - name: 上傳截圖與紀錄
         if: always()
@@ -244,5 +271,6 @@ jobs:
           name: ios-screenshots-${{ matrix.slug }}
           path: |
             ios/build/screenshots
+            ios/build/crashes
             ios/build.log
           retention-days: 14

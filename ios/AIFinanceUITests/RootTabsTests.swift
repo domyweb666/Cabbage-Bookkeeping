@@ -54,6 +54,20 @@ final class RootTabsTests: MuseumUITestCase {
         XCTAssertTrue(museumTab.isSelected)
     }
 
+    /// 館和帳本來回切 8 次，中間推進設定頁再退回來，館每次都要回得來。
+    /// 2026-12-26 有一次從帳本切回館時 app 不見了，原因還沒確定，留這條盯著。
+    func testMuseumSurvivesSwitchingBackAndForth() {
+        executionTimeAllowance = 900
+        launch("start")
+        for round in 1...8 {
+            backToHome()
+            if round.isMultiple(of: 2) { openMenu("設定") }
+            enterMuseum()
+            XCTAssertTrue(any("museum-dex").exists, "第 \(round) 次切回館")
+            XCTAssertEqual(app.state, .runningForeground, "第 \(round) 次切回館，app 要還在")
+        }
+    }
+
     // MARK: - 在館裡記一筆
 
     /// 用分頁列的加號記：記好還在館裡，看得到提示條；按復原，那一筆就沒了。

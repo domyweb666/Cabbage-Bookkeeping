@@ -195,8 +195,12 @@ final class BudgetTests: XCTestCase {
 
         // 點一列進那一類的明細。
         lift(food)
-        food.tap()
-        XCTAssertTrue(any("categoryDetailHeader").waitForExistence(timeout: 30))
+        // 剛捲完的第一下偶爾只是停住捲動，沒進去就再點。真的壞掉三次都會失敗。
+        for _ in 0..<3 {
+            if food.exists, food.isHittable { food.tap() }
+            if any("categoryDetailHeader").waitForExistence(timeout: 10) { break }
+        }
+        XCTAssertTrue(any("categoryDetailHeader").exists, "點分類預算要進那一類的明細")
         app.backButton.tap()
 
         // 看上個月：這個月才訂的，上個月沒有這張卡。
