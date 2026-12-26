@@ -222,8 +222,14 @@ struct DailyBars: View {
             .accessibilityValue(Words.AnalysisModes.day(item))
         }
         .chartXAxis {
-            AxisMarks(values: axisLabels) { _ in
-                AxisValueLabel()
+            // 一根的位子放不下日期，預設會縮成「…」。頭尾往內靠，不切到。
+            AxisMarks(values: axisLabels) { mark in
+                AxisValueLabel(
+                    anchor: mark.index == 0 ? .topLeading : mark.index == mark.count - 1 ? .topTrailing : .top,
+                    collisionResolution: .disabled
+                ) {
+                    if let day = mark.as(String.self) { Text(day).fixedSize() }
+                }
             }
         }
         .chartYAxis(.hidden)

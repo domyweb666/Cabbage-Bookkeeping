@@ -189,5 +189,7 @@ struct MuseumSheetFoot: View {
             .padding(.vertical, Gap.group)
         }
         .background(Theme.background)
+        // 再大的話這一塊會把上面的清單擠光。
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }

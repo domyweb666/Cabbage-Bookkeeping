@@ -141,8 +141,13 @@ class MuseumUITestCase: XCTestCase {
     /// 慢慢往下捲到點得到為止。從這個高度拖，視窗只開一半時拖得到視窗裡面，帳本也不會拖到最下面的分頁列。
     @discardableResult
     func reach(_ element: XCUIElement, _ name: String) -> XCUIElement {
+        // 只在最下面露出一條邊也算點得到，可是按下去會落空，再多捲一點；已經到底捲不動就算了。
+        var extra = 2
         for _ in 0..<60 {
-            if element.exists, element.isHittable { return element }
+            if element.exists, element.isHittable {
+                if extra == 0 || element.frame.maxY < app.frame.maxY - 40 { return element }
+                extra -= 1
+            }
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74))
             let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.54))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
@@ -175,6 +180,14 @@ class MuseumUITestCase: XCTestCase {
     /// 蓋缸的視窗已經開著：選一種。kind 是 food、ride、fun、shop。
     func pickTank(_ kind: String) {
         let id = "museum-build-\(kind)"
+        // 剛剛往下捲去按「補」的話，缸的種類已經捲到標題後面，先捲回來。
+        for _ in 0..<10 {
+            let button = any(id)
+            guard button.exists, !button.isHittable, button.frame.midY < app.frame.height * 0.55 else { break }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
         reach(id)
         tap(id) { any(id).isSelected }
     }

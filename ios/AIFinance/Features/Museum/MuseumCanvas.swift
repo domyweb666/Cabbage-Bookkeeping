@@ -68,6 +68,7 @@ final class MuseumMetalView: MTKView {
     private enum Pace {
         static let calm = 30
         static let held = 60
+        static let recheck: Duration = .milliseconds(250)
     }
 
     private static let mostZoom: Float = 150
@@ -79,6 +80,9 @@ final class MuseumMetalView: MTKView {
     private var last = CACurrentMediaTime()
     private var isAway = false
     private var watches: Set<AnyCancellable> = []
+    /// 停著的時候，最後一次改變畫出來了沒。
+    private var isDrawn = false
+    private var recheck: Task<Void, Never>?
 
     init(renderer: MuseumRenderer) {
         self.renderer = renderer
@@ -123,6 +127,7 @@ final class MuseumMetalView: MTKView {
 
     func stop() {
         watches.removeAll()
+        recheck?.cancel()
         isPaused = true
         shown = nil
         releaseDrawables()
@@ -152,7 +157,25 @@ final class MuseumMetalView: MTKView {
     }
 
     private func refresh() {
-        if isPaused { setNeedsDisplay() }
+        guard isPaused else { return }
+        isDrawn = false
+        setNeedsDisplay()
+        drawAgain()
+    }
+
+    /// 停著時一次只畫一格，剛好拿不到畫布那一格就沒了，畫面會停在上一個鏡頭。
+    /// 過一下再補一格；還是沒畫成就繼續補。
+    private func drawAgain() {
+        recheck?.cancel()
+        recheck = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Pace.recheck)
+            guard !Task.isCancelled, let self, self.isPaused, self.shown != nil, self.window != nil, !self.isAway,
+                  self.bounds.width > 0, self.bounds.height > 0
+            else { return }
+            let missed = !self.isDrawn
+            self.setNeedsDisplay()
+            if missed { self.drawAgain() }
+        }
     }
 
     override func didMoveToWindow() {
@@ -199,6 +222,7 @@ final class MuseumMetalView: MTKView {
         )
         buffer.present(drawable)
         buffer.commit()
+        isDrawn = true
     }
 
     // MARK: 手勢

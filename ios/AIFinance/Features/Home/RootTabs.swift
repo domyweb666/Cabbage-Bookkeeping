@@ -37,6 +37,9 @@ struct RootTabBar: View {
         HStack(spacing: 0) {
             if showsMuseum {
                 cell(.museum, title: Words.Home.tabMuseum, icon: "fish", id: "tab-museum")
+            } else {
+                // 空一格，加號照樣在正中間。
+                Color.clear.frame(maxWidth: .infinity, maxHeight: Metric.tabBar)
             }
             entryButton
             cell(.ledger, title: Words.Tab.ledger, icon: "list.bullet", id: "tab-ledger")

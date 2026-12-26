@@ -26,7 +26,7 @@ struct HomeTopBar: View {
                 Spacer(minLength: 0)
                 icons
             }
-            VStack(alignment: .leading, spacing: Gap.tight) {
+            VStack(alignment: .leading, spacing: Gap.item) {
                 HStack(spacing: Gap.tight) {
                     monthButton
                     Spacer(minLength: 0)

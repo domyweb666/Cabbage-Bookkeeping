@@ -82,7 +82,10 @@ extension MuseumRenderer {
             return Self.depth(one.1) < Self.depth(two.1)
         }
 
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        // 縮很小時海面鋪不滿，外面也要是海的顏色（跟 Theme.hallSea 同一個）。
+        pass.colorAttachments[0].clearColor = isNight
+            ? MTLClearColor(red: 6.0 / 255, green: 27.0 / 255, blue: 36.0 / 255, alpha: 1)
+            : MTLClearColor(red: 28.0 / 255, green: 117.0 / 255, blue: 131.0 / 255, alpha: 1)
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         begin(encoder, frame: frame, bones: bones)
         useSolid(encoder)

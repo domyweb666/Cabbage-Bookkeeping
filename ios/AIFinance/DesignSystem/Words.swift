@@ -51,7 +51,7 @@ enum Words {
 
         static let undo = "復原"
         static let emptyTitle = "還沒有紀錄"
-        static let emptyMessage = "按下面的「記一筆」，選金額和分類就好。"
+        static let emptyMessage = "按下面的 ＋，選金額和分類就好。"
         static let delete = "刪除"
         static let otherCategory = "其他"
         static let oneOff = "一次性"

@@ -49,11 +49,12 @@ struct DayHeader: View {
     /// 一排放不下時，材料先換到下一排，再不行小計也換。
     private func marked(_ label: (title: String, detail: String), _ extra: LedgerDayExtra) -> some View {
         ViewThatFits(in: .horizontal) {
+            // 不固定寬度的話，HStack 會先擠右邊的門票張數，把位子留給中間的空白。
             HStack(spacing: Gap.item) {
-                date(label)
-                totals
+                date(label).fixedSize(horizontal: true, vertical: false)
+                totals.fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: Gap.item)
-                extraView(extra)
+                extraView(extra).fixedSize(horizontal: true, vertical: false)
             }
             VStack(alignment: .leading, spacing: Gap.tight) {
                 HStack(alignment: .firstTextBaseline, spacing: Gap.item) {

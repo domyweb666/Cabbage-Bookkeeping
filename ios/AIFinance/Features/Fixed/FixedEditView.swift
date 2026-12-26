@@ -182,6 +182,7 @@ struct FixedEditView: View {
                 dismiss()
                 model.endFixed(item)
             }
+            .foregroundStyle(Theme.destructive)
             .frame(minHeight: Metric.touch)
             .accessibilityIdentifier("fixedDelete")
             note(Words.Fixed.deleteNote)
