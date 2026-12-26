@@ -20,6 +20,8 @@ extension Motion {
     static let todayCheckFrom: CGFloat = 0.3
     /// 從勾出來到換成新的樣子（秒）。
     static let todayCheckStay: Double = 0.8
+    /// 主按鈕的字換好要多久，這段時間按的不算。比 Motion.change 長一點。
+    static let todayButtonSwap: Double = 0.3
     /// 剛打開、剛換日的這幾秒，資料變了直接換，不演。
     static let todayOpening: Double = 0.5
 }

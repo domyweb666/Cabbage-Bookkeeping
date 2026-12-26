@@ -149,6 +149,8 @@ extension MuseumView {
 
     func startLook(_ site: Int) {
         showsPanel = false
+        // 還在飛的門票不要跟著鏡頭跑，回來也不要再演一次。
+        burst = nil
         look = site
     }
 

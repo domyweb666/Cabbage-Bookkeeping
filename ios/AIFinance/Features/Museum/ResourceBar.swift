@@ -145,8 +145,8 @@ struct ResourceBar: View {
         let pieces = arriving
         guard let id = gainToast, !pieces.isEmpty else { return }
         let drop = MuseumDrop.shared
-        drop.begin(id, reduceMotion ? [] : pieces)
-        defer { drop.end(id) }
+        let turn = drop.begin(reduceMotion ? [] : pieces)
+        defer { drop.end(turn) }
         repeat {
             guard await pause(Motion.afterSheet) else { return }
         } while MuseumScreens.hasPresented
@@ -302,7 +302,9 @@ final class MuseumDrop {
     @ObservationIgnored private(set) var aims: [MuseumKind?: CGPoint] = [:]
     /// 已經飛過的那一則提示。
     @ObservationIgnored var landed: Toast.ID?
-    @ObservationIgnored private var active: Toast.ID?
+    /// 正在飛第幾趟。換分頁時新舊兩條資源列會為同一則提示各飛一趟，所以不能用提示來認。
+    @ObservationIgnored private var active: Int?
+    @ObservationIgnored private var turns = 0
 
     private init() {}
 
@@ -314,18 +316,21 @@ final class MuseumDrop {
         gains.flatMap { Array(repeating: $0.kind, count: $0.count) }
     }
 
-    func begin(_ id: Toast.ID, _ pieces: [MuseumKind?]) {
-        active = id
+    /// 回傳這是第幾趟，收尾時還給 end。
+    func begin(_ pieces: [MuseumKind?]) -> Int {
+        turns += 1
+        active = turns
         reset()
         self.pieces = pieces
+        return turns
     }
 
     /// 要起飛了，記住每一格現在在哪。
     func aim() { aims = targets }
 
-    /// 換了下一則之後，前一則才收尾的話不動。
-    func end(_ id: Toast.ID) {
-        guard active == id else { return }
+    /// 換了下一趟之後，前一趟才收尾的話不動。
+    func end(_ turn: Int) {
+        guard active == turn else { return }
         active = nil
         reset()
     }

@@ -185,8 +185,11 @@ struct MuseumLookView: View {
     }
 
     private func pick(_ index: Int?) {
-        if index != nil { greets += 1 }
-        withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) { picked = index }
+        withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) {
+            picked = index
+            // 跟 picked 一起換，畫布才不會先收到次數、還不知道是哪一條。
+            if index != nil { greets += 1 }
+        }
         wake()
     }
 

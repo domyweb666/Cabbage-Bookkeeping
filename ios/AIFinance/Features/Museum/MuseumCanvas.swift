@@ -169,9 +169,15 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
         shown?.isMoving == true && !isAway && !ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 
+    /// 過場不演，直接到結果。只是暫停（拉下控制中心、開了別頁）不算，回來接著演。
+    private var skipsMoves: Bool {
+        UIAccessibility.isReduceMotionEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
     /// 該不該自己一直畫、一秒幾格。館停住時，鏡頭滑到定位那一小段還是要畫。
     private func pace() {
-        let moves = isLive || (motion.isRunning && shown != nil && !isAway)
+        // 不在畫面上（開了別頁）時不會畫，滑到一半的鏡頭走不完，不能一直空轉。
+        let moves = isLive || (motion.isRunning && shown != nil && !isAway && window != nil)
         if isPaused == moves {
             last = CACurrentMediaTime()
             enableSetNeedsDisplay = !moves
@@ -179,7 +185,7 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
         }
         let rate = isHeld || motion.isRunning ? Pace.held : Pace.calm
         if preferredFramesPerSecond != rate { preferredFramesPerSecond = rate }
-        if !isLive { world.settle() }
+        if skipsMoves { world.settle() }
     }
 
     private func refresh() {
@@ -188,6 +194,7 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        pace()
         fitDrawable()
         refresh()
     }

@@ -16,7 +16,7 @@ struct MuseumTodayActions {
 /// 每天 30 秒的事都在上面，做完的那一列就不出現。
 /// 高度有上限（hallDockShare），放不下先收合次要的，再不行上面用捲的；主按鈕固定在下面，一定看得到。
 /// 在眼前做完一件：那一列先打勾、停一下，再一次換成新的樣子，高度只變這一次（館的鏡頭跟著卡片高度對位）。
-/// 上面幾列畫的是 shown，會晚一點；主按鈕按下去做的事、讀屏念的一律是最新的。
+/// 上面幾列畫的是 shown，會晚一點；主按鈕寫的跟做的一定是同一件事，讀屏念的一律是最新的。
 struct MuseumTodayCard: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -35,6 +35,8 @@ struct MuseumTodayCard: View {
     @State private var shown: MuseumTodayFacts?
     /// 主按鈕現在寫的那件事，比上面幾列早換。
     @State private var shownStep: MuseumTodayStep?
+    /// 主按鈕的字剛換，這之前按的不算，免得連點兩下做到下一件事。
+    @State private var readyAt = Date.distantPast
     /// 正在打勾的那幾件。
     @State private var done: Set<MuseumTodayDone> = []
     /// 目標是同一個、只是差的份數變了：數字用滾的。
@@ -106,6 +108,7 @@ struct MuseumTodayCard: View {
             guard await pause(Motion.afterSheet) else { return }
         }
         let finished = MuseumTodayDone.between(before, live)
+        if shownStep != live.step { readyAt = Date().addingTimeInterval(Motion.todayButtonSwap) }
         withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) { shownStep = live.step }
         if !finished.isEmpty {
             withAnimation(reduceMotion ? Motion.changeReduced : Motion.todayCheck) { done = finished }
@@ -232,12 +235,14 @@ struct MuseumTodayCard: View {
 
     // MARK: - 主按鈕
 
-    /// 整頁只有這一顆是金黃實心。寫的字淡入淡出換過去，按下去、讀屏念的一律是現在該做的那件事。
+    /// 整頁只有這一顆是金黃實心。寫的字淡入淡出換過去，讀屏念的一律是現在該做的那件事；字換好才按得下去。
     /// 從頭到尾是同一顆按鈕，沒有舊的那顆留在上面被點到。
     private func mainButton(_ step: MuseumTodayStep, _ live: MuseumTodayFacts) -> some View {
         let face = look(of: step)
         let now = look(of: live.step)
         return Button {
+            // 寫的字還沒換到現在這件事時不做，看到什麼才做什麼。
+            guard step == live.step, Date() >= readyAt else { return }
             perform(live.step)
         } label: {
             ZStack {
