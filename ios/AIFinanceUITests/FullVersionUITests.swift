@@ -173,9 +173,10 @@ final class FullVersionUITests: XCTestCase {
         openOffer()
         let buy = waitForPrice()
         XCTAssertEqual(any("fullHeadline").label, "付一次，之後都能用。")
-        XCTAssertTrue(text("自己開共用帳本").exists)
-        XCTAssertTrue(text("長期趨勢").exists)
-        XCTAssertTrue(text("年度回顧").exists)
+        for name in ["自己開共用帳本", "分帳", "掃發票", "到期前提醒", "同時存好幾筆錢",
+                     "旅行帳本", "夜光魚缸", "長期趨勢", "年度回顧"] {
+            XCTAssertTrue(text(name).exists, "付費頁少列了「\(name)」")
+        }
         XCTAssertFalse(any("fullReason").exists, "從設定來的不用說為什麼")
         XCTAssertTrue(app.buttons["fullRestore"].exists)
         shot("362-付費頁-從設定來")

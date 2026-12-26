@@ -69,6 +69,8 @@ targets:
         # 共用帳本（docs/共用帳本-Apple後台步驟.md）。要關掉就改 false，下面 entitlements 的 iCloud 兩項也要一起拿掉。
         # 沒有 iCloud 權限卻是 true，App 一碰 iCloud 就會關掉。
         BaicaiCloudSharing: true
+        # 這一版有沒有包手錶 app，付費頁看它決定列不列。沒設環境變數時會是空的。
+        BaicaiHasWatch: "${BAICAI_WATCH}"
         # 點邀請連結會打開這個 App；背景只收 iCloud 的無聲通知。
         CKSharingSupported: true
         UIBackgroundModes: [remote-notification]
