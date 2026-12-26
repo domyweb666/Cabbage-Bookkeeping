@@ -273,7 +273,11 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
         let dt = min(Self.longestStep, max(0, passed))
         let next = motion.step(camera, dt, size: bounds.size, in: room(shown))
         if next != camera { shown.camera = next }
-        if !motion.isRunning { pace() }
+        if !motion.isRunning {
+            pace()
+            // 館停著時，滑完就不再畫了。這一格剛好拿不到畫布的話要補，不然會停在前一個鏡頭。
+            refresh()
+        }
         return next
     }
 
