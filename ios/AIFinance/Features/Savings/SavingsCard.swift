@@ -110,9 +110,9 @@ struct SavingsBar: View {
         VStack(alignment: .leading, spacing: Gap.item) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Gap.item) {
-                    title(gift)
+                    title(gift).fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: Gap.item)
-                    amount
+                    amount.fixedSize(horizontal: true, vertical: false)
                 }
                 VStack(alignment: .leading, spacing: Gap.tight) {
                     title(gift)
@@ -120,7 +120,7 @@ struct SavingsBar: View {
                 }
             }
             ProgressView(value: progress.fraction)
-                .tint(gift == nil ? Theme.primaryText : Theme.accent)
+                .tint(Theme.accent)
             if gift != nil {
                 Text(SavingsText.barTitle(progress))
                     .font(Typo.footnote.font.monospacedDigit())

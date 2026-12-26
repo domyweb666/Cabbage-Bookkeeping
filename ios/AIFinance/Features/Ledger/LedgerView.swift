@@ -165,9 +165,9 @@ struct LedgerView: View {
     private func summaryWithoutBudget(_ report: HomeFigures) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Gap.group) {
-                spokenTotal(report)
+                spokenTotal(report).fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
-                budgetButton
+                budgetButton.fixedSize(horizontal: true, vertical: false)
             }
             VStack(alignment: .leading, spacing: Gap.group) {
                 spokenTotal(report)

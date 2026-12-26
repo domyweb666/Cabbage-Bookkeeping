@@ -234,7 +234,7 @@ struct MuseumView: View {
         if let mode {
             MuseumDockCard { MuseumModeDock(mode: mode) { self.mode = nil } }
         } else if hall >= state.halls {
-            MuseumDockCard { MuseumOpenCard(state: state, onOpen: openHall) }
+            MuseumOpenCard(state: state, onOpen: openHall)
         } else {
             MuseumTodayCard(
                 state: state, hasRecorded: hasRecorded(state), hasMissed: hasMissed(state), collected: collected,

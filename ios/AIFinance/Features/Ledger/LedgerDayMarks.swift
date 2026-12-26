@@ -89,7 +89,7 @@ struct LedgerQuietRow: View {
                 date
                 Spacer(minLength: Gap.item)
                 note
-                marks
+                marks.fixedSize(horizontal: true, vertical: false)
             }
             VStack(alignment: .leading, spacing: Gap.tight) {
                 date

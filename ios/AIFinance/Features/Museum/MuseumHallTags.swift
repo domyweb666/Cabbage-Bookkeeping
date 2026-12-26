@@ -105,8 +105,46 @@ struct MuseumLinkTag: Identifiable, Equatable {
 /// 缸位標籤的膠囊。招牌和要搬的那一缸用深藍綠，金黃留給今天卡的主按鈕。
 struct MuseumPill: View {
     let tag: MuseumSiteTag
+    /// 擠的時候只寫人氣或一個記號，名字留給讀螢幕念。
+    var isShort = false
 
     var body: some View {
+        Group {
+            if isShort { short } else { full }
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, isShort ? 7 : 10)
+        .padding(.vertical, isShort ? 1 : 3)
+        .modifier(MuseumLifted(fill: fill, shape: .capsule))
+        .overlay {
+            if tag.look == .aim { Capsule().stroke(Theme.accent, lineWidth: isShort ? 2 : 3) }
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private var short: some View {
+        Group {
+            if let popularity = tag.popularity {
+                Text("\(popularity)").monospacedDigit()
+            } else {
+                Image(systemName: symbol)
+            }
+        }
+        .font(Typo.caption.font.weight(.semibold))
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    private var symbol: String {
+        switch tag.look {
+        case .can: "plus"
+        case .void: "circle.dashed"
+        case .held: "arrow.up"
+        case .plain, .star, .aim: "arrow.down"
+        }
+    }
+
+    private var full: some View {
         HStack(spacing: Gap.tight) {
             Text(tag.title).font(Typo.subheadline.font.weight(tag.look == .void ? .medium : .semibold))
             if let popularity = tag.popularity {
@@ -116,14 +154,6 @@ struct MuseumPill: View {
                 Text("\(popularity)").font(Typo.subheadline.font.weight(.semibold).monospacedDigit())
             }
         }
-        .foregroundStyle(ink)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 3)
-        .modifier(MuseumLifted(fill: fill, shape: .capsule))
-        .overlay {
-            if tag.look == .aim { Capsule().stroke(Theme.accent, lineWidth: 3) }
-        }
-        .fixedSize()
     }
 
     private var isFilled: Bool { tag.look == .star || tag.look == .held }

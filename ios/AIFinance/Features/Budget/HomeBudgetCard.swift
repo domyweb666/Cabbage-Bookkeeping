@@ -108,9 +108,9 @@ struct HomeBudgetCard: View {
                     caption(AnalysisText.homeBudgetLabel(status))
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    monthAmount
+                    monthAmount.fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: Gap.group)
-                    leftAmount
+                    leftAmount.fixedSize(horizontal: true, vertical: false)
                 }
             }
             VStack(alignment: .leading, spacing: Gap.group) {

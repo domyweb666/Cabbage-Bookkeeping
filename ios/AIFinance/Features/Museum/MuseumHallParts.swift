@@ -18,6 +18,8 @@ extension Theme.Part {
     static let hallDockRadius: CGFloat = 32
     /// 下面的卡片最高佔畫面多少，字很大時超過的用捲的。
     static let hallDockShare: CGFloat = 0.55
+    /// 一單位不到幾點就算擠，缸位標籤改寫短的。
+    static let hallCrowdedZoom: Float = 13
     /// 字放到無障礙大小時多給一點，主按鈕上面還看得到一兩列。
     static let hallDockShareLarge: CGFloat = 0.64
     /// 蓋缸、缸內的視窗平常佔畫面多少，上面留著看那一缸。
@@ -151,7 +153,8 @@ struct MuseumMainLabel: View {
     var body: some View {
         HStack(spacing: Gap.item) {
             if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
-            Text(title)
+            // 字大時換行，不要縮成「…」。
+            Text(title).fixedSize(horizontal: false, vertical: true)
         }
         .font(Typo.headline.font.monospacedDigit())
         .multilineTextAlignment(.center)

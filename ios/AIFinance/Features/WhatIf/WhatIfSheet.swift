@@ -240,6 +240,7 @@ struct WhatIfSheet: View {
                     .minimumScaleFactor(0.7)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, Gap.cardPad)
+                    .padding(.vertical, isLarge ? Gap.item : 0)
                     .frame(maxWidth: .infinity, minHeight: Metric.button)
                     .primaryFill()
                     .clipShape(Capsule())

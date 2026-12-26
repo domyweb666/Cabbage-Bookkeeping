@@ -97,6 +97,7 @@ struct PieModeView: View {
                     .accessibilityHidden(true)
             }
             .font(Typo.subheadline.font)
+            .padding(.vertical, typeSize.isAccessibilitySize ? Gap.item : 0)
             .frame(minHeight: Metric.row)
             .contentShape(Rectangle())
         }

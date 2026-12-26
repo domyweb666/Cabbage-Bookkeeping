@@ -73,6 +73,7 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
         static let calm = 30
         /// 手在上面、鏡頭自己在動的時候。
         static let held = 60
+        static let recheck: Duration = .milliseconds(250)
     }
 
     /// 兩格最多當成隔這麼久，卡一下鏡頭也不會跳一大步。
@@ -94,6 +95,9 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
     /// 兩指中間那一點。這一次沒縮放就是 nil。
     private var pinchPoint: CGPoint?
     private var watches: Set<AnyCancellable> = []
+    /// 停著的時候，最後一次改變畫出來了沒。
+    private var isDrawn = false
+    private var recheck: Task<Void, Never>?
 
     init(renderer: MuseumRenderer) {
         self.renderer = renderer
@@ -143,6 +147,7 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
     func stop() {
         watches.removeAll()
         motion.stop()
+        recheck?.cancel()
         shown = nil
         enableSetNeedsDisplay = true
         isPaused = true
@@ -189,7 +194,25 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
     }
 
     private func refresh() {
-        if isPaused { setNeedsDisplay() }
+        guard isPaused else { return }
+        isDrawn = false
+        setNeedsDisplay()
+        drawAgain()
+    }
+
+    /// 停著時一次只畫一格，剛好拿不到畫布那一格就沒了，畫面會停在上一個鏡頭。
+    /// 過一下再補一格；還是沒畫成就繼續補。
+    private func drawAgain() {
+        recheck?.cancel()
+        recheck = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Pace.recheck)
+            guard !Task.isCancelled, let self, self.isPaused, self.shown != nil, self.window != nil, !self.isAway,
+                  self.bounds.width > 0, self.bounds.height > 0
+            else { return }
+            let missed = !self.isDrawn
+            self.setNeedsDisplay()
+            if missed { self.drawAgain() }
+        }
     }
 
     override func didMoveToWindow() {
@@ -240,6 +263,7 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
         )
         buffer.present(drawable)
         buffer.commit()
+        isDrawn = true
     }
 
     /// 鏡頭自己走一格，順便寫回去讓標籤跟上。

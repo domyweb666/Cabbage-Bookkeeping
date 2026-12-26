@@ -8,7 +8,19 @@ struct MuseumOpenCard: View {
 
     var body: some View {
         if let price = MuseumRules.nextHallPrice(state) {
-            card(price)
+            // 字大到放不下時上面用捲的，按鈕固定在下面，一定看得到。
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: Gap.group) {
+                    card(price)
+                    openButton
+                }
+                VStack(spacing: Gap.group) {
+                    ScrollView { card(price) }
+                    openButton
+                }
+            }
+            .padding(Gap.cardPad)
+            .modifier(MuseumDockShell())
         }
     }
 
@@ -47,13 +59,18 @@ struct MuseumOpenCard: View {
                     plan: MuseumRules.payment(price.materials, of: nil, from: state), tickets: price.tickets
                 )
             }
-            Button(action: onOpen) {
-                MuseumMainLabel(title: Words.MuseumHall.open(hall))
-            }
-            .buttonStyle(.press)
-            .disabled(!canOpen)
-            .accessibilityIdentifier("museum-open")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var openButton: some View {
+        Button(action: onOpen) {
+            MuseumMainLabel(title: Words.MuseumHall.open(state.halls))
+        }
+        .buttonStyle(.press)
+        .disabled(!MuseumRules.canOpenHall(state))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .accessibilityIdentifier("museum-open")
     }
 
     private func note(_ text: String) -> some View {

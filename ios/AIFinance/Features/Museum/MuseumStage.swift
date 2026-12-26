@@ -184,9 +184,12 @@ struct MuseumStage: View {
 
     // MARK: 標籤
 
+    /// 字很大或手機很小時，館只剩窄窄一條，標籤寫全名會疊成一團，改寫短的。
+    private var isCrowded: Bool { home.zoom < Theme.Part.hallCrowdedZoom }
+
     private var labels: some View {
         MuseumPinned {
-            ForEach(links) { link in
+            ForEach(isCrowded ? [] : links) { link in
                 MuseumLinkPill(percent: link.percent)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -197,7 +200,7 @@ struct MuseumStage: View {
                 Button {
                     onTag(tag.id)
                 } label: {
-                    MuseumPill(tag: tag)
+                    MuseumPill(tag: tag, isShort: isCrowded)
                         .frame(minWidth: Metric.touch, minHeight: Metric.touch)
                         .contentShape(Rectangle())
                 }
