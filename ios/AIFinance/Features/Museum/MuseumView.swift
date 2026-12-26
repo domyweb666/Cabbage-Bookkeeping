@@ -99,17 +99,23 @@ struct MuseumView: View {
         typeSize.isAccessibilitySize ? Theme.Part.hallDockShareLarge : Theme.Part.hallDockShare
     }
 
-    @ViewBuilder
     private func page(_ state: MuseumState, size: CGSize, safe: EdgeInsets) -> some View {
-        if let look {
-            MuseumLookView(
-                state: state, site: look, safe: safe, isMoving: isMoving,
-                onSite: { self.look = $0 }, onClose: endLook
-            )
-        } else {
+        MuseumLookPassage(site: look, isInstant: AppConfig.current.inMemory) {
             hallPage(state, size: size, safe: safe)
+        } look: { site in
+            MuseumLookView(
+                state: state, site: site, safe: safe, isMoving: isMoving,
+                onSite: { next in
+                    // 已經在離開了就不要又走回去。
+                    if look != nil { look = next }
+                },
+                onClose: endLook
+            )
         }
     }
+
+    /// 走進看魚頁時，上下的東西先淡掉。
+    private var isEntering: Bool { look != nil }
 
     private func hallPage(_ state: MuseumState, size: CGSize, safe: EdgeInsets) -> some View {
         ZStack(alignment: .top) {
@@ -124,6 +130,8 @@ struct MuseumView: View {
                 .padding(.leading, safe.leading)
                 .padding(.trailing, safe.trailing)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hudBottom = $0 }
+                .opacity(isEntering ? 0 : 1)
+                .animation(Motion.changeReduced, value: isEntering)
                 // 不對讀屏藏起來：藏過再放出來，系統給讀屏的按鈕位置會跑掉。讀屏按了就先收視窗再做。
                 .allowsHitTesting(!showsPanel)
             bottom(state)
@@ -134,8 +142,8 @@ struct MuseumView: View {
                 .padding(.trailing, safe.trailing)
                 .frame(maxHeight: size.height * dockShare, alignment: .bottom)
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .opacity(showsPanel ? 0 : 1)
-                .animation(Motion.changeReduced, value: showsPanel)
+                .opacity(showsPanel || isEntering ? 0 : 1)
+                .animation(Motion.changeReduced, value: showsPanel || isEntering)
                 .allowsHitTesting(!showsPanel)
             if showsPanel, canLook(panel, state) { lookButton(size, safe) }
             noteView
@@ -173,10 +181,17 @@ struct MuseumView: View {
     }
 
     private func aim(_ size: CGSize, _ safe: EdgeInsets) -> MuseumAim {
-        MuseumAim(
+        let isReady = hudBottom > 0 && dockHeight > 0
+        // 走進看魚頁：上下都沒東西擋，看準那一缸。
+        if let look {
+            return MuseumAim(
+                size: size, top: 0, bottom: 0, hall: hall, site: look, isEntering: true, isReady: isReady
+            )
+        }
+        return MuseumAim(
             size: size, top: hudBottom,
             bottom: showsPanel ? size.height * Theme.Part.hallSheetShare : dockHeight + safe.bottom + Gap.group,
-            hall: hall, site: showsPanel ? panel.site : nil, isReady: hudBottom > 0 && dockHeight > 0
+            hall: hall, site: showsPanel ? panel.site : nil, isEntering: false, isReady: isReady
         )
     }
 

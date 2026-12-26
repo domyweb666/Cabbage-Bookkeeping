@@ -29,6 +29,8 @@ struct MuseumAim: Equatable {
     let hall: Int
     /// 視窗開著時正在看的缸位。
     let site: Int?
+    /// 正要走進看魚頁：往那一缸推得比視窗開著時更近。
+    let isEntering: Bool
     /// 上面和下面的高度都量到了。
     let isReady: Bool
 }
@@ -53,13 +55,14 @@ struct MuseumStage: View {
     let onTag: (Int) -> Void
 
     @State private var camera = MuseumCamera()
-    @State private var glide: Task<Void, Never>?
+    /// 鏡頭正要滑去哪裡。怎麼滑、手碰到停下來，都在畫布那邊。
+    @State private var trip: MuseumCameraTrip?
 
     var body: some View {
         ZStack {
             MuseumCanvas(
-                state: state, camera: held, fit: home.zoom, isNight: scheme == .dark, isMoving: isMoving,
-                theme: TankThemeChoice.shared.active, onTap: { site in onTap(site) }
+                state: state, camera: $camera, fit: home.zoom, trip: trip, isNight: scheme == .dark,
+                isMoving: isMoving, theme: TankThemeChoice.shared.active, onTap: { site in onTap(site) }
             )
             .accessibilityHidden(true)
             labels
@@ -71,22 +74,11 @@ struct MuseumStage: View {
             }
         }
         .onChange(of: aim, initial: true) { old, now in follow(from: old, to: now) }
-        .onDisappear { glide?.cancel() }
     }
 
     private var showsLabels: Bool { aim.site == nil && (burst == nil || reduceMotion) }
 
     // MARK: 鏡頭
-
-    /// 手一碰到，正在滑的鏡頭就停下來。
-    private var held: Binding<MuseumCamera> {
-        Binding {
-            camera
-        } set: { now in
-            glide?.cancel()
-            camera = now
-        }
-    }
 
     private var home: MuseumCamera {
         MuseumCamera.home(hall: aim.hall, size: aim.size, top: aim.top, bottom: aim.bottom)
@@ -94,27 +86,19 @@ struct MuseumStage: View {
 
     private var goal: MuseumCamera {
         guard let site = aim.site, spots.indices.contains(site) else { return home }
-        return .near(spots[site], size: aim.size, top: aim.top, cover: aim.bottom)
+        return .near(spots[site], size: aim.size, top: aim.top, cover: aim.bottom, isEntering: aim.isEntering)
     }
 
-    /// 剛打開、大小還沒量好時直接到位；之後滑過去。
+    /// 剛打開、大小還沒量好時直接到位；之後從現在的位置滑過去。
     private func follow(from old: MuseumAim, to now: MuseumAim) {
-        glide?.cancel()
-        let goal = self.goal
+        // 減少動態時走進看魚頁只淡入，鏡頭留在原地，不要先跳一下。
+        if reduceMotion, now.isEntering { return }
         guard old.isReady, now.isReady, old != now, !reduceMotion else {
+            trip = nil
             camera = goal
             return
         }
-        let start = camera
-        glide = Task { @MainActor in
-            let began = Date()
-            while !Task.isCancelled {
-                let part = min(1, Date().timeIntervalSince(began) / Motion.hallGlide)
-                camera = start.mixed(with: goal, by: Float(1 - pow(1 - part, 3)))
-                if part >= 1 { return }
-                try? await Task.sleep(for: Motion.hallGlideStep)
-            }
-        }
+        trip = MuseumCameraTrip(goal: goal)
     }
 
     // MARK: 標籤
@@ -194,16 +178,14 @@ struct MuseumStage: View {
 
 private extension MuseumCamera {
     /// 一缸近看：上面兩排和視窗中間那一段，放得下一缸。數字照草稿 world.js 的 focus。
-    static func near(_ spot: MuseumSpot, size: CGSize, top: CGFloat, cover: CGFloat) -> MuseumCamera {
-        let zoom = Float(max(1, min(size.width / 5.4, (size.height - cover - top) / 4.7)))
+    /// 走進看魚頁時再近一點，那一缸差不多撐滿畫面。
+    static func near(
+        _ spot: MuseumSpot, size: CGSize, top: CGFloat, cover: CGFloat, isEntering: Bool
+    ) -> MuseumCamera {
+        let wide: CGFloat = isEntering ? 3.4 : 5.4
+        let tall: CGFloat = isEntering ? 3 : 4.7
+        let zoom = Float(max(1, min(size.width / wide, (size.height - cover - top) / tall)))
         return MuseumCamera(x: spot.x, z: spot.z, zoom: zoom, lift: Float(cover - top) / 2 / zoom)
-    }
-
-    func mixed(with other: MuseumCamera, by part: Float) -> MuseumCamera {
-        func mix(_ a: Float, _ b: Float) -> Float { a + (b - a) * part }
-        return MuseumCamera(
-            x: mix(x, other.x), z: mix(z, other.z), zoom: mix(zoom, other.zoom), lift: mix(lift, other.lift)
-        )
     }
 }
 

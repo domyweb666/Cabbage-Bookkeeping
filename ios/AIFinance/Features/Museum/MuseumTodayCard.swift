@@ -15,9 +15,12 @@ struct MuseumTodayActions {
 /// 館下面那張今天卡：今天的材料、門票、客人、這週對帳、月結、下一個目標、一顆主按鈕。
 /// 每天 30 秒的事都在上面，做完的那一列就不出現。
 /// 高度有上限（hallDockShare），放不下先收合次要的，再不行上面用捲的；主按鈕固定在下面，一定看得到。
+/// 在眼前做完一件：那一列先打勾、停一下，再一次換成新的樣子，高度只變這一次（館的鏡頭跟著卡片高度對位）。
+/// 上面幾列畫的是 shown，會晚一點；主按鈕按下去做的事、讀屏念的一律是最新的。
 struct MuseumTodayCard: View {
     @Environment(LedgerModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let state: MuseumState
     /// 今天記過了（或按過「今天沒花錢」）。
@@ -28,26 +31,105 @@ struct MuseumTodayCard: View {
     let collected: Int
     let actions: MuseumTodayActions
 
+    /// 上面幾列現在畫的樣子。nil 是剛打開，畫最新的。
+    @State private var shown: MuseumTodayFacts?
+    /// 主按鈕現在寫的那件事，比上面幾列早換。
+    @State private var shownStep: MuseumTodayStep?
+    /// 正在打勾的那幾件。
+    @State private var done: Set<MuseumTodayDone> = []
+    /// 目標是同一個、只是差的份數變了：數字用滾的。
+    @State private var rollsGoal = false
+    /// 這一頁什麼時候打開、什麼時候換日。
+    @State private var settledAt = Date.distantPast
+
     var body: some View {
-        let goal = MuseumGoal.next(state)
+        let live = facts
+        let page = MuseumScreens.isStill ? live : shown ?? live
+        let step = MuseumScreens.isStill ? live.step : shownStep ?? live.step
         ViewThatFits(in: .vertical) {
-            page(typeSize.isAccessibilitySize ? .compact : .full, goal)
-            page(.compact, goal)
-            page(.tight, goal)
+            fitted(typeSize.isAccessibilitySize ? .compact : .full, page, live, step)
+            fitted(.compact, page, live, step)
+            fitted(.tight, page, live, step)
             VStack(spacing: Gap.group) {
-                ScrollView { rows(.compact, goal) }
+                ScrollView { rows(.compact, page, live) }
                     .scrollBounceBehavior(.basedOnSize)
-                mainButton(goal)
+                mainButton(step, live)
             }
             .padding(Gap.cardPad)
         }
         .modifier(MuseumDockShell())
+        // 剛打開、從別頁回來：直接是結果。
+        .onAppear { settle(facts) }
+        .task(id: live) { await follow(live) }
     }
 
-    private func page(_ density: MuseumTodayDensity, _ goal: MuseumGoal) -> some View {
+    /// 現在真的是什麼樣子。
+    private var facts: MuseumTodayFacts {
+        let goal = MuseumGoal.next(state)
+        let lines = model.museumGoalLines(goal, state)
+        return MuseumTodayFacts(
+            state: state, today: model.today, hasRecorded: hasRecorded, hasMissed: hasMissed, collected: collected,
+            gains: model.museumTodayGains, noSpend: model.museumNoSpend, guest: model.museumGuest,
+            isReconcileDue: model.isMuseumReconcileDue, month: model.pendingMonthClose,
+            goal: goal, goalTitle: lines.title, goalHow: lines.how,
+            step: model.museumTodayStep(state, goal: goal, hasRecorded: hasRecorded)
+        )
+    }
+
+    // MARK: - 做完一件
+
+    /// 直接換成最新的，不演。
+    private func settle(_ live: MuseumTodayFacts) {
+        settledAt = Date()
+        shown = live
+        shownStep = live.step
+        done = []
+    }
+
+    /// 資料變了：等蓋在上面的視窗收掉，做完的打勾、停一下，再換成新的。
+    /// 演到一半資料又變，這一次會被取消，下一次從還沒換掉的樣子接著演。
+    private func follow(_ live: MuseumTodayFacts) async {
+        guard !MuseumScreens.isStill, let before = shown else { return }
+        // 剛打開那一下會補算門票和換日，那不是在眼前做完的。
+        let isOpening = Date().timeIntervalSince(settledAt) < Motion.todayOpening
+        guard before.today == live.today, !isOpening else {
+            settle(live)
+            return
+        }
+        guard before != live else {
+            // 停著打勾的時候又復原了，勾要收掉。
+            shownStep = live.step
+            done = []
+            return
+        }
+        while MuseumScreens.hasPresented {
+            guard await pause(Motion.afterSheet) else { return }
+        }
+        let finished = MuseumTodayDone.between(before, live)
+        withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) { shownStep = live.step }
+        if !finished.isEmpty {
+            withAnimation(reduceMotion ? Motion.changeReduced : Motion.todayCheck) { done = finished }
+            guard await pause(Motion.todayCheckStay) else { return }
+        }
+        withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) {
+            rollsGoal = before.goal.isCloser(to: live.goal) && !reduceMotion
+            shown = live
+            done = []
+        }
+    }
+
+    /// 等一下。中途被取消（資料又變了、離開這一頁）回 false。
+    private func pause(_ seconds: Double) async -> Bool {
+        try? await Task.sleep(for: .seconds(seconds))
+        return !Task.isCancelled
+    }
+
+    private func fitted(
+        _ density: MuseumTodayDensity, _ page: MuseumTodayFacts, _ live: MuseumTodayFacts, _ step: MuseumTodayStep
+    ) -> some View {
         VStack(spacing: Gap.group) {
-            rows(density, goal)
-            mainButton(goal)
+            rows(density, page, live)
+            mainButton(step, live)
         }
         .padding(.horizontal, Gap.cardPad)
         .padding(.vertical, density == .tight ? Gap.group : Gap.cardPad)
@@ -55,113 +137,149 @@ struct MuseumTodayCard: View {
 
     // MARK: - 上面那幾列
 
-    private func rows(_ density: MuseumTodayDensity, _ goal: MuseumGoal) -> some View {
+    private func rows(
+        _ density: MuseumTodayDensity, _ page: MuseumTodayFacts, _ live: MuseumTodayFacts
+    ) -> some View {
         VStack(alignment: .leading, spacing: Gap.group) {
             VStack(alignment: .leading, spacing: 0) {
                 MuseumTodayHead(
-                    state: state, today: model.today, gains: model.museumTodayGains, noSpend: model.museumNoSpend,
+                    state: page.state, today: page.today, gains: page.gains, noSpend: page.noSpend, done: done,
                     onNoSpend: { model.takeNoSpendAndTell() }
                 )
                 .frame(minHeight: density.rowHeight)
-                if state.due > 0, density == .full {
+                if page.state.due > 0, density == .full {
                     RowDivider()
                     MuseumTodayLine(
-                        text: Words.MuseumHome.due(state.due), height: density.rowHeight, id: "museum-due"
+                        text: Words.MuseumHome.due(page.state.due), height: density.rowHeight, id: "museum-due",
+                        isDone: done.contains(.due)
                     )
                 }
-                if !isFirstStep(goal) { guestRow(density) }
-                tasks(density, goal)
+                if !page.isFirstStep { guestRow(density, page) }
+                tasks(density, page, live)
             }
-            goalBox(density, goal)
+            goalBox(density, page)
         }
     }
 
     /// 記過了、招牌也不用換，客人那一列就換成「今天記過了」。
     @ViewBuilder
-    private func guestRow(_ density: MuseumTodayDensity) -> some View {
-        let guest = model.museumGuest
-        let hits = MuseumIncome.starHits(guest, state: state)
-        let hasWanted = state.sites.contains { tank in tank.map { MuseumIncome.wants(guest, tank: $0) } ?? false }
+    private func guestRow(_ density: MuseumTodayDensity, _ page: MuseumTodayFacts) -> some View {
+        let guest = page.guest
+        let hits = MuseumIncome.starHits(guest, state: page.state)
+        let hasWanted = page.state.sites.contains { tank in tank.map { MuseumIncome.wants(guest, tank: $0) } ?? false }
         RowDivider()
-        if hasRecorded, hits || !hasWanted {
+        if page.hasRecorded, hits || !hasWanted {
             MuseumTodayLine(
-                symbol: "checkmark", text: tomorrow(guest, collected: collected), height: density.rowHeight,
+                symbol: "checkmark", text: tomorrow(page, collected: page.collected), height: density.rowHeight,
                 id: "museum-tomorrow"
             )
         } else {
             MuseumTodayGuest(
                 guest: guest, hits: hits, hasWanted: hasWanted,
-                note: guestNote(guest, hits: hits, hasWanted: hasWanted), density: density, onStar: actions.star
+                note: guestNote(page, hits: hits, hasWanted: hasWanted), density: density, onStar: actions.star
             )
         }
     }
 
-    private func guestNote(_ guest: MuseumGuest, hits: Bool, hasWanted: Bool) -> String {
-        if hasRecorded { return tomorrow(guest, collected: 0) }
-        if hasMissed, state.due == 0 { return Words.MuseumHome.missed }
-        if hits, let star = state.tank(at: state.star) {
-            return Words.MuseumHall.bonus(star.kind, MuseumIncome.takings(state, guest: guest).bonus)
+    private func guestNote(_ page: MuseumTodayFacts, hits: Bool, hasWanted: Bool) -> String {
+        if page.hasRecorded { return tomorrow(page, collected: 0) }
+        if page.hasMissed, page.state.due == 0 { return Words.MuseumHome.missed }
+        if hits, let star = page.state.tank(at: page.state.star) {
+            return Words.MuseumHall.bonus(star.kind, MuseumIncome.takings(page.state, guest: page.guest).bonus)
         }
         return hasWanted ? Words.MuseumHall.starWrong : Words.MuseumHall.noneYet
     }
 
-    private func tomorrow(_ guest: MuseumGuest, collected: Int) -> String {
+    private func tomorrow(_ page: MuseumTodayFacts, collected: Int) -> String {
         Words.MuseumHall.tomorrow(
-            collected: collected, hasRecorded: true, tickets: MuseumIncome.takings(state, guest: guest).total
+            collected: collected, hasRecorded: true,
+            tickets: MuseumIncome.takings(page.state, guest: page.guest).total
         )
     }
 
     @ViewBuilder
-    private func tasks(_ density: MuseumTodayDensity, _ goal: MuseumGoal) -> some View {
-        let isReconcileDue = model.isMuseumReconcileDue && !isFirstStep(goal)
-        let month = model.pendingMonthClose
-        if isReconcileDue || month != nil {
+    private func tasks(
+        _ density: MuseumTodayDensity, _ page: MuseumTodayFacts, _ live: MuseumTodayFacts
+    ) -> some View {
+        let isReconcileDue = page.isReconcileDue && !page.isFirstStep
+        if isReconcileDue || page.month != nil {
             RowDivider()
             MuseumTodayTasks(
-                isReconcileDue: isReconcileDue, month: month, density: density,
+                isReconcileDue: isReconcileDue, month: page.month, density: density, done: done,
                 onReconcile: actions.reconcile, onMonth: actions.month
             )
+            // 還沒換掉的那一列已經做完了，不能再按一次。
+            .allowsHitTesting(page.isReconcileDue == live.isReconcileDue && page.month == live.month)
         }
     }
 
     // MARK: - 下一個目標
 
-    /// 今天才開館、只有送的那一缸、一筆都還沒記：只講第一步，客人和對帳先不提。
-    private func isFirstStep(_ goal: MuseumGoal) -> Bool {
-        guard case .build = goal, !goal.isReady else { return false }
-        return state.openedOn == model.today && !hasRecorded && state.sites.compactMap { $0 }.count == 1
-    }
-
     @ViewBuilder
-    private func goalBox(_ density: MuseumTodayDensity, _ goal: MuseumGoal) -> some View {
-        let lines = model.museumGoalLines(goal, state)
-        if isFirstStep(goal), case let .build(kind, site, short, _) = goal, short > 0,
-           let price = MuseumRules.buildPrice(at: site, state: state) {
+    private func goalBox(_ density: MuseumTodayDensity, _ page: MuseumTodayFacts) -> some View {
+        if page.isFirstStep, case let .build(kind, site, short, _) = page.goal, short > 0,
+           let price = MuseumRules.buildPrice(at: site, state: page.state) {
             MuseumTodayFirstStep(
-                state: state, kind: kind, price: price, short: short, how: lines.how, density: density
+                state: page.state, kind: kind, price: price, short: short, how: page.goalHow, density: density
             )
         } else {
-            MuseumTodayGoal(title: lines.title, how: lines.how, density: density)
+            MuseumTodayGoal(
+                title: page.goalTitle, how: page.goalHow, density: density, isDone: done.contains(.goal),
+                rolls: rollsGoal
+            )
         }
     }
 
     // MARK: - 主按鈕
 
-    /// 整頁只有這一顆是金黃實心。
-    @ViewBuilder
-    private func mainButton(_ goal: MuseumGoal) -> some View {
-        switch model.museumTodayStep(state, goal: goal, hasRecorded: hasRecorded) {
+    /// 整頁只有這一顆是金黃實心。寫的字淡入淡出換過去，按下去、讀屏念的一律是現在該做的那件事。
+    /// 從頭到尾是同一顆按鈕，沒有舊的那顆留在上面被點到。
+    private func mainButton(_ step: MuseumTodayStep, _ live: MuseumTodayFacts) -> some View {
+        let face = look(of: step)
+        let now = look(of: live.step)
+        return Button {
+            perform(live.step)
+        } label: {
+            ZStack {
+                MuseumMainLabel(title: face.title, isSoft: face.isSoft, symbol: face.symbol)
+                    .id(face)
+                    .transition(.opacity)
+            }
+            // 兩張字交換時底色不能跟著變淡。
+            .background(
+                face.isSoft ? Theme.accentSoft : Theme.accentFill,
+                in: .rect(cornerRadius: Metric.button / 2, style: .continuous)
+            )
+        }
+        .buttonStyle(.press)
+        // 按鈕太高會把上面那幾列擠光。
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .accessibilityLabel(now.title)
+        .accessibilityIdentifier(now.id)
+    }
+
+    private func perform(_ step: MuseumTodayStep) {
+        switch step {
+        case .collect: actions.collect()
+        case .entry, .entryAgain: actions.entry()
+        case .goal(let ready): actions.goal(ready)
+        case .look(let site): actions.look(site)
+        }
+    }
+
+    private func look(of step: MuseumTodayStep) -> MuseumTodayButtonLook {
+        switch step {
         case .collect(let count):
             // 黃底上看不清楚黃色的門票，用同一個字色的符號。
-            button(Words.MuseumHall.collect(count), "ticket.fill", id: "museum-collect", action: actions.collect)
+            MuseumTodayButtonLook(title: Words.MuseumHall.collect(count), symbol: "ticket.fill", id: "museum-collect")
         case .entry:
-            button(Words.MuseumHall.entry, "plus", id: "museum-entry", action: actions.entry)
+            MuseumTodayButtonLook(title: Words.MuseumHall.entry, symbol: "plus", id: "museum-entry")
         case .goal(let ready):
-            button(goalTitle(ready), nil, id: "museum-goal") { actions.goal(ready) }
-        case .look(let site):
-            button(Words.MuseumHall.look, "fish", id: "museum-look") { actions.look(site) }
+            MuseumTodayButtonLook(title: goalTitle(ready), symbol: nil, id: "museum-goal")
+        case .look:
+            MuseumTodayButtonLook(title: Words.MuseumHall.look, symbol: "fish", id: "museum-look")
         case .entryAgain:
-            button(Words.MuseumHall.entryAgain, nil, isSoft: true, id: "museum-entry", action: actions.entry)
+            MuseumTodayButtonLook(title: Words.MuseumHall.entryAgain, symbol: nil, isSoft: true, id: "museum-entry")
         }
     }
 
@@ -173,15 +291,12 @@ struct MuseumTodayCard: View {
         case .done: Words.MuseumHall.look
         }
     }
+}
 
-    private func button(
-        _ title: String, _ symbol: String?, isSoft: Bool = false, id: String, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) { MuseumMainLabel(title: title, isSoft: isSoft, symbol: symbol) }
-            .buttonStyle(.press)
-            // 按鈕太高會把上面那幾列擠光。
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .accessibilityLabel(title)
-            .accessibilityIdentifier(id)
-    }
+/// 主按鈕長什麼樣子。
+private struct MuseumTodayButtonLook: Hashable {
+    let title: String
+    let symbol: String?
+    var isSoft = false
+    let id: String
 }

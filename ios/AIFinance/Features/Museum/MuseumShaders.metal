@@ -143,6 +143,13 @@ fragment float4 museumBed(MuseumOut in [[stage_in]], bool front [[front_facing]]
 
 fragment float4 museumFlat(MuseumOut in [[stage_in]], const device MuseumItem *items [[buffer(2)]]) {
     const device MuseumItem &item = items[in.item];
+    if (item.extra.x < 0.0) {
+        // 水面的一圈水紋：借一片平面畫一個環。大小和濃淡在 Museum3DTankMoves.swift 算好了。
+        float r = length(in.uv * 2.0 - 1.0);
+        float soft = max(fwidth(r), 0.04);
+        float ring = 1.0 - smoothstep(0.0, soft, abs(r - 0.86) - 0.06);
+        return shown(item.color.rgb, ring * item.color.w);
+    }
     return shown(in.color * item.color.rgb, item.color.w);
 }
 

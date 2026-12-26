@@ -38,7 +38,6 @@ extension Theme.Part {
 extension Motion {
     /// 鏡頭滑到別的地方要幾秒，一格隔多久。減少動態時直接到。
     static let hallGlide: Double = 0.45
-    static let hallGlideStep: Duration = .milliseconds(16)
     /// 收門票：+N 冒出來、往上飄、淡掉，一缸晚一點點。
     static let hallPlusIn = Animation.easeOut(duration: 0.25)
     static let hallPlusRise = Animation.easeOut(duration: 1.9)

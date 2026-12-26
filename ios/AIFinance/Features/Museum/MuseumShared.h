@@ -35,7 +35,7 @@ struct MuseumItem {
     float4 color;           // rgb 乘上去的顏色，w 透明度
     float4 a;               // rgb 第一個顏色（換色的是背），w 粗糙
     float4 b;               // rgb 第二個顏色（換色的是肚子），w 接不接影子
-    float4 extra;           // xy 重複幾次，z 會不會搖，w 左右翻過來了
+    float4 extra;           // xy 重複幾次（museumFlat 的 x 是負的就畫水紋），z 會不會搖，w 左右翻過來了
     float4 wave;            // 魚四組位移各用多少；人的 x 是骨頭從第幾個開始
     float4 fit;             // 位置還原：xyz 中心，w 一半多大
     float4 fin;             // 換色的鰭；看魚頁 w 是 1 表示不管點上的顏色

@@ -5,11 +5,14 @@ struct Museum3DCrowd {
     private struct Walker {
         let person: Museum3DModel.Person
         let number: Int
+        /// 這一批的第幾個、哪一種客人。館員用不到。
+        let order: Int
+        let kind: MuseumGuest
         let pace: Float
         /// 左右錯開一點，不要排成一條線。
         let aside: Float
         let shift: Float
-        /// 走到哪裡了。
+        /// 走到哪裡了。小於 0 是還在門外排隊。
         var way: Float
         var face: Float
         var rest: Float = 0
@@ -17,6 +20,10 @@ struct Museum3DCrowd {
         var lean: Float = 0
         var phase: Float
         var going: Float = 0
+        /// 多大，在門口出現和離開時才不是 1。整個人一起變，不壓扁。
+        var grow: Float = 1
+        /// 要離開的往哪邊走：1 照原來的方向，-1 掉頭。
+        var out: Float = 1
     }
 
     // 客人沿ㄈ字走道走。
@@ -24,12 +31,23 @@ struct Museum3DCrowd {
     private static let left: Float = -8.6
     private static let right: Float = 6
     private static let long = right - left
-    private static let loop = long * 2 + lane * 2
+    /// 出口：靠自己這排走到底。
+    private static let gate = long * 2 + lane * 2
+    /// 走一圈，最後一段在門外轉身走回入口。
+    private static let loop = gate + lane * 2
+    // 新來的一個跟一個進門，隔多遠；一對的靠近一點。
+    private static let gap: Float = 1.1
+    private static let pairGap: Float = 0.55
+    // 要離開的走快幾倍，在門口幾秒出現、幾秒不見。
+    private static let hurry: Float = 1.8
+    private static let fading: Float = 0.3
     static let bones = 6
 
     let hall: Int
     private var kind: MuseumGuest
     private var guests: [Walker] = []
+    /// 正要走出去的。
+    private var leavers: [Walker] = []
     private var staff: Walker?
     private var time: Float = 0
 
@@ -45,42 +63,94 @@ struct Museum3DCrowd {
         popularity > 0 ? min(13, 3 + Int((Float(popularity) / 7).rounded())) : 0
     }
 
-    mutating func gather(_ kind: MuseumGuest, count: Int, model: Museum3DModel) {
-        if kind != self.kind { guests = [] }
+    /// 換成這種客人、這麼多個。moves：多的從門口走進來，少的走到門口才離開。不演就直接站在走道上。
+    mutating func gather(_ kind: MuseumGuest, count: Int, model: Museum3DModel, moves: Bool) {
+        let stays = kind == self.kind ? min(count, guests.count) : 0
+        if moves { leavers += guests.dropFirst(stays).filter { $0.grow > 0 }.map { Self.leaving($0) } }
+        guests = Array(guests.prefix(stays))
         self.kind = kind
-        guests = Array(guests.prefix(count))
         if let looks = model.people[kind.rawValue] {
-            while guests.count < count { guests.append(Self.guest(guests.count, kind, looks)) }
+            while guests.count < count {
+                let order = guests.count
+                if !moves {
+                    guests.append(Self.guest(order, kind, looks))
+                } else if let index = leavers.firstIndex(where: { $0.kind == kind && $0.order == order }) {
+                    // 還沒走出去就又要他了。
+                    guests.append(leavers.remove(at: index))
+                } else {
+                    guests.append(coming(Self.guest(order, kind, looks)))
+                }
+            }
         }
         if staff == nil, let looks = model.people["staff"] {
             let number = hall % looks.count
             staff = Walker(
-                person: looks[number], number: number, pace: 0, aside: 0, shift: Float(hall), way: 0, face: 0,
-                phase: Float(number) * 1.7
+                person: looks[number], number: number, order: 0, kind: kind, pace: 0, aside: 0,
+                shift: Float(hall), way: 0, face: 0, phase: Float(number) * 1.7
             )
         }
     }
 
+    /// 排在門外最後面。
+    private func coming(_ guest: Walker) -> Walker {
+        var one = guest
+        let last = guests.map(\.way).min() ?? 1
+        let isSecond = one.kind == .date && one.order % 2 == 1
+        // 剛進門的那一個也要隔開。
+        one.way = min(0, last - (isSecond ? Self.pairGap : Self.gap))
+        one.face = Self.path(one.way).face
+        one.grow = 0
+        return one
+    }
+
+    /// 走近的那一邊出去。
+    private static func leaving(_ guest: Walker) -> Walker {
+        var one = guest
+        one.rest = 0
+        one.looksAt = nil
+        one.out = one.way < gate - one.way ? -1 : 1
+        return one
+    }
+
+    /// 直接到結果：要走的不見，還在門外的站到走道上。
+    mutating func settle() {
+        leavers = []
+        for index in guests.indices {
+            if guests[index].way < 0 {
+                guests[index].way = Self.start(guests[index].order, guests[index].kind)
+                guests[index].face = Self.path(guests[index].way).face
+            }
+            guests[index].grow = 1
+        }
+    }
+
+    /// 第一次看到的時候，第 k 個站在走道的哪裡。門外不站人。
+    private static func start(_ k: Int, _ kind: MuseumGuest) -> Float {
+        let isPair = kind == .date
+        let behind: Float = isPair ? Float(k % 2) * 0.55 : 0
+        let step: Float = Float(isPair ? k / 2 : k) * gate * 0.381 + behind
+        return step.truncatingRemainder(dividingBy: gate)
+    }
+
     private static func guest(_ k: Int, _ kind: MuseumGuest, _ looks: [Museum3DModel.Person]) -> Walker {
         let isPair = kind == .date
-        let group = isPair ? k / 2 : k
-        let behind: Float = isPair ? Float(k % 2) * 0.55 : 0
-        let step: Float = Float(group) * loop * 0.381 + behind
-        let way = step.truncatingRemainder(dividingBy: loop)
+        let way = start(k, kind)
         let number = k % looks.count
         let pace: Float = isPair ? 0.72 : 0.62 + Float(k * 7 % 5) * 0.07
         let aside: Float = isPair ? 0 : Float(k % 3 - 1) * 0.26
         return Walker(
-            person: looks[number], number: number, pace: pace, aside: aside, shift: Float(k) * 1.3, way: way,
-            face: path(way).face,
-            phase: Float(number) * 1.7
+            person: looks[number], number: number, order: k, kind: kind, pace: pace, aside: aside,
+            shift: Float(k) * 1.3, way: way, face: path(way).face, phase: Float(number) * 1.7
         )
     }
 
-    private static func path(_ t: Float) -> (x: Float, z: Float, face: Float) {
+    /// 門外排隊的在入口再過去的直線上，超過一圈的接著下一圈。
+    private static func path(_ way: Float) -> (x: Float, z: Float, face: Float) {
+        let t = way < loop ? way : way - loop
         if t < long { return (left + t, -lane, 0) }
         if t < long + lane * 2 { return (right, t - long - lane, -Float.pi / 2) }
-        return (right - (t - long - lane * 2), lane, .pi)
+        if t < gate { return (right - (t - long - lane * 2), lane, .pi) }
+        return (left, lane - (t - gate), Float.pi / 2)
     }
 
     /// 過 dt 秒。hasFish 是這館六個缸位有沒有魚，star 是招牌在這館的第幾個。
@@ -91,6 +161,12 @@ struct Museum3DCrowd {
             walk(&one, dt, hasFish: hasFish, star: star)
             guests[index] = one
         }
+        for index in leavers.indices {
+            var one = leavers[index]
+            walkOut(&one, dt)
+            leavers[index] = one
+        }
+        leavers.removeAll { $0.grow <= 0 }
         if var one = staff {
             stride(&one, dt, going: abs(cos(time * 0.16 + one.shift)) > 0.25, pace: 8.5)
             staff = one
@@ -115,13 +191,28 @@ struct Museum3DCrowd {
                     one.looksAt = isBack ? Float.pi / 2 : -Float.pi / 2
                 }
             }
-            if one.way > Self.loop { one.way = 0 }
+            if one.way >= Self.loop { one.way -= Self.loop }
         }
+        if one.way >= 0 { one.grow = min(1, one.grow + dt / Self.fading) }
         let spot = Self.path(one.way)
         one.face += museum3DTurn(from: one.face, to: one.looksAt ?? spot.face) * min(1, dt * 7)
         let side: Float = one.looksAt == nil ? 0 : (spot.z < 0 ? -0.3 : 0.3)
         one.lean += (side - one.lean) * min(1, dt * 3)
-        stride(&one, dt, going: one.looksAt == nil, pace: kind == .school ? 11 : 8.5)
+        stride(&one, dt, going: one.looksAt == nil, pace: Self.steps(one.kind))
+    }
+
+    /// 一步踩多快。
+    private static func steps(_ kind: MuseumGuest) -> Float { kind == .school ? 11 : 8.5 }
+
+    /// 走到門口，出了門就不見。
+    private func walkOut(_ one: inout Walker, _ dt: Float) {
+        one.way += one.out * one.pace * Self.hurry * dt
+        let isOut = one.out > 0 ? one.way >= Self.gate : one.way <= 0
+        if isOut { one.grow = max(0, one.grow - dt / Self.fading) }
+        let ahead = Self.path(one.way).face + (one.out > 0 ? 0 : Float.pi)
+        one.face += museum3DTurn(from: one.face, to: ahead) * min(1, dt * 7)
+        one.lean += (0 - one.lean) * min(1, dt * 3)
+        stride(&one, dt, going: true, pace: Self.steps(one.kind) * Self.hurry)
     }
 
     private func stride(_ one: inout Walker, _ dt: Float, going: Bool, pace: Float) {
@@ -135,10 +226,12 @@ struct Museum3DCrowd {
     func items(bones: inout [Museum3DMatrix]) -> [Museum3DItem] {
         let base = Museum3DPlan.z(ofHall: hall)
         var made: [Museum3DItem] = []
-        for one in guests {
+        for one in guests + leavers where one.grow > 0 {
             let spot = Self.path(one.way)
             let at = SIMD3<Float>(spot.x, 0.02, base + spot.z + one.aside + one.lean)
-            made.append(item(one, at: Museum3DMatrix.move(at).then(.turn(y: one.face)), isStaff: false, bones: &bones))
+            var place = Museum3DMatrix.move(at).then(.turn(y: one.face))
+            if one.grow < 1 { place = place.then(.grow(SIMD3(one.grow, one.grow, one.grow))) }
+            made.append(item(one, at: place, isStaff: false, bones: &bones))
         }
         if let one = staff {
             let swing = time * 0.16 + one.shift
@@ -162,7 +255,7 @@ struct Museum3DCrowd {
         let bob = abs(cos(one.phase)) * one.going * 0.025
         let rig = Museum3DMatrix.move(SIMD3(0, bob, 0)).then(.turn(x: step * 0.035))
         // 攝影的人停下來會雙手扶相機；拿東西的手抬起來一點。
-        let pose: Float = !isStaff && kind == .photo ? 1.2 * (1 - one.going) : 0
+        let pose: Float = !isStaff && one.kind == .photo ? 1.2 * (1 - one.going) : 0
         let holds = person.hand != nil
         let raised: Float = isStaff ? 0.12 : 1
         let first: Float = holds ? raised - step * 0.12 : pose - step * 0.55

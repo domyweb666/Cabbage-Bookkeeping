@@ -11,30 +11,26 @@ public final class Museum3DWorld {
 
     public let model: Museum3DModel
     public private(set) var spots: [Museum3DSpot] = []
-    private var tanks: [Museum3DTank?] = []
+    private(set) var tanks: [Museum3DTank?] = []
     private var crowds: [Museum3DCrowd] = []
     private var star: Int?
     private var time: Float = 0
+    /// 上一次的缸，拿來認誰搬去哪裡。
+    private var sites: [MuseumTank?] = []
+
+    /// 搬家時提多高：要過得了最高的缸。兩缸對調時另一缸再高一個缸，才不會撞在一起。
+    private static let carried: Float = 2.5
+    private static let carriedOver: Float = 4.9
 
     public init(_ model: Museum3DModel) {
         self.model = model
     }
 
-    /// 換成這個進度。只有變了的缸會重組，魚留在原來的地方。
-    /// grows：新蓋的、變大的缸要不要長出來。停住的時候給 false。
+    /// 換成這個進度。本來就在的缸和魚都接著用，只有變的地方會動；點擊用的 spots 馬上是新的。
+    /// grows：要不要演過場。停住的時候給 false，直接是結果。
     public func show(_ state: MuseumState, guest: MuseumGuest, grows: Bool) {
-        let isFirst = tanks.isEmpty
-        spots = Museum3DPlan.spots(state)
-        tanks = state.sites.enumerated().map { site, tank in
-            guard let tank else { return nil }
-            if tanks.indices.contains(site), let old = tanks[site], old.shape == Museum3DTank.shape(of: tank, site: site) {
-                old.stock(tank.fish)
-                return old
-            }
-            let fresh = Museum3DTank(tank, site: site, model: model)
-            if grows, !isFirst { fresh.grow() }
-            return fresh
-        }
+        let moves = grows && !tanks.isEmpty
+        place(state, moves: moves)
         star = tanks.indices.contains(state.star) && tanks[state.star] != nil ? state.star : nil
 
         let each = MuseumIncome.popularities(state)
@@ -42,18 +38,85 @@ public final class Museum3DWorld {
         for hall in 0..<state.halls {
             if crowds.count <= hall { crowds.append(Museum3DCrowd(hall: hall, kind: guest)) }
             let total = each.dropFirst(hall * Museum3DPlan.perHall).prefix(Museum3DPlan.perHall).reduce(0, +)
-            crowds[hall].gather(guest, count: Museum3DCrowd.size(total), model: model)
+            crowds[hall].gather(guest, count: Museum3DCrowd.size(total), model: model, moves: moves)
+        }
+        if !grows { settle() }
+    }
+
+    private func place(_ state: MuseumState, moves: Bool) {
+        let oldSpots = spots, oldTanks = tanks
+        let sources = Self.sources(of: state.sites, from: sites)
+        spots = Museum3DPlan.spots(state)
+        sites = state.sites
+        var moved = 0
+        tanks = state.sites.enumerated().map { site, tank in
+            guard let tank else { return nil }
+            guard let source = sources[site], let old = oldTanks[source] else {
+                let fresh = Museum3DTank(tank, site: site, model: model)
+                if moves { fresh.grow() }
+                return fresh
+            }
+            let offset = old.offset
+            old.change(to: tank, site: site)
+            if source != site {
+                let from = oldSpots[source], to = spots[site]
+                let away = SIMD3<Float>(from.x - to.x + offset.x, offset.y, from.z - to.z + offset.z)
+                old.travel(from: away, height: moved % 2 == 0 ? Self.carried : Self.carriedOver)
+                moved += 1
+            }
+            return old
         }
     }
 
-    /// 停住：長到一半的缸直接長好。
-    public func settle() { tanks.forEach { $0?.settle() } }
+    /// 新的每個缸位，是從以前第幾個缸位來的。新蓋的是 nil。
+    /// 先認完全沒變的，再認內容一樣、換了位置的，剩下的才是在原地變了樣子的。
+    static func sources(of new: [MuseumTank?], from old: [MuseumTank?]) -> [Int?] {
+        var found = [Int?](repeating: nil, count: new.count)
+        var used = Set<Int>()
+        func claim(_ site: Int, _ source: Int) {
+            found[site] = source
+            used.insert(source)
+        }
+        for (site, tank) in new.enumerated() where old.indices.contains(site) {
+            if let tank, let was = old[site], isSame(tank, was) { claim(site, site) }
+        }
+        for (site, tank) in new.enumerated() where found[site] == nil {
+            guard let tank else { continue }
+            let source = old.indices.first { index in
+                guard !used.contains(index), let was = old[index] else { return false }
+                return isSame(tank, was)
+            }
+            if let source { claim(site, source) }
+        }
+        for (site, tank) in new.enumerated() where found[site] == nil && old.indices.contains(site) {
+            // 缸只會變大，種類也不會換。不是這樣就是別的缸。
+            guard let tank, let was = old[site], !used.contains(site) else { continue }
+            if tank.kind == was.kind, tank.hall == was.hall, tank.level >= was.level { claim(site, site) }
+        }
+        return found
+    }
+
+    /// 是不是同一缸。門票一直在變，不看。
+    private static func isSame(_ one: MuseumTank, _ two: MuseumTank) -> Bool {
+        one.kind == two.kind && one.hall == two.hall && one.level == two.level && one.fish == two.fish
+            && one.hasShip == two.hasShip && one.decor == two.decor
+    }
+
+    /// 停住：演到一半的直接到結果。
+    public func settle() {
+        tanks.forEach { $0?.settle() }
+        for hall in crowds.indices { crowds[hall].settle() }
+    }
 
     /// 過 dt 秒。太久沒畫（剛從別頁回來）不會一次跳很遠。
     public func step(_ dt: Float, halls: ClosedRange<Int>) {
         let dt = min(0.05, max(0, dt))
         time += dt
-        for (site, tank) in tanks.enumerated() where halls.contains(site / Museum3DPlan.perHall) { tank?.step(dt) }
+        for (site, tank) in tanks.enumerated() {
+            // 搬去別館的，兩邊都看得到它在路上，所以不管在哪一館都要走。
+            guard let tank, tank.isTravelling || halls.contains(site / Museum3DPlan.perHall) else { continue }
+            tank.step(dt)
+        }
         for hall in crowds.indices where halls.contains(hall) {
             let first = hall * Museum3DPlan.perHall
             let hasFish = (first..<(first + Museum3DPlan.perHall)).map { site in
@@ -82,23 +145,21 @@ public final class Museum3DWorld {
                 .move(SIMD3(0, 0, Museum3DPlan.z(ofHall: hall)))
             )
         }
-        for (site, spot) in spots.enumerated() where halls.contains(site / Museum3DPlan.perHall) {
-            let place = Museum3DMatrix.move(SIMD3(spot.x, 0.02, spot.z))
-            guard let tank = tanks[site] else {
-                put("plot", place)
-                continue
+        for (site, spot) in spots.enumerated() {
+            let isSeen = halls.contains(site / Museum3DPlan.perHall)
+            let at = SIMD3<Float>(spot.x, 0.02, spot.z)
+            if let tank = tanks[site] {
+                if isSeen || tank.isTravelling { frame.items += tank.items(at: .move(at + tank.offset)) }
+            } else if isSeen {
+                put("plot", .move(at))
             }
-            let grown = tank.rise == 1 ? place : place.then(.grow(SIMD3(1, tank.rise, 1)))
-            for var item in tank.parts {
-                item.place = grown * item.place
-                frame.items.append(item)
-            }
-            frame.items += tank.fishItems(at: grown)
         }
-        if let star, halls.contains(star / Museum3DPlan.perHall) {
-            let spot = spots[star]
-            let z = spot.z + (spot.isBack ? spot.d / 2 - 0.1 : 0.4 - spot.d / 2)
-            put("sign", .move(SIMD3(spot.x + spot.w / 2 + 0.42, 0, z)))
+        if let star, halls.contains(star / Museum3DPlan.perHall), let tank = tanks[star] {
+            // 招牌跟著缸走，缸變大時一起讓開。
+            let spot = spots[star], size = tank.room
+            let z: Float = spot.isBack ? size.z / 2 - 0.1 : 0.4 - size.z / 2
+            let beside = SIMD3<Float>(spot.x + size.x / 2 + 0.42, 0, spot.z + z)
+            put("sign", .move(beside + tank.offset))
         }
         for crowd in crowds where halls.contains(crowd.hall) {
             let people = crowd.items(bones: &frame.bones)

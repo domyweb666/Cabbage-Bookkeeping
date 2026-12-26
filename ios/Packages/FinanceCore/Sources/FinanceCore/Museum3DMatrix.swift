@@ -125,6 +125,12 @@ func museum3DTurn(from now: Float, to want: Float) -> Float {
     (want - now).remainder(dividingBy: 2 * Float.pi)
 }
 
+/// 0 到 1，頭尾都慢。超出去的當 0 或 1。
+func museum3DSmooth(_ k: Float) -> Float {
+    let k = min(1, max(0, k))
+    return k * k * (3 - 2 * k)
+}
+
 /// 一個缸位的位置和大小（世界座標）。沒蓋的是地上那塊藍圖。
 public struct Museum3DSpot: Equatable, Sendable {
     public let x: Float

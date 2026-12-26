@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 // 全 app 同一條資源列：門票、海藻、礁石、珊瑚、貝殼、自選材料，順序固定。館和帳本的最上面都是它。
-// 記完一筆、視窗收了，剛拿到的材料從畫面中間飛進對應那一格：時間在 ResourceBar 算，
+// 記完一筆、視窗收了，剛拿到的材料先在畫面中間冒出來，再一個接一個走弧線飛進對應那一格：時間在 ResourceBar 算，
 // 圖示畫在最外層（MuseumDropLayer，掛在 smallFishHost），才不會被帳本的清單蓋到。
 
 struct ResourceBar: View {
@@ -19,7 +19,11 @@ struct ResourceBar: View {
 
     /// 已經飛完的那一則提示。沒飛完之前，那幾格的數字先扣著。
     @State private var landed: Toast.ID?
-    @State private var bumping: Set<MuseumKind?> = []
+    /// 正在飛的那一則，已經有幾個飛到。到一個，那一格的數字就加一份。
+    @State private var flying: Toast.ID?
+    @State private var arrived = 0
+    /// 每一格飛到過幾個。多一個就彈一下。
+    @State private var hits: [MuseumKind?: Int] = [:]
 
     /// 四種材料，最後一個 nil 是自選。
     private static let kinds: [MuseumKind?] = MuseumKind.allCases.map { Optional($0) } + [nil]
@@ -89,7 +93,7 @@ struct ResourceBar: View {
 
     private func material(_ kind: MuseumKind?) -> some View {
         let held = kind.map { state.mats[$0] } ?? state.free
-        let coming = arriving.reduce(0) { $0 + ($1.kind == kind ? $1.count : 0) }
+        let coming = arriving.reduce(0) { $0 + ($1 == kind ? 1 : 0) }
         let count = max(0, held - coming)
         return HStack(spacing: Gap.tight) {
             MuseumMaterialIcon(kind, size: Theme.Part.hallIcon)
@@ -108,7 +112,11 @@ struct ResourceBar: View {
                 .contentTransition(reduceMotion ? .opacity : .identity)
         }
         .frame(minHeight: Metric.buttonCompact)
-        .scaleEffect(bumping.contains(kind) ? Motion.museumBumpScale : 1)
+        .phaseAnimator([false, true], trigger: hits[kind, default: 0]) { cell, isUp in
+            cell.scaleEffect(isUp ? Motion.museumBumpScale : 1)
+        } animation: { isUp in
+            isUp ? Motion.museumBump : Motion.change
+        }
         .accessibilityElement(children: .ignore)
         // 讀屏念真的份數，不等動畫。
         .accessibilityLabel(Words.MuseumHall.amount(Words.Museum.material(kind), held))
@@ -117,47 +125,66 @@ struct ResourceBar: View {
 
     // MARK: 材料飛進來
 
-    /// 畫面測試（資料放記憶體、或帶 -wipeStore）不動，數字直接是新的。
-    private static let isStill = AppConfig.current.inMemory || AppConfig.current.wipe
-
     /// 有拿到材料的那一則提示。
     private var gainToast: Toast.ID? {
         guard let toast = model.toast, !toast.gains.isEmpty else { return nil }
         return toast.id
     }
 
-    /// 還沒飛進來的材料。換分頁會換一條新的資源列，所以也看 MuseumDrop 記的，同一則不飛第二次。
-    private var arriving: [MuseumGain] {
-        guard !Self.isStill, let toast = model.toast, toast.id != landed, toast.id != MuseumDrop.shared.landed
-        else { return [] }
-        return toast.gains
+    /// 還沒飛進來的材料，一份一個。換分頁會換一條新的資源列，所以也看 MuseumDrop 記的，同一則不飛第二次。
+    private var arriving: [MuseumKind?] {
+        guard !MuseumScreens.isStill, let toast = model.toast, toast.id != landed else { return [] }
+        let pieces = MuseumDrop.pieces(toast.gains)
+        if toast.id == flying { return Array(pieces.dropFirst(arrived)) }
+        return toast.id == MuseumDrop.shared.landed ? [] : pieces
     }
 
     /// 等記一筆的視窗收完才飛。連續記帳時視窗一直開著，提示換成下一則這裡就重來，收掉之後只飛最後那一則；
     /// 提示時間到了就不飛，數字直接是新的。減少動態時不飛，數字淡入淡出換成新的。
     private func dropGains() async {
-        let gains = arriving
-        guard let id = gainToast, !gains.isEmpty else { return }
+        let pieces = arriving
+        guard let id = gainToast, !pieces.isEmpty else { return }
         let drop = MuseumDrop.shared
-        drop.begin(id, reduceMotion ? [] : gains)
+        drop.begin(id, reduceMotion ? [] : pieces)
         defer { drop.end(id) }
         repeat {
             guard await pause(Motion.afterSheet) else { return }
         } while MuseumScreens.hasPresented
-        if !reduceMotion {
-            withAnimation(Motion.museumPop) { drop.phase = .above }
-            guard await pause(Motion.museumPopStay) else { return }
-            withAnimation(Motion.museumFall) { drop.phase = .landed }
-            guard await pause(Motion.museumPopStay) else { return }
+        if reduceMotion {
+            drop.landed = id
+            withAnimation(Motion.changeReduced) { landed = id }
+            return
         }
+        withAnimation(Motion.museumPop) { drop.isOut = true }
+        guard await pause(Motion.museumPopStay) else { return }
+        // 飛出去就算飛過了。飛到一半離開這一頁，回來時數字直接是新的，不重飛也不少加。
         drop.landed = id
-        drop.end(id)
-        withAnimation(reduceMotion ? Motion.changeReduced : Motion.museumBump) {
-            landed = id
-            if !reduceMotion { bumping = Set(gains.map(\.kind)) }
+        flying = id
+        arrived = 0
+        defer { landed = id }
+        await fly(pieces)
+    }
+
+    /// 一個接一個飛出去，到一個加一份。中途被取消就停下來，剩下的由 dropGains 收尾。
+    private func fly(_ pieces: [MuseumKind?]) async {
+        let drop = MuseumDrop.shared
+        drop.aim()
+        let clock = ContinuousClock()
+        let start = clock.now
+        for step in MuseumDropPlan(count: pieces.count).steps {
+            // 每一步都從起飛那一刻算起，等得久一點也不會越差越多。
+            try? await Task.sleep(until: start.advanced(by: .seconds(step.at)), clock: clock)
+            guard !Task.isCancelled else { return }
+            switch step.beat {
+            case .launch:
+                withAnimation(Motion.museumFly) { drop.launched += 1 }
+            case .arrive(let index):
+                drop.arrived = index + 1
+                if index == 0 { Haptics.materialLanded() }
+                hits[pieces[index], default: 0] += 1
+                withAnimation(Motion.museumBump) { arrived = index + 1 }
+            }
         }
-        _ = await pause(Motion.museumPopStay / 2)
-        withAnimation(Motion.change) { bumping = [] }
     }
 
     /// 等一下。中途被取消（換了一則提示、離開這一頁）回 false。
@@ -191,9 +218,12 @@ private struct ResourceTicketCount: View {
 
 // MARK: - 材料掉進來
 
-/// 現在有沒有彈出來的視窗（跟 RootView 開記一筆前看的是同一件事）。
 @MainActor
 enum MuseumScreens {
+    /// 畫面測試（資料放記憶體、或帶 -wipeStore）不演過場，直接是結果。
+    static let isStill = AppConfig.current.inMemory || AppConfig.current.wipe
+
+    /// 現在有沒有彈出來的視窗（跟 RootView 開記一筆前看的是同一件事）。
     static var hasPresented: Bool {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -203,20 +233,54 @@ enum MuseumScreens {
 }
 
 extension Motion {
-    /// 剛拿到的材料：先在畫面中間冒出來，再掉進資源列，那一格彈一下。減少動態時不飛，數字淡入淡出。
+    /// 剛拿到的材料：先在畫面中間冒出來，再一個接一個飛進資源列，到一個那一格彈一下。減少動態時不飛，數字淡入淡出。
     static let museumPop = Animation.snappy(duration: 0.25)
-    static let museumFall = Animation.easeIn(duration: 0.35)
+    /// 一個從飛出去到飛到要幾秒。MuseumDropPlan 用同一個數字算什麼時候到。
+    static let museumFlySeconds: Double = 0.45
+    static let museumFly = Animation.easeIn(duration: museumFlySeconds)
+    /// 一個比一個晚多久。份數多時縮短，整串在 museumFlyTotal 秒內飛完。
+    static let museumFlyGap: Double = 0.08
+    static let museumFlyTotal: Double = 1.2
+    /// 弧線往外彎多少（飛的距離的倍數）。
+    static let museumFlyBend: CGFloat = 0.22
     static let museumBump = Animation.easeOut(duration: 0.15)
     static let museumPopStay: Double = 0.4
     static let museumPopScale: CGFloat = 1.4
-    /// 好幾份時左右隔多開。
+    /// 冒出來之前多大。
+    static let museumPopFrom: CGFloat = 0.5
+    /// 好幾份時左右隔多開。份數多時縮小，整排最寬佔畫面 museumPopWidth。
     static let museumPopSpread: CGFloat = 36
+    static let museumPopWidth: CGFloat = 0.7
     static let museumBumpScale: CGFloat = 1.28
 }
 
-/// 剛拿到的材料掉到哪了：還沒冒出來、在畫面中間、進資源列。
-enum MuseumCardDrop {
-    case hidden, above, landed
+/// 一串材料什麼時候飛出去、什麼時候到。秒數從第一個飛出去算起，照先後排好。
+struct MuseumDropPlan {
+    enum Beat: Equatable {
+        case launch
+        /// 第幾個到了，從 0 開始。
+        case arrive(Int)
+    }
+
+    struct Step: Equatable {
+        let at: Double
+        let beat: Beat
+    }
+
+    let steps: [Step]
+
+    init(count: Int) {
+        let gap = Self.gap(count: count)
+        let launches = (0..<count).map { Step(at: Double($0) * gap, beat: .launch) }
+        let arrivals = (0..<count).map { Step(at: Double($0) * gap + Motion.museumFlySeconds, beat: .arrive($0)) }
+        steps = (launches + arrivals).sorted { $0.at < $1.at }
+    }
+
+    /// 一個比一個晚多久。
+    static func gap(count: Int) -> Double {
+        guard count > 1 else { return 0 }
+        return min(Motion.museumFlyGap, (Motion.museumFlyTotal - Motion.museumFlySeconds) / Double(count - 1))
+    }
 }
 
 /// 正在飛的材料。資源列管時間、記下每一格在哪；MuseumDropLayer 照著畫。
@@ -227,10 +291,16 @@ final class MuseumDrop {
 
     /// 一份材料一個圖示。
     private(set) var pieces: [MuseumKind?] = []
-    var phase = MuseumCardDrop.hidden
+    /// 在畫面中間冒出來了。
+    var isOut = false
+    /// 前面幾個已經飛出去、前面幾個已經飛到。
+    var launched = 0
+    var arrived = 0
     /// 每種材料那一格在整個畫面上的位置。
     @ObservationIgnored var targets: [MuseumKind?: CGPoint] = [:]
-    /// 已經飛完的那一則提示。
+    /// 起飛那一刻的 targets。格子彈的時候位置會動，飛到一半的不能跟著跳。
+    @ObservationIgnored private(set) var aims: [MuseumKind?: CGPoint] = [:]
+    /// 已經飛過的那一則提示。
     @ObservationIgnored var landed: Toast.ID?
     @ObservationIgnored private var active: Toast.ID?
 
@@ -239,18 +309,32 @@ final class MuseumDrop {
     /// 等著飛、或正在飛。小魚卡等它飛完才出。
     var isBusy: Bool { active != nil }
 
-    func begin(_ id: Toast.ID, _ gains: [MuseumGain]) {
-        active = id
-        phase = .hidden
-        pieces = gains.flatMap { Array(repeating: $0.kind, count: $0.count) }
+    /// 一份一個，照拿到的先後。
+    static func pieces(_ gains: [MuseumGain]) -> [MuseumKind?] {
+        gains.flatMap { Array(repeating: $0.kind, count: $0.count) }
     }
+
+    func begin(_ id: Toast.ID, _ pieces: [MuseumKind?]) {
+        active = id
+        reset()
+        self.pieces = pieces
+    }
+
+    /// 要起飛了，記住每一格現在在哪。
+    func aim() { aims = targets }
 
     /// 換了下一則之後，前一則才收尾的話不動。
     func end(_ id: Toast.ID) {
         guard active == id else { return }
         active = nil
+        reset()
+    }
+
+    private func reset() {
         pieces = []
-        phase = .hidden
+        isOut = false
+        launched = 0
+        arrived = 0
     }
 }
 
@@ -264,10 +348,7 @@ struct MuseumDropLayer: View {
             GeometryReader { proxy in
                 let area = proxy.frame(in: .global)
                 ForEach(Array(pieces.enumerated()), id: \.offset) { index, kind in
-                    MuseumMaterialIcon(kind, size: Theme.Part.hallIcon)
-                        .scaleEffect(drop.phase == .landed ? 1 : Motion.museumPopScale)
-                        .opacity(drop.phase == .hidden ? 0 : 1)
-                        .position(place(index, of: pieces, in: area))
+                    piece(index, kind, from: start(index, of: pieces.count, in: area.size), in: area)
                 }
             }
             .ignoresSafeArea()
@@ -276,14 +357,50 @@ struct MuseumDropLayer: View {
         }
     }
 
-    /// 先在畫面中間，好幾份就左右排開；再到自己那一格。
-    private func place(_ index: Int, of pieces: [MuseumKind?], in area: CGRect) -> CGPoint {
-        if drop.phase == .landed, let target = drop.targets[pieces[index]] {
-            return CGPoint(x: target.x - area.minX, y: target.y - area.minY)
-        }
-        let middle = CGFloat(pieces.count - 1) / 2
-        return CGPoint(
-            x: area.width / 2 + (CGFloat(index) - middle) * Motion.museumPopSpread, y: area.height / 2
+    private func piece(_ index: Int, _ kind: MuseumKind?, from start: CGPoint, in area: CGRect) -> some View {
+        let isLaunched = index < drop.launched
+        let isShown = drop.isOut && index >= drop.arrived
+        // 不知道那一格在哪就留在原地，時間到了一樣收掉。
+        let end = drop.aims[kind].map { CGPoint(x: $0.x - area.minX, y: $0.y - area.minY) } ?? start
+        return MuseumMaterialIcon(kind, size: Theme.Part.hallIcon)
+            .scaleEffect(isLaunched ? 1 : drop.isOut ? Motion.museumPopScale : Motion.museumPopFrom)
+            .opacity(isShown ? 1 : 0)
+            .position(start)
+            .modifier(MuseumFlight(progress: isLaunched ? 1 : 0, start: start, end: end))
+    }
+
+    /// 在畫面中間，好幾份就左右排開。
+    private func start(_ index: Int, of count: Int, in size: CGSize) -> CGPoint {
+        let widest = size.width * Motion.museumPopWidth / CGFloat(max(1, count - 1))
+        let spread = min(Motion.museumPopSpread, widest)
+        let middle = CGFloat(count - 1) / 2
+        return CGPoint(x: size.width / 2 + (CGFloat(index) - middle) * spread, y: size.height / 2)
+    }
+}
+
+/// 從 start 走弧線到 end：往上飛的同時往外彎，左邊的往左、右邊的往右。
+private struct MuseumFlight: GeometryEffect {
+    var progress: CGFloat
+    let start: CGPoint
+    let end: CGPoint
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let far = CGPoint(x: end.x - start.x, y: end.y - start.y)
+        let side: CGFloat = far.x < 0 ? -1 : 1
+        // 彎的那一點：半路上，再往飛的方向的旁邊推出去。
+        let bend = CGPoint(
+            x: far.x / 2 - far.y * Motion.museumFlyBend * side,
+            y: far.y / 2 + far.x * Motion.museumFlyBend * side
+        )
+        let near = 2 * (1 - progress) * progress
+        let last = progress * progress
+        return ProjectionTransform(
+            CGAffineTransform(translationX: near * bend.x + last * far.x, y: near * bend.y + last * far.y)
         )
     }
 }

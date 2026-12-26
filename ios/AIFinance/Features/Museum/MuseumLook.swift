@@ -15,6 +15,8 @@ struct MuseumLookCanvas: UIViewRepresentable {
     let picked: Int?
     /// 魚缸主題。原本的話畫法什麼都不改。
     var theme = TankTheme.original
+    /// 點一次魚加一，再點同一條也會加。變了就叫那條魚轉過來打招呼。
+    var greets = 0
     /// 點到第幾條魚；nil 是點到空的地方。
     let onTapFish: (_ index: Int?) -> Void
 
@@ -110,6 +112,13 @@ final class MuseumLookMetalView: MTKView, UIGestureRecognizerDelegate {
         load(new.state.tank(at: new.site), site: new.site)
         if new.picked != old?.picked { move.select(new.picked != nil) }
         settle()
+        if let old, new.greets != old.greets { greet(new.picked) }
+    }
+
+    /// 點到的魚往鏡頭這邊反應一下。停住（減少動態、低耗電、畫面測試）時不做。
+    private func greet(_ picked: Int?) {
+        guard runs, let picked, let looking else { return }
+        looking.tank.greet(picked, toward: move.shot.eye)
     }
 
     /// 同一缸只換魚，種類、大小、沉船、造景變了才重組。缸不見了就清空。

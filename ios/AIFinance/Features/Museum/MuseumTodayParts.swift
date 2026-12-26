@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-// 今天卡裡的每一塊：今天的材料三格、客人、對帳和月結、下一個目標、第一步。
+// 今天卡裡的每一塊：今天的材料三格、客人、對帳和月結、下一個目標、第一步，和做完一件時打的勾。
 
 extension Theme.Part {
     /// 材料三格的一格最窄多寬，裡面的材料圖示多大。
@@ -9,6 +9,141 @@ extension Theme.Part {
     static let todaySlotIcon: CGFloat = 22
     /// 還沒拿到的虛線框。
     static let todaySlotDash = StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+    /// 目標打勾時，底下的字淡到多少。
+    static let todayGoalFaded: Double = 0.35
+}
+
+extension Motion {
+    /// 今天卡做完一件：勾彈出來，停一下，那一列再收走。減少動態時勾用淡入。
+    static let todayCheck = Animation.bouncy(duration: 0.4)
+    /// 勾從多小彈出來。
+    static let todayCheckFrom: CGFloat = 0.3
+    /// 從勾出來到換成新的樣子（秒）。
+    static let todayCheckStay: Double = 0.8
+    /// 剛打開、剛換日的這幾秒，資料變了直接換，不演。
+    static let todayOpening: Double = 0.5
+}
+
+// MARK: - 現在是什麼樣子、做完了什麼
+
+/// 今天卡上面那幾列要畫的東西，同一刻的。拿前後兩份來比，就知道剛做完什麼。
+struct MuseumTodayFacts: Equatable {
+    let state: MuseumState
+    let today: String
+    let hasRecorded: Bool
+    let hasMissed: Bool
+    let collected: Int
+    let gains: [MuseumGain]
+    let noSpend: MuseumNoSpend
+    let guest: MuseumGuest
+    let isReconcileDue: Bool
+    /// 可以月結的那個月（yyyy-MM）。
+    let month: String?
+    let goal: MuseumGoal
+    let goalTitle: String
+    let goalHow: String?
+    let step: MuseumTodayStep
+
+    /// 今天才開館、只有送的那一缸、一筆都還沒記：只講第一步，客人和對帳先不提。
+    var isFirstStep: Bool {
+        guard case .build = goal, !goal.isReady else { return false }
+        return state.openedOn == today && !hasRecorded && state.sites.compactMap { $0 }.count == 1
+    }
+
+    /// 今天已經發過幾格材料。
+    var credited: Int {
+        guard let current = state.today, current.day == today else { return 0 }
+        return current.credited
+    }
+}
+
+/// 剛做完的一件，那一列要打勾。
+enum MuseumTodayDone: Hashable {
+    /// 收過門票。
+    case due
+    /// 記了第幾筆，從 0 開始。
+    case slot(Int)
+    case noSpend
+    case reconcile
+    case month
+    /// 下一個目標蓋好了、開好了。
+    case goal
+
+    static func between(_ before: MuseumTodayFacts, _ now: MuseumTodayFacts) -> Set<MuseumTodayDone> {
+        var done: Set<MuseumTodayDone> = []
+        if before.state.due > 0, now.state.due == 0 { done.insert(.due) }
+        if before.credited < now.credited {
+            for index in before.credited..<now.credited { done.insert(.slot(index)) }
+        }
+        if before.noSpend == .ask, now.noSpend == .done { done.insert(.noSpend) }
+        if before.isReconcileDue, !now.isReconcileDue { done.insert(.reconcile) }
+        if before.month != nil, before.month != now.month { done.insert(.month) }
+        if before.goal.isReached(from: before.state, to: now.state) { done.insert(.goal) }
+        return done
+    }
+}
+
+extension MuseumGoal {
+    /// 照著做完了：多了一缸同一種的，或那一館開了。只是換成別的目標不算。
+    func isReached(from before: MuseumState, to now: MuseumState) -> Bool {
+        switch self {
+        case let .build(kind, _, _, _):
+            let old = before.sites.filter { $0?.kind == kind }.count
+            return now.sites.filter { $0?.kind == kind }.count > old
+        case let .openHall(hall, _, _):
+            return now.halls > hall
+        case .done:
+            return false
+        }
+    }
+
+    /// 還是同一個目標，兩邊都還差一些：只有數字不一樣。
+    func isCloser(to next: MuseumGoal) -> Bool {
+        guard !isReady, !next.isReady else { return false }
+        switch (self, next) {
+        case let (.build(kind, site, _, _), .build(nextKind, nextSite, _, _)):
+            return kind == nextKind && site == nextSite
+        case let (.openHall(hall, _, _), .openHall(nextHall, _, _)):
+            return hall == nextHall
+        default:
+            return false
+        }
+    }
+}
+
+/// 打勾：原本的東西讓開，勾在同一個位置彈出來。位子不變，那一列不會變高變寬。
+private struct MuseumTodayCheck: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isDone: Bool
+
+    private var arrival: AnyTransition {
+        reduceMotion ? .opacity : .scale(scale: Motion.todayCheckFrom).combined(with: .opacity)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isDone ? 0 : 1)
+            .overlay {
+                if isDone {
+                    MuseumTodayCheckMark().transition(arrival)
+                }
+            }
+    }
+}
+
+private struct MuseumTodayCheckMark: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(Typo.body.font.weight(.bold))
+            .foregroundStyle(Theme.accent)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .fixedSize()
+            .accessibilityHidden(true)
+    }
+}
+
+private extension View {
+    func todayCheck(_ isDone: Bool) -> some View { modifier(MuseumTodayCheck(isDone: isDone)) }
 }
 
 /// 今天卡有多擠。放不下就換下一種，再放不下才用捲的。
@@ -33,6 +168,7 @@ struct MuseumTodayHead: View {
     let today: String
     let gains: [MuseumGain]
     let noSpend: MuseumNoSpend
+    let done: Set<MuseumTodayDone>
     let onNoSpend: () -> Void
 
     private var credited: Int {
@@ -99,15 +235,17 @@ struct MuseumTodayHead: View {
     private func slot(_ index: Int, fills: Bool) -> some View {
         let count = MuseumParams.standard.perEntry[index]
         let isTaken = index < credited
+        let isDone = done.contains(.slot(index))
         // 記過又刪掉的那一格不知道是哪一種，只亮數字。
         let gain = isTaken && gains.indices.contains(index) ? gains[index] : nil
         return HStack(spacing: Gap.tight) {
             if let gain { MuseumMaterialIcon(gain.kind, size: Theme.Part.todaySlotIcon) }
             number(count, isTaken: isTaken)
         }
+        .todayCheck(isDone)
         .padding(.horizontal, Gap.item)
         .frame(minWidth: Theme.Part.todaySlot, maxWidth: fills ? .infinity : nil, minHeight: Metric.buttonCompact)
-        .background { MuseumTodaySlotFrame(isTaken: isTaken) }
+        .background { MuseumTodaySlotFrame(isTaken: isTaken || isDone) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             isTaken
@@ -153,10 +291,12 @@ struct MuseumTodayHead: View {
                 Text(Words.MuseumHome.noSpend)
                     .font(Typo.subheadline.font.weight(.semibold))
                     .foregroundStyle(Theme.accent)
+                    .todayCheck(done.contains(.noSpend))
                     .frame(minHeight: Metric.touch)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.press)
+            .allowsHitTesting(!done.contains(.noSpend))
             .accessibilityLabel(Words.MuseumToday.noSpendSpoken(MuseumParams.standard.noSpend))
             .accessibilityIdentifier("museum-no-spend")
         case .done:
@@ -192,6 +332,7 @@ struct MuseumTodayLine: View {
     let text: String
     let height: CGFloat
     let id: String
+    var isDone = false
 
     var body: some View {
         HStack(spacing: Gap.group) {
@@ -203,6 +344,7 @@ struct MuseumTodayLine: View {
                     .frame(width: Theme.Part.hallIcon)
             } else {
                 MuseumTicketIcon(size: Theme.Part.hallIcon)
+                    .todayCheck(isDone)
             }
             Text(text)
                 .font(Typo.subheadline.font.monospacedDigit())
@@ -278,6 +420,7 @@ struct MuseumTodayTasks: View {
     /// 可以月結的那個月（yyyy-MM）。
     let month: String?
     let density: MuseumTodayDensity
+    let done: Set<MuseumTodayDone>
     let onReconcile: () -> Void
     let onMonth: (String) -> Void
 
@@ -288,30 +431,38 @@ struct MuseumTodayTasks: View {
             HStack(spacing: Gap.item) {
                 chip(
                     Words.MuseumToday.reconcileShort(params.reconcile),
-                    spoken: Words.MuseumToday.reconcile(params.reconcile), id: "museum-reconcile", action: onReconcile
+                    spoken: Words.MuseumToday.reconcile(params.reconcile), id: "museum-reconcile",
+                    isDone: done.contains(.reconcile), action: onReconcile
                 )
                 chip(
                     Words.MuseumToday.monthCloseShort(params.monthClose),
                     spoken: Words.MuseumToday.monthClose(month, params.monthClose), id: "museum-month",
-                    action: { onMonth(month) }
+                    isDone: done.contains(.month), action: { onMonth(month) }
                 )
             }
             .padding(.vertical, Gap.tight)
         } else {
             if isReconcileDue {
-                row(Words.MuseumToday.reconcile(params.reconcile), id: "museum-reconcile", action: onReconcile)
+                row(
+                    Words.MuseumToday.reconcile(params.reconcile), id: "museum-reconcile",
+                    isDone: done.contains(.reconcile), action: onReconcile
+                )
             }
             if isReconcileDue, month != nil { RowDivider() }
             if let month {
-                row(Words.MuseumToday.monthClose(month, params.monthClose), id: "museum-month") { onMonth(month) }
+                row(
+                    Words.MuseumToday.monthClose(month, params.monthClose), id: "museum-month",
+                    isDone: done.contains(.month), action: { onMonth(month) }
+                )
             }
         }
     }
 
-    private func row(_ text: String, id: String, action: @escaping () -> Void) -> some View {
+    private func row(_ text: String, id: String, isDone: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Gap.group) {
                 MuseumMaterialIcon(nil, size: Theme.Part.hallIcon)
+                    .todayCheck(isDone)
                 Text(text)
                     .font(Typo.subheadline.font.monospacedDigit())
                     .foregroundStyle(Theme.primaryText)
@@ -321,6 +472,7 @@ struct MuseumTodayTasks: View {
                 Image(systemName: "chevron.right")
                     .font(Typo.footnote.font.weight(.semibold))
                     .foregroundStyle(Theme.accent)
+                    .opacity(isDone ? 0 : 1)
             }
             .frame(minHeight: density.rowHeight)
             .contentShape(Rectangle())
@@ -330,10 +482,13 @@ struct MuseumTodayTasks: View {
         .accessibilityIdentifier(id)
     }
 
-    private func chip(_ text: String, spoken: String, id: String, action: @escaping () -> Void) -> some View {
+    private func chip(
+        _ text: String, spoken: String, id: String, isDone: Bool, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: Gap.tight) {
                 MuseumMaterialIcon(nil, size: Theme.Part.todaySlotIcon)
+                    .todayCheck(isDone)
                 Text(text)
                     .font(Typo.subheadline.font.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Theme.accent)
@@ -352,23 +507,32 @@ struct MuseumTodayTasks: View {
 
 // MARK: - 下一個目標
 
-/// 淡底的一塊：還差什麼、怎麼拿。
+/// 淡底的一塊：還差什麼、怎麼拿。同一個目標只是差的變少，數字用滾的；換了目標淡入淡出。
 struct MuseumTodayGoal: View {
     let title: String
     let how: String?
     let density: MuseumTodayDensity
+    var isDone = false
+    var rolls = false
+
+    private var change: ContentTransition { rolls ? .numericText(countsDown: true) : .opacity }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(Typo.subheadline.font.weight(.semibold).monospacedDigit())
                 .foregroundStyle(Theme.primaryText)
+                .contentTransition(change)
             if density != .tight, let how {
                 Text(how)
                     .font(Typo.subheadline.font.monospacedDigit())
                     .foregroundStyle(Theme.primaryText)
+                    .contentTransition(change)
             }
         }
+        .opacity(isDone ? Theme.Part.todayGoalFaded : 1)
+        // 字只是變淡，勾疊在上面，那一塊不會變高。
+        .overlay { Color.clear.todayCheck(isDone) }
         .modifier(MuseumTodayGoalBox(isTight: density == .tight))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("museum-today-goal")

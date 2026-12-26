@@ -19,6 +19,8 @@ struct MuseumLookView: View {
 
     /// 點著缸裡的第幾條魚。
     @State private var picked: Int?
+    /// 點到魚一次加一，再點同一條也算。
+    @State private var greets = 0
     @State private var isIdle = false
     /// 碰一次加一，淡掉的時間重新算。
     @State private var touches = 0
@@ -49,7 +51,7 @@ struct MuseumLookView: View {
             Theme.hallRoom
             MuseumLookCanvas(
                 state: state, site: site, isNight: scheme == .dark, isMoving: isMoving,
-                picked: picked, theme: TankThemeChoice.shared.active,
+                picked: picked, theme: TankThemeChoice.shared.active, greets: greets,
                 onTapFish: { index in tapped(index) }
             )
             .opacity(glow)
@@ -183,6 +185,7 @@ struct MuseumLookView: View {
     }
 
     private func pick(_ index: Int?) {
+        if index != nil { greets += 1 }
         withAnimation(reduceMotion ? Motion.changeReduced : Motion.change) { picked = index }
         wake()
     }

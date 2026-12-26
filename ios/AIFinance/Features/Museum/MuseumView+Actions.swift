@@ -172,7 +172,7 @@ extension MuseumView {
         }
         let total = each.reduce(0, +)
         collected += total
-        Haptics.saved()
+        Haptics.museumCollected()
         AccessibilityNotification.Announcement(Words.MuseumHall.collected(total)).post()
         guard !reduceMotion else { return }
         serial += 1
@@ -193,7 +193,7 @@ extension MuseumView {
         guard model.updateMuseum({ MuseumRules.build(kind, at: site, state: &$0, fills: fills) }) else {
             return fail()
         }
-        Haptics.saved()
+        Haptics.museumBuilt()
         say(Words.MuseumHall.built(kind))
         panel = .tank(site)
     }
@@ -203,7 +203,7 @@ extension MuseumView {
         guard model.updateMuseum({ MuseumRules.upgrade(at: site, state: &$0, fills: fills) }) else {
             return fail()
         }
-        Haptics.saved()
+        Haptics.museumBuilt()
         say(Words.MuseumHall.grown)
     }
 
@@ -212,7 +212,7 @@ extension MuseumView {
         guard model.updateMuseum({ MuseumRules.addFish(fish.id, to: site, state: &$0, met: met) }) else {
             return fail()
         }
-        Haptics.saved()
+        Haptics.museumPlaced()
         say(Words.MuseumHall.added(Words.Museum.fish(fish.id)))
     }
 
@@ -226,7 +226,7 @@ extension MuseumView {
 
     func addDecor(_ decor: Decor, to site: Int) {
         guard model.updateMuseum({ MuseumRules.addDecor(decor.id, to: site, state: &$0) }) else { return fail() }
-        Haptics.saved()
+        Haptics.museumPlaced()
         say(Words.MuseumHall.added(Words.AquariumShop.name(decor)))
     }
 
@@ -238,7 +238,7 @@ extension MuseumView {
 
     func move(_ first: Int, to second: Int) {
         guard model.updateMuseum({ MuseumRules.move(from: first, to: second, state: &$0) }) else { return fail() }
-        Haptics.saved()
+        Haptics.museumMoved()
         say(Words.MuseumHall.moved)
     }
 
@@ -253,7 +253,7 @@ extension MuseumView {
     func openHall() {
         let next = model.museum.halls
         guard model.updateMuseum({ MuseumRules.openHall(&$0) }) else { return fail() }
-        Haptics.saved()
+        Haptics.museumOpened()
         say(Words.MuseumHall.opened(next))
         guard !reduceMotion else { return }
         withAnimation(Motion.hallVeilIn) { isVeiled = true }
