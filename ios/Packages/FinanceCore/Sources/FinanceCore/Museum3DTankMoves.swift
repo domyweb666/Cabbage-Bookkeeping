@@ -265,9 +265,13 @@ extension Museum3DTank {
         for fish in swimmers where fish.wait <= 0 {
             var low = Self.ground
             if !fish.body.crawls {
-                let x: Float = fish.at.x + cos(fish.angle) * 0.3
-                let z: Float = fish.at.z - sin(fish.angle) * 0.3
-                let ground = max(under(fish, fish.at.x, fish.at.z, fish.angle), under(fish, x, z, fish.angle))
+                // 水淺的時候魚還會往前游，前面一段路上的石頭都要算。
+                var ground = under(fish, fish.at.x, fish.at.z, fish.angle)
+                for ahead in [Float(0.3), 0.6] {
+                    let x: Float = fish.at.x + cos(fish.angle) * ahead
+                    let z: Float = fish.at.z - sin(fish.angle) * ahead
+                    ground = max(ground, under(fish, x, z, fish.angle))
+                }
                 low = ground + 0.05 + fish.ext.z
             }
             need = max(need, low + fish.ext.w + Self.below)

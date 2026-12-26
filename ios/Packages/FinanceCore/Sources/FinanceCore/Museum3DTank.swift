@@ -171,6 +171,8 @@ public final class Museum3DTank {
             made.append(item)
         }
         for one in extra {
+            // 罩子、亮點沒辦法切在水面，還沒滿就先不畫，免得單獨浮在空缸裡。
+            if cut != nil, one.part.kind != .lit, fill < 1 { continue }
             var item = one
             item.cut = cut
             made.append(item)

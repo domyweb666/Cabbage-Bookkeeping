@@ -135,19 +135,26 @@ final class Museum3DWorldTests: XCTestCase {
         XCTAssertLessThan(counts[1], counts[2])
     }
 
-    func testNewTankGrows() throws {
+    /// 新蓋的缸從上面放下來落定，全程不壓扁、不拉長。
+    func testNewTankIsLowered() throws {
         let world = Museum3DWorld(try Museum3DTests.model())
         var state = MuseumState()
         world.show(state, guest: .school, grows: true)
         state.sites[1] = tank(.ride, 0, [])
         world.show(state, guest: .school, grows: true)
-        func height() -> Float {
+        func frame() throws -> Museum3DMatrix {
             let x = world.spots[1].x
-            return world.frame(halls: 0...0).items.first { $0.part.role == .trim && corner($0).x == x }?.place.y.y ?? 0
+            let items = world.frame(halls: 0...0).items
+            return try XCTUnwrap(items.first { $0.part.role == .trim && corner($0).x == x }).place
         }
-        XCTAssertLessThan(height(), 0.1)
-        for _ in 0..<20 { world.step(1 / 30, halls: 0...0) }
-        XCTAssertEqual(height(), 1)
+        let start = try frame().w.y
+        for _ in 0..<20 {
+            XCTAssertEqual(try frame().y.y, 1)
+            world.step(1 / 30, halls: 0...0)
+        }
+        XCTAssertEqual(try frame().y.y, 1)
+        XCTAssertLessThan(try frame().w.y, start - 0.3)
+        XCTAssertEqual(try frame().w.y, 0.02, accuracy: 1e-4)
     }
 
     func testGuestsWalkInTheLane() throws {

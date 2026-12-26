@@ -264,6 +264,8 @@ struct MuseumStage: View {
         if point.x > -MuseumPinned.reach, point.x < aim.size.width + MuseumPinned.reach {
             point.x = max(Theme.Part.hallIcon, min(aim.size.width - Theme.Part.hallIcon, point.x))
         }
+        // 「+N」不會跑到資源列後面，票也從同一個地方出去。
+        point.y = max(aim.top + Gap.tight, point.y)
         return point
     }
 }
