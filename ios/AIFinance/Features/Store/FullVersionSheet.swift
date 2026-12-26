@@ -2,7 +2,7 @@ import SwiftUI
 import VeggieKit
 
 /// 付費頁。只從設定頁和要完整版的功能（FullGate）打開，App 不會自己跳出來。
-/// 由上往下：一句話、有哪些功能、購買鈕、恢復和條款。字是最少的佔位，等多米逐字看過（Words+Store.swift）。
+/// 由上往下：一句話、有哪些功能、購買鈕、恢復和條款。字在 Words+Store.swift。
 struct FullVersionSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -75,7 +75,16 @@ struct FullVersionSheet: View {
         // 圖示寬度不同，用格子排，字才會對齊；字放大也一樣。
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Gap.group, verticalSpacing: Gap.group) {
             // 共用帳本還沒開放的版本不列，不寫做不到的。
-            if SharedLedgers.isOffered { benefit("person.2", Words.Store.share) }
+            if SharedLedgers.isOffered {
+                benefit("person.2", Words.Store.share)
+                benefit("arrow.left.arrow.right", Words.Store.split)
+            }
+            benefit("qrcode.viewfinder", Words.Store.scan)
+            benefit("bell", Words.Store.reminder)
+            benefit("banknote", Words.Store.savings)
+            benefit("airplane", Words.Store.travel)
+            benefit("paintpalette", Words.Store.tank)
+            if StoreLinks.hasWatch { benefit("applewatch", Words.Store.watch) }
             benefit("chart.bar", Words.Store.trend)
             benefit("calendar", Words.Store.yearReview)
         }

@@ -1,7 +1,7 @@
 import Foundation
 import VeggieKit
 
-// 完整版的字。現在是最少的佔位，八項功能到齊後整頁重寫，寫好要給多米逐字看（docs/收費規劃-2026-12-23.md）。
+// 完整版的字。功能名稱跟各頁用的一樣，多一項完整版功能就在付費頁多列一項（docs/收費規劃-2026-12-23.md）。
 // 價格從 App Store 來，這裡不寫數字。
 //
 // 詞彙表（補）
@@ -16,6 +16,13 @@ extension Words {
         static let headline = "付一次，之後都能用。"
         /// 付費頁列的功能。只列已經做好的，做好一項加一項。
         static let share = "自己開共用帳本"
+        static let split = Words.Split.title
+        static let scan = "掃發票"
+        static let reminder = Words.FixedReminder.title
+        static let savings = "同時存好幾筆錢"
+        static let travel = Words.Trip.title
+        static let tank = "夜光魚缸"
+        static let watch = "Apple Watch 記帳"
         static let trend = Words.LongView.trendTitle
         static let yearReview = Words.LongView.yearTitle
         static let forInvite = "開共用帳本要完整版。"
@@ -42,10 +49,12 @@ extension Words {
     }
 }
 
-/// 付費頁的連結。隱私權政策的網址只寫在 DesignSystem/Veggie.swift 的 privacyURL。
+/// 付費頁的連結和開關。隱私權政策的網址只寫在 DesignSystem/Veggie.swift 的 privacyURL。
 enum StoreLinks {
     /// 使用條款的公開網址。還沒有網頁，是 nil 時付費頁不放這個連結，不放點不開的。
     static let terms: URL? = nil
     /// 是 nil 時改開 App 裡的隱私說明。
     static let privacy = VeggieConfig.baicai.privacyURL
+    /// 這一版有沒有包手錶 app（project.yml 的 BaicaiHasWatch，跟著環境變數 BAICAI_WATCH）。沒包就不在付費頁列。
+    static let hasWatch = Bundle.main.object(forInfoDictionaryKey: "BaicaiHasWatch") as? String == "1"
 }
