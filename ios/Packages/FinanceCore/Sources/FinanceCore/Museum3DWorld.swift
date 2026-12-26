@@ -17,6 +17,8 @@ public final class Museum3DWorld {
     private var time: Float = 0
     /// 上一次的缸，拿來認誰搬去哪裡。
     private var sites: [MuseumTank?] = []
+    /// 這一次新蓋、升級的缸位，客人會轉頭看。
+    private var pouring: [Int] = []
 
     /// 搬家時提多高：要過得了最高的缸。兩缸對調時另一缸再高一個缸，才不會撞在一起。
     private static let carried: Float = 2.5
@@ -40,6 +42,9 @@ public final class Museum3DWorld {
             let total = each.dropFirst(hall * Museum3DPlan.perHall).prefix(Museum3DPlan.perHall).reduce(0, +)
             crowds[hall].gather(guest, count: Museum3DCrowd.size(total), model: model, moves: moves)
         }
+        for site in pouring where crowds.indices.contains(site / Museum3DPlan.perHall) {
+            crowds[site / Museum3DPlan.perHall].watch(site % Museum3DPlan.perHall)
+        }
         if !grows { settle() }
     }
 
@@ -48,16 +53,21 @@ public final class Museum3DWorld {
         let sources = Self.sources(of: state.sites, from: sites)
         spots = Museum3DPlan.spots(state)
         sites = state.sites
+        pouring = []
         var moved = 0
         tanks = state.sites.enumerated().map { site, tank in
             guard let tank else { return nil }
             guard let source = sources[site], let old = oldTanks[source] else {
                 let fresh = Museum3DTank(tank, site: site, model: model)
-                if moves { fresh.grow() }
+                if moves {
+                    fresh.build()
+                    pouring.append(site)
+                }
                 return fresh
             }
-            let offset = old.offset
+            let offset = old.offset, size = old.size
             old.change(to: tank, site: site)
+            if moves, old.size != size { pouring.append(site) }
             if source != site {
                 let from = oldSpots[source], to = spots[site]
                 let away = SIMD3<Float>(from.x - to.x + offset.x, offset.y, from.z - to.z + offset.z)
@@ -149,6 +159,8 @@ public final class Museum3DWorld {
             let isSeen = halls.contains(site / Museum3DPlan.perHall)
             let at = SIMD3<Float>(spot.x, 0.02, spot.z)
             if let tank = tanks[site] {
+                // 空缸還在半空中，地上的藍圖先留著。
+                if isSeen, tank.isLowering { put("plot", .move(at)) }
                 if isSeen || tank.isTravelling { frame.items += tank.items(at: .move(at + tank.offset)) }
             } else if isSeen {
                 put("plot", .move(at))

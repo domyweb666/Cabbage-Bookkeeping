@@ -151,6 +151,13 @@ struct MuseumView: View {
                 .padding(.trailing, safe.trailing)
         }
         .frame(width: size.width, height: size.height)
+        // 門票要飛到資源列上面，所以疊在最外層。
+        .overlayPreferenceValue(MuseumTakeoffs.self) { takeoffs in
+            if let burst, !reduceMotion {
+                MuseumTicketFlights(burst: burst, takeoffs: takeoffs, ticketPoint: ticketPoint)
+                    .id(burst.id)
+            }
+        }
         .coordinateSpace(.named(MuseumSpace.page))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("museum")
@@ -163,7 +170,7 @@ struct MuseumView: View {
             MuseumStage(
                 state: state, spots: MuseumScene.spots(state), aim: aim(size, safe), tags: tags,
                 links: mode == nil ? MuseumLinkTag.all(in: hall, state: state) : [], burst: burst,
-                ticketPoint: ticketPoint, isMoving: isMoving,
+                isMoving: isMoving,
                 onTap: { site in tapCanvas(site, state) }, onTag: { site in tapSite(site, state) }
             )
         } else {
@@ -197,7 +204,7 @@ struct MuseumView: View {
 
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
-            state: state, hall: hall, isCollecting: burst != nil,
+            state: state, hall: hall, burst: burst,
             onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
     }

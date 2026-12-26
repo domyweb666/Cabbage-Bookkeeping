@@ -45,6 +45,8 @@ extension MuseumRenderer {
             .lit: "museumLit", .tile: "museumTile", .bed: "museumBed", .flat: "museumFlat",
             .glare: "museumGlare", .water: "museumWater", .pool: "museumPool", .sea: "museumSea",
         ]
+        // 注水中的造景：水面以上先不畫。
+        if item.cut != nil, item.part.kind == .lit { return Pipe(vertex: vertex, fragment: "museumCutLit") }
         return Pipe(vertex: vertex, fragment: names[item.part.kind] ?? "museumLit", isClear: item.part.isClear)
     }
 

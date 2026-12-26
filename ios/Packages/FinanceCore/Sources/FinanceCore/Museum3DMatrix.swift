@@ -93,6 +93,8 @@ public struct Museum3DItem: Sendable {
     public var bones = -1
     /// 缸和缸裡的東西（造景、魚）。魚缸主題只換這些，館的其他地方不動。
     public var inTank = false
+    /// 高過這裡（世界座標）的先不畫：注水時造景跟著水面露出來。nil 是整個都畫。
+    public var cut: Float?
 
     init(_ part: Museum3DModel.Part, at place: Museum3DMatrix) {
         self.part = part

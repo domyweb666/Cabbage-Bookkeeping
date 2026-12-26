@@ -39,9 +39,11 @@ public final class Museum3DTank {
         /// 還要看著 greetAt 幾秒。
         var greets: Float = 0
         var greetAt = SIMD3<Float>(0, 0, 0)
+        /// 還要等幾秒才跳進來：水還沒滿。等的時候不畫。
+        var wait: Float = 0
     }
 
-    /// 蓋好、變大時長出來要幾秒。
+    /// 變大、造景換位置要幾秒。
     static let growing: Float = 0.48
     private static let floor: Float = 0.15
     /// 爬的貼著的高度。
@@ -79,8 +81,17 @@ public final class Museum3DTank {
     var leavers: [Swimmer] = []
     var ripples: [Ripple] = []
     private var hatched = 0
-    /// 新蓋的長了幾秒。
-    var age = Museum3DTank.growing
+    /// 新蓋的：空缸放下來過了幾秒。
+    var age = Museum3DTank.lowering
+    /// 注水：過了幾秒、從幾成滿開始、先退到幾成、第幾秒開始往上加。
+    var poured = Museum3DTank.calming
+    var pourFrom: Float = 1
+    var pourLow: Float = 1
+    var refills: Float = 0
+    /// 水面晃多大，0 是不晃。
+    var slosh: Float = 0
+    /// 造景還藏著，水到哪裡露到哪裡。新蓋的才會。
+    var isCut = false
     /// 變大：從幾倍開始、過了幾秒。
     var swollenFrom = SIMD3<Float>(1, 1, 1)
     var swelled = Museum3DTank.growing
@@ -90,7 +101,7 @@ public final class Museum3DTank {
     var travelled = Museum3DTank.travelling
     /// 缸底剛變過，魚還沒讓開。
     var isStirred = false
-    private var time: Float = 0
+    private(set) var time: Float = 0
 
     static func shape(of tank: MuseumTank, site: Int) -> Shape {
         // 同一種缸隔一個位置就左右翻過來，看起來才不會一模一樣。
@@ -132,27 +143,40 @@ public final class Museum3DTank {
 
     /// 缸和造景現在的樣子。缸在前，造景照順序接在後面。
     var parts: [Museum3DItem] {
-        let rise = self.rise, swell = self.swell
-        var made = Self.scaled(base, SIMD3(swell.x, swell.y * rise, swell.z))
-        made += Self.scaled((props + lifts).flatMap(\.shown), SIMD3(1, rise, 1))
+        let swell = self.swell
+        let extra = (props + lifts).flatMap(\.shown)
+        guard isPouring || swell != SIMD3<Float>(1, 1, 1) else { return base + extra }
+        let cut = self.cut
+        // 框和玻璃跟著尺寸走；石頭、水草整個一起變大，不壓扁拉長。
+        let box = Museum3DMatrix.grow(swell)
+        let even = min(swell.x, min(swell.y, swell.z))
+        let whole = Museum3DMatrix.grow(SIMD3(even, even, even))
+        var made: [Museum3DItem] = []
+        for one in base {
+            var item = one
+            let part = one.part
+            if part.kind == .water || part.role == .top {
+                guard let place = waterPlace(isBody: part.kind == .water, swell) else { continue }
+                item.place = place * one.place
+            } else if part.kind == .lit, part.role != .trim {
+                item.place = whole * one.place
+                item.cut = cut
+            } else {
+                item.place = box * one.place
+                if part.kind == .glare {
+                    item.part.day.w *= shine
+                    item.part.night.w *= shine
+                }
+            }
+            made.append(item)
+        }
+        for one in extra {
+            var item = one
+            item.cut = cut
+            made.append(item)
+        }
         return made
     }
-
-    private static func scaled(_ items: [Museum3DItem], _ size: SIMD3<Float>) -> [Museum3DItem] {
-        guard size != SIMD3<Float>(1, 1, 1) else { return items }
-        let place = Museum3DMatrix.grow(size)
-        return items.map { item in
-            var item = item
-            item.place = place * item.place
-            return item
-        }
-    }
-
-    /// 從地面長出來，新蓋的才用。
-    func grow() { age = 0 }
-
-    /// 現在多高，長的時候會彈一下。
-    var rise: Float { age < Self.growing ? max(0.02, Self.spring(age / Self.growing)) : 1 }
 
     /// 0 到 1，中間會超過一點再回來。
     static func spring(_ k: Float) -> Float {
@@ -172,6 +196,7 @@ public final class Museum3DTank {
         var left = swimmers
         var made: [Swimmer] = []
         var places: [Int] = []
+        var line = swimmers.filter { $0.wait > 0 }.count
         for (place, id) in ids.enumerated() {
             if let index = left.firstIndex(where: { $0.id == id }) {
                 made.append(left.remove(at: index))
@@ -180,7 +205,13 @@ public final class Museum3DTank {
                 comeBack(&fish)
                 made.append(fish)
             } else if var fish = hatch(id) {
-                if moves { hold(&fish) }
+                if moves {
+                    hold(&fish)
+                    if poured < Self.filling {
+                        fish.wait = max(0, Self.entering - poured) + Float(line) * Self.following
+                        line += 1
+                    }
+                }
                 made.append(fish)
             } else {
                 continue
@@ -189,7 +220,8 @@ public final class Museum3DTank {
         }
         swimmers = made
         slots = places
-        if moves { leavers += left }
+        // 還沒跳進來的本來就看不到，直接拿掉。
+        if moves { leavers += left.filter { $0.wait <= 0 } }
     }
 
     /// 看魚頁點到魚：轉過去看著 point（座標從缸底中間算），快擺幾下尾巴，一下子就回去自己游。
@@ -240,13 +272,15 @@ public final class Museum3DTank {
         return max(top(x, z), top(x + dx, z - dz), top(x - dx, z + dz))
     }
 
-    func ceiling(_ fish: Swimmer) -> Float { room.y - 0.16 - fish.ext.w }
+    /// 最高游到哪裡，背不會露出水面。水淺的時候跟著變低。
+    func ceiling(_ fish: Swimmer) -> Float { level - Self.below - fish.ext.w }
 
     /// 挑下一個要去的地方，路上不要撞到石頭。
     func goal(_ fish: inout Swimmer, isFirst: Bool) -> SIMD3<Float> {
         let crawls = fish.body.crawls
         let edge = (crawls ? fish.ext.x : min(fish.ext.x, size.z * 0.36)) + 0.05
-        let high = ceiling(fish)
+        // 水還沒滿也照滿的挑，路上再照現在的水面壓低。
+        let high: Float = full - Self.below - fish.ext.w
         var best = SIMD3<Float>(0, crawls ? Self.ground : high, 0)
         var least = Float.infinity
         for _ in 0..<16 where least > 0 {
@@ -283,6 +317,13 @@ public final class Museum3DTank {
         time += dt
         for index in swimmers.indices {
             var fish = swimmers[index]
+            if fish.wait > 0 {
+                fish.wait = max(0, fish.wait - dt)
+                // 輪到了：從水面上面開始落。
+                if fish.wait <= 0 { hold(&fish) }
+                swimmers[index] = fish
+                continue
+            }
             fish.grow = min(1, fish.grow + dt / Self.appearing)
             if fish.isFalling {
                 fall(&fish, dt)
@@ -335,7 +376,7 @@ public final class Museum3DTank {
 
     /// 靠太近就讓開。
     private func giveWay(_ fish: inout Swimmer, _ index: Int, _ dt: Float) {
-        for other in swimmers.indices where other != index {
+        for other in swimmers.indices where other != index && swimmers[other].wait <= 0 {
             let away = fish.at - swimmers[other].at
             let far = max(1e-3, (away * away).sum().squareRoot())
             let near = (fish.ext.x + swimmers[other].ext.x) * 0.95
@@ -389,10 +430,7 @@ public final class Museum3DTank {
         var at = fish.at
         if !fish.body.crawls { at.y += sin(time * 0.9 + fish.shift) * 0.03 }
         let tall = fish.little?.tall ?? 1, wide = fish.little?.wide ?? 1
-        // 新蓋的缸長出來時，魚跟著升上來，整條一起變大，不壓扁。
-        let rise = self.rise
-        at.y *= rise
-        let scale: Float = fish.body.scale * fish.grow * min(1, rise)
+        let scale: Float = fish.body.scale * fish.grow
         let size: SIMD3<Float> = SIMD3<Float>(1, tall, wide) * scale
         return Museum3DMatrix.move(at).then(.turn(y: fish.angle)).then(.turn(z: fish.tilt)).then(.grow(size))
     }
@@ -400,15 +438,18 @@ public final class Museum3DTank {
     /// 缸、造景、魚、水紋，館裡要畫的全部。
     func items(at place: Museum3DMatrix) -> [Museum3DItem] {
         var made = parts
-        for index in made.indices { made[index].place = place * made[index].place }
+        for index in made.indices {
+            made[index].place = place * made[index].place
+            if let cut = made[index].cut { made[index].cut = cut + place.w.y }
+        }
         made += fishItems(at: place)
         made += rippleItems(at: place)
         return made
     }
 
-    /// 魚。順序跟 swimmers 一樣，正要離開的接在後面。
+    /// 魚。順序跟 swimmers 一樣，正要離開的接在後面。還在等水滿的不畫。
     func fishItems(at place: Museum3DMatrix) -> [Museum3DItem] {
-        (swimmers + leavers).map { fish in
+        (swimmers.filter { $0.wait <= 0 } + leavers).map { fish in
             var part = Museum3DModel.Part(mesh: fish.body.mesh)
             var fin = SIMD4<Float>(0, 0, 0, 0), tip = fin
             if let little = fish.little, model.fish[fish.id] == nil {
@@ -452,8 +493,9 @@ public final class Museum3DTank {
         }
     }
 
-    /// 看魚頁：缸放在正中間。白框那些不畫。
+    /// 看魚頁：缸放在正中間。白框那些不畫。缸和造景永遠是水滿、擺好的樣子，不管過場。
     public func lookItems() -> [Museum3DItem] {
-        parts.filter { $0.part.role != .trim } + fishItems(at: .identity)
+        let still = base + props.flatMap(\.items)
+        return still.filter { $0.part.role != .trim } + fishItems(at: .identity)
     }
 }

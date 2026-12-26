@@ -165,7 +165,7 @@ extension MuseumView {
 
     // MARK: 改館
 
-    /// 收門票：數字往上跳、門票飛上去。減少動態時直接到位。
+    /// 收門票：先存好，再演門票飛上去、到一張數字加一次。減少動態和畫面測試時直接到位。
     func collect() {
         let before = model.museum
         guard let each = model.collectTickets() else {
@@ -176,15 +176,21 @@ extension MuseumView {
         collected += total
         Haptics.museumCollected()
         AccessibilityNotification.Announcement(Words.MuseumHall.collected(total)).post()
-        guard !reduceMotion else { return }
+        guard !reduceMotion, !MuseumScreens.isStill else { return }
         serial += 1
         let id = serial
         let star = before.star
         let usual = MuseumIncome.score(at: star, state: before)?.popularity ?? 0
         let isDouble = each.indices.contains(star) && each[star] > usual
-        burst = MuseumBurst(id: id, each: each, star: isDouble ? star : nil)
+        let after = model.museum
+        let next = MuseumBurst(
+            id: id, each: each, star: isDouble ? star : nil, balance: after.tickets,
+            // 畫不出立體的館就沒有票在飛，數字一次加上去。
+            sites: MuseumScene.isAvailable ? MuseumSiteTag.sites(in: hall, state: after) : []
+        )
+        burst = next
         Task { @MainActor in
-            try? await Task.sleep(for: Motion.hallBurst)
+            try? await Task.sleep(for: .seconds(next.length))
             guard burst?.id == id else { return }
             withAnimation(Motion.changeReduced) { burst = nil }
         }

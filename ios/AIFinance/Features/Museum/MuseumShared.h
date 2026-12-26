@@ -29,7 +29,7 @@ struct MuseumFrame {
     float4 foam;
 };
 
-/// 208 位元組。
+/// 224 位元組。
 struct MuseumItem {
     float4x4 model;
     float4 color;           // rgb 乘上去的顏色，w 透明度
@@ -41,6 +41,7 @@ struct MuseumItem {
     float4 fin;             // 換色的鰭；看魚頁 w 是 1 表示不管點上的顏色
     float4 tip;             // 換色的鰭尖；看魚頁 w 是 1 表示不起霧
     float4 glow;            // 魚缸主題：rgb 自己發多少光；w 是 1 魚換夜光配色、2 背板畫發光圓點。沒換主題整個是 0
+    float4 cut;             // x 世界裡的高度，注水時高過這裡的不畫。沒在注水是很大的數
 };
 
 struct MuseumOut {

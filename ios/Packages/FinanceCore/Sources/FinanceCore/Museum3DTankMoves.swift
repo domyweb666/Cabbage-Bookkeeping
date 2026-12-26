@@ -1,6 +1,6 @@
 import Foundation
 
-// 缸變了的過場：造景落下來、收上去、換位置，整缸變大、搬家，魚落水、出水，水面的一圈水紋。
+// 缸變了的過場：空缸放下來、注水，造景落下來、收上去、換位置，整缸變大、搬家，魚落水、出水，水面的一圈水紋。
 // 結果當下就成立，這裡只管從本來的樣子走到新的樣子。settle 直接到結果。
 
 extension Museum3DTank {
@@ -120,6 +120,29 @@ extension Museum3DTank {
         var age: Float = 0
     }
 
+    // 新蓋：空缸從多高放下來、幾秒放好。
+    static let lowering: Float = 0.32
+    private static let hung: Float = 0.55
+    // 注水，都從動工那一刻算：第幾秒滿、第幾秒水面不晃了。
+    static let filling: Float = 1.2
+    static let calming: Float = 1.7
+    // 變大時水先退幾秒、最多退到幾成（魚泡不到就少退一點）。
+    private static let draining: Float = 0.5
+    private static let shallow: Float = 0.5
+    // 第一條魚第幾秒跳，水剛滿時碰到水面；後面的一條隔多久。
+    static let entering: Float = 0.8
+    static let following: Float = 0.12
+    /// 水的底，在沙子下面一點點。
+    static let basin: Float = 0.12
+    /// 魚的背離水面多遠。
+    static let below: Float = 0.09
+    /// 造景露出水面多高、水滿以後一秒再多露多少。
+    private static let peek: Float = 0.03
+    private static let reveal: Float = 3
+    // 水面：晃多斜、多快、多快晃起來和停下來。
+    private static let sloshing: Float = 0.02
+    private static let sloshPace: Float = 13
+    private static let sloshEase: Float = 6
     // 造景：落下來、收上去幾秒，剛出現時幾秒變成原來的大小。
     static let dropping: Float = 0.9
     static let lifting: Float = 0.36
@@ -146,8 +169,111 @@ extension Museum3DTank {
     private static let faint: Float = 0.6
     private static let skim: Float = 0.012
 
-    /// 水面多高。
+    /// 水滿、缸也長好的時候，水面多高。
     var waterline: Float { size.y - 0.07 }
+
+    // MARK: 注水
+
+    /// 缸現在這麼大，水滿的話水面多高。
+    var full: Float { room.y - 0.07 }
+
+    /// 水面現在多高。
+    var level: Float {
+        let fill = self.fill
+        return fill < 1 ? Self.basin + (full - Self.basin) * fill : full
+    }
+
+    /// 幾成滿。新蓋的從零加到滿；變大的先退一點再補滿。
+    var fill: Float {
+        guard poured < Self.filling else { return 1 }
+        let low: Float = pourFrom + (pourLow - pourFrom) * museum3DSmooth(poured / Self.draining)
+        let k = museum3DSmooth((poured - refills) / (Self.filling - refills))
+        return min(1, low + (1 - low) * k)
+    }
+
+    /// 水還在加，或是滿了還在晃。
+    var isPouring: Bool { poured < Self.calming }
+
+    /// 空缸還沒放到地上。
+    var isLowering: Bool { age < Self.lowering }
+
+    /// 空缸離地多高。
+    private var hover: Float {
+        let left: Float = 1 - min(1, age / Self.lowering)
+        return Self.hung * left * left * left
+    }
+
+    /// 造景露到多高（從缸底算）。nil 是不用藏。
+    var cut: Float? {
+        guard isCut, isPouring else { return nil }
+        let more: Float = Self.reveal * max(0, poured - Self.filling)
+        return level + Self.peek * min(1, fill * 10) + more
+    }
+
+    /// 玻璃反光：快滿了才慢慢出來。
+    var shine: Float { min(1, max(0, (fill - 0.75) * 4)) }
+
+    /// 水要怎麼從擺好的樣子變成現在這麼高。水體從底往上拉，水面整片升降、微微晃。沒水是 nil。
+    func waterPlace(isBody: Bool, _ swell: SIMD3<Float>) -> Museum3DMatrix? {
+        let deep: Float = level - Self.basin
+        guard deep > 0.005 else { return nil }
+        if isBody {
+            let tall: Float = deep / (waterline - Self.basin)
+            return Museum3DMatrix.move(SIMD3(0, Self.basin, 0)).then(.grow(SIMD3(swell.x, tall, swell.z)))
+                .then(.move(SIMD3(0, 0 - Self.basin, 0)))
+        }
+        let tip: Float = sin(time * Self.sloshPace) * Self.sloshing * slosh
+        return Museum3DMatrix.move(SIMD3(0, level, 0)).then(.turn(z: tip)).then(.grow(SIMD3(swell.x, 1, swell.z)))
+            .then(.move(SIMD3(0, 0 - waterline, 0)))
+    }
+
+    /// 新蓋的：空缸放下來，注水，滿了魚才一條一條跳進來。
+    func build() {
+        age = 0
+        poured = 0
+        pourFrom = 0
+        pourLow = 0
+        refills = Self.lowering
+        slosh = 0
+        isCut = true
+        for index in swimmers.indices {
+            var fish = swimmers[index]
+            hold(&fish)
+            fish.wait = Self.entering + Float(index) * Self.following
+            swimmers[index] = fish
+        }
+    }
+
+    /// 變大：從現在的水位先退一點，再補滿。還沒跳進來的魚重新等。
+    private func pourAgain() {
+        let now = fill
+        if poured >= Self.filling { isCut = false }
+        pourFrom = now
+        pourLow = min(now, shallowest)
+        refills = pourLow < now ? Self.draining : Self.lowering
+        poured = 0
+        var line = 0
+        for index in swimmers.indices where swimmers[index].wait > 0 {
+            swimmers[index].wait = max(swimmers[index].wait, Self.entering + Float(line) * Self.following)
+            line += 1
+        }
+    }
+
+    /// 最淺可以退到幾成：每條魚都還在水裡，也不會被壓進石頭。
+    private var shallowest: Float {
+        var need: Float = waterline * Self.shallow
+        for fish in swimmers where fish.wait <= 0 {
+            var low = Self.ground
+            if !fish.body.crawls {
+                let x: Float = fish.at.x + cos(fish.angle) * 0.3
+                let z: Float = fish.at.z - sin(fish.angle) * 0.3
+                let ground = max(under(fish, fish.at.x, fish.at.z, fish.angle), under(fish, x, z, fish.angle))
+                low = ground + 0.05 + fish.ext.z
+            }
+            need = max(need, low + fish.ext.w + Self.below)
+        }
+        return min(1, max(0, (need - Self.basin) / (waterline - Self.basin)))
+    }
 
     // MARK: 換樣子
 
@@ -165,6 +291,7 @@ extension Museum3DTank {
             }
             layBase()
             layProps(moves: true)
+            if size != was { pourAgain() }
             isStirred = true
         }
         stock(tank.fish, moves: true)
@@ -185,7 +312,7 @@ extension Museum3DTank {
                 // 還在收上去就又放回來。
                 prop.follow(lifts.remove(at: index))
             } else if moves {
-                prop.drop(from: waterline)
+                prop.drop(from: level)
                 splash(prop.anchor.x, prop.anchor.z)
             }
             made.append(prop)
@@ -193,7 +320,7 @@ extension Museum3DTank {
         props = made
         guard moves else { return }
         for var prop in left {
-            prop.lift(to: waterline)
+            prop.lift(to: level)
             lifts.append(prop)
         }
     }
@@ -203,13 +330,15 @@ extension Museum3DTank {
         away = offset
         carry = max(height, offset.y)
         travelled = 0
+        // 還沒放到地上就被搬走，那一點高度已經算在 offset 裡。
+        age = Self.lowering
     }
 
     var isTravelling: Bool { travelled < Self.travelling }
 
-    /// 現在離自己的缸位多遠。先提起來，再過去，最後放下。
+    /// 現在離自己的缸位多遠。搬家先提起來，再過去，最後放下；新蓋的只有離地多高。
     var offset: SIMD3<Float> {
-        guard isTravelling else { return SIMD3(0, 0, 0) }
+        guard isTravelling else { return SIMD3(0, hover, 0) }
         let k = travelled / Self.travelling
         let up = museum3DSmooth(k / Self.lifted)
         let across = museum3DSmooth((k - Self.lifted) / (1 - 2 * Self.lifted))
@@ -233,7 +362,15 @@ extension Museum3DTank {
 
     /// 過場往前走 dt 秒。
     func pass(_ dt: Float) {
-        age = min(Self.growing, age + dt)
+        age = min(Self.lowering, age + dt)
+        poured = min(Self.calming, poured + dt)
+        if isPouring {
+            let want: Float = poured > refills && poured < Self.filling ? 1 : 0
+            slosh += (want - slosh) * min(1, dt * Self.sloshEase)
+        } else {
+            slosh = 0
+            isCut = false
+        }
         swelled = min(Self.growing, swelled + dt)
         travelled = min(Self.travelling, travelled + dt)
         for index in props.indices { props[index].age = min(props[index].takes, props[index].age + dt) }
@@ -241,12 +378,16 @@ extension Museum3DTank {
         lifts.removeAll { $0.isDone }
         for index in ripples.indices { ripples[index].age += dt }
         ripples.removeAll { $0.age >= Self.rippling }
-        if isStirred, swelled >= Self.growing, props.allSatisfy(\.isDone) { isStirred = false }
+        let isLaid = swelled >= Self.growing && poured >= Self.filling
+        if isStirred, isLaid, props.allSatisfy(\.isDone) { isStirred = false }
     }
 
     /// 過場全部直接到結果。停住、減少動態、低耗電都走這裡。
     public func settle() {
-        age = Self.growing
+        age = Self.lowering
+        poured = Self.calming
+        slosh = 0
+        isCut = false
         swelled = Self.growing
         travelled = Self.travelling
         for index in props.indices { props[index].age = props[index].takes }
@@ -265,6 +406,7 @@ extension Museum3DTank {
     private func calm(_ fish: inout Swimmer) {
         fish.grow = 1
         fish.greets = 0
+        fish.wait = 0
         let ground = under(fish, fish.at.x, fish.at.z, fish.angle)
         let high = ceiling(fish)
         let low: Float = ground + 0.05 + fish.ext.z
@@ -287,11 +429,13 @@ extension Museum3DTank {
 
     // MARK: 魚落水、出水
 
-    /// 擺到水面上面，等著落下來。
+    /// 擺到水面上面，等著落下來。照滿的水面算，碰到水時剛好滿。
     func hold(_ fish: inout Swimmer) {
-        fish.at.y = waterline + Self.above + fish.ext.z
+        fish.at.y = full + Self.above + fish.ext.z
         fish.grow = 0
         fish.speed = 0
+        fish.rise = 0
+        fish.tilt = 0
         fish.isFalling = true
     }
 
@@ -304,15 +448,15 @@ extension Museum3DTank {
     func fall(_ fish: inout Swimmer, _ dt: Float) {
         let crawls = fish.body.crawls
         let bottom = crawls ? Self.ground : ceiling(fish)
-        let was = fish.at.y
-        if was > waterline {
+        let was = fish.at.y, level = self.level
+        if was > level {
             fish.rise = max(-Self.fastest, fish.rise - Self.gravity * dt)
         } else {
             let want: Float = crawls ? min(Self.sinking, (was - bottom) * 2.2 + Self.landing) : Self.plunge
             fish.rise += (-want - fish.rise) * min(1, dt * Self.drag)
         }
         fish.at.y = was + fish.rise * dt
-        if was > waterline, fish.at.y <= waterline { splash(fish.at.x, fish.at.z) }
+        if was > level, fish.at.y <= level { splash(fish.at.x, fish.at.z) }
         if !crawls { fish.tilt = Self.tilt(fish.rise) }
         guard fish.at.y <= bottom else { return }
         fish.isFalling = false
@@ -325,6 +469,7 @@ extension Museum3DTank {
     /// 要離開的往上游，出了水面就變小、不見。
     func leave(_ dt: Float) {
         guard !leavers.isEmpty else { return }
+        let level = self.level
         for index in leavers.indices {
             var fish = leavers[index]
             let was = fish.at.y
@@ -335,8 +480,8 @@ extension Museum3DTank {
             stayInside(&fish)
             fish.at.y = was + fish.rise * dt
             if !fish.body.crawls { fish.tilt = Self.tilt(fish.rise) }
-            if was < waterline, fish.at.y >= waterline { splash(fish.at.x, fish.at.z) }
-            if fish.at.y >= waterline { fish.grow = max(0, fish.grow - dt / Self.vanishing) }
+            if was < level, fish.at.y >= level { splash(fish.at.x, fish.at.z) }
+            if fish.at.y >= level { fish.grow = max(0, fish.grow - dt / Self.vanishing) }
             beat(&fish, dt)
             leavers[index] = fish
         }
@@ -370,7 +515,7 @@ extension Museum3DTank {
             part.rep = SIMD2(-1, 1)
             part.day = SIMD4(1, 1, 1, Self.faint * (1 - k))
             part.night = part.day
-            let at = SIMD3<Float>(ripple.x, room.y - 0.07 + Self.skim, ripple.z)
+            let at = SIMD3<Float>(ripple.x, level + Self.skim, ripple.z)
             return Museum3DItem(part, at: place.then(.move(at)).then(.grow(SIMD3(wide, 1, wide))))
         }
     }

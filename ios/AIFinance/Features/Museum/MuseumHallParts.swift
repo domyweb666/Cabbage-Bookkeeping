@@ -38,18 +38,37 @@ extension Theme.Part {
 extension Motion {
     /// 鏡頭滑到別的地方要幾秒，一格隔多久。減少動態時直接到。
     static let hallGlide: Double = 0.45
-    /// 收門票：+N 冒出來、往上飄、淡掉，一缸晚一點點。
-    static let hallPlusIn = Animation.easeOut(duration: 0.25)
-    static let hallPlusRise = Animation.easeOut(duration: 1.9)
-    static let hallPlusOut = Animation.easeIn(duration: 0.6)
-    static let hallPlusStay: Double = 1.3
+    /// 收門票：+N 冒出來、往上飄、淡掉，一缸晚一點點。都是秒數，從起飛那一刻算。減少動態時不演，數字直接到位。
+    static let hallPlusIn: Double = 0.25
+    static let hallPlusRise: Double = 1.1
+    static let hallPlusStay: Double = 0.75
+    static let hallPlusOut: Double = 0.35
     static let hallPlusStagger: Double = 0.09
-    /// 門票飛到上面那一格，到了數字才跳。
-    static let hallFly = Animation.easeIn(duration: 0.6)
-    static let hallFlyWait: Double = 0.35
-    static let hallCount = Animation.easeOut(duration: 0.9).delay(0.7)
-    /// 這一整段多久收掉。
-    static let hallBurst: Duration = .milliseconds(2600)
+    /// 冒出來之前多大、離缸多高、再往上飄多遠。
+    static let hallPlusFrom: CGFloat = 0.6
+    static let hallPlusLift: CGFloat = 12
+    static let hallPlusFar: CGFloat = 40
+    /// 一張票至少算幾份、一缸最多飛幾張。
+    static let hallTicketShare: Double = 5.2
+    static let hallTicketMost = 5
+    /// 第一張等多久才飛、同一缸一張比一張晚多久、飛多久、飛之前多早淡進來。
+    static let hallTicketWait: Double = 0.2
+    static let hallTicketGap: Double = 0.08
+    static let hallTicketFly: Double = 0.62
+    static let hallTicketIn: Double = 0.14
+    /// 飛的時候從多大變多小、最多歪幾度。
+    static let hallTicketFrom: CGFloat = 1.2
+    static let hallTicketTo: CGFloat = 0.8
+    static let hallTicketTilt: Double = 14
+    /// 從「+N」往下多少出去、弧線往外鼓多少、同一串裡差多少。
+    static let hallTicketDrop: CGFloat = 16
+    static let hallTicketBow: CGFloat = 58
+    static let hallTicketBowStep: CGFloat = 12
+    /// 到一張，門票那一格彈多大。
+    static let hallTicketBump: CGFloat = 1.16
+    /// 這一整段多久收掉。最後一張比較晚到的話，等它彈完。
+    static let hallBurst: Double = 1.6
+    static let hallBurstRest: Double = 0.15
     /// 上面跳出來的一句話留多久。
     static let hallNote: Duration = .milliseconds(2200)
     /// 開新館時暗一下再亮。

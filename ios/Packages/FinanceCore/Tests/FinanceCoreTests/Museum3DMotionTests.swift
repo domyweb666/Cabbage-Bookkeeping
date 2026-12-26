@@ -43,6 +43,9 @@ final class Museum3DMotionTests: XCTestCase {
         XCTAssertTrue(made.swimmers.allSatisfy { !$0.isFalling && $0.grow == 1 }, line: line)
         XCTAssertEqual(made.offset, SIMD3(0, 0, 0), line: line)
         XCTAssertEqual(made.room, made.size, line: line)
+        XCTAssertEqual(made.level, made.waterline, line: line)
+        XCTAssertFalse(made.isPouring || made.isCut, line: line)
+        XCTAssertTrue(made.parts.allSatisfy { $0.cut == nil }, line: line)
     }
 
     // MARK: 魚
@@ -158,7 +161,7 @@ final class Museum3DMotionTests: XCTestCase {
         XCTAssertTrue(world.tanks[0] === made)
         XCTAssertEqual(made.swimmers.map(\.at), fish)
         XCTAssertEqual(made.parts.prefix(parts.count).map(\.place), parts.map(\.place))
-        XCTAssertEqual(made.rise, 1)
+        XCTAssertEqual(made.fill, 1, "只加造景不會重新注水")
         var height = Float.infinity
         for _ in 0..<30 {
             let prop = try XCTUnwrap(made.props.last)
@@ -205,9 +208,11 @@ final class Museum3DMotionTests: XCTestCase {
         XCTAssertTrue(world.tanks[0] === made)
         XCTAssertEqual(made.swimmers.map(\.at), fish)
         XCTAssertLessThan(far(made.room, old), 1e-3)
-        XCTAssertEqual(made.rise, 1)
+        XCTAssertEqual(made.offset, SIMD3(0, 0, 0))
+        XCTAssertEqual(made.level, old.y - 0.07, accuracy: 1e-3, "水從原來的高度開始退")
         XCTAssertEqual(world.spots[0].w, made.size.x, "點擊馬上用新的大小")
-        for _ in 0..<20 {
+        // 變大以後還要補水，比原來的 0.48 秒久。
+        for _ in 0..<40 {
             let before = made.swimmers.map(\.at), room = made.room
             world.step(dt, halls: 0...0)
             XCTAssertGreaterThanOrEqual(made.room.x, room.x)
@@ -233,7 +238,7 @@ final class Museum3DMotionTests: XCTestCase {
         XCTAssertTrue(world.tanks[4] === first)
         XCTAssertTrue(world.tanks[0] === second)
         XCTAssertEqual(first.swimmers.map(\.at), fish)
-        XCTAssertEqual(first.rise, 1)
+        XCTAssertEqual(first.fill, 1)
         func place(_ site: Int) -> SIMD3<Float> {
             let offset = world.tanks[site]?.offset ?? SIMD3(0, 0, 0)
             return SIMD3(world.spots[site].x, 0, world.spots[site].z) + offset
@@ -288,7 +293,6 @@ final class Museum3DMotionTests: XCTestCase {
             for site in 0...1 {
                 let made = try XCTUnwrap(world.tanks[site]), wanted = try XCTUnwrap(state.sites[site])
                 assertDone(made, wanted, site: site)
-                XCTAssertEqual(made.rise, 1)
                 for fish in made.swimmers { XCTAssertLessThan(fish.at.y, made.waterline, fish.id) }
             }
             let total = MuseumIncome.popularities(state).reduce(0, +)
@@ -298,7 +302,186 @@ final class Museum3DMotionTests: XCTestCase {
         }
     }
 
+    // MARK: 注水
+
+    private func assertUnderWater(_ made: Museum3DTank, _ note: String = "", line: UInt = #line) {
+        for fish in made.swimmers where fish.wait <= 0 && !fish.isFalling {
+            XCTAssertLessThan(fish.at.y + fish.ext.w, made.level, "\(fish.id) \(note)", line: line)
+        }
+    }
+
+    /// 三個方向放大的倍數一樣，沒有壓扁。
+    private func assertEven(_ now: Museum3DItem, _ still: Museum3DItem, line: UInt = #line) {
+        func long(_ v: SIMD4<Float>) -> Float { (v.x * v.x + v.y * v.y + v.z * v.z).squareRoot() }
+        let x = long(now.place.x) / long(still.place.x)
+        XCTAssertEqual(long(now.place.y) / long(still.place.y), x, accuracy: 1e-3, line: line)
+        XCTAssertEqual(long(now.place.z) / long(still.place.z), x, accuracy: 1e-3, line: line)
+    }
+
+    private func isScenery(_ item: Museum3DItem) -> Bool { item.part.kind == .lit && item.part.role != .trim }
+
+    /// 新蓋：空缸放下來，水一路加到滿，造景跟著露出來，魚在滿了以後才進來。
+    func testNewTankFillsUp() throws {
+        var (world, state) = try opened(tank(["D01"]))
+        let wanted = tank(["D01", "D02", "F01"], decor: ["G08"])
+        state.sites[1] = wanted
+        world.show(state, guest: .school, grows: true)
+        let made = try XCTUnwrap(world.tanks[1])
+        let still = Museum3DTank(wanted, site: 1, model: made.model)
+        XCTAssertEqual(made.fill, 0)
+        XCTAssertGreaterThan(made.offset.y, 0.5)
+        XCTAssertTrue(made.fishItems(at: .identity).isEmpty)
+        XCTAssertFalse(made.parts.contains { $0.part.kind == .water })
+        XCTAssertEqual(
+            made.lookItems().dropLast(made.fishItems(at: .identity).count).map(\.place),
+            still.lookItems().dropLast(3).map(\.place), "看魚頁永遠是滿的"
+        )
+        // 爬的要慢慢沉到底，所以走久一點。
+        for _ in 0..<160 {
+            let level = made.level, high = made.offset.y, cut = made.cut
+            world.step(dt, halls: 0...0)
+            XCTAssertGreaterThanOrEqual(made.level, level)
+            XCTAssertLessThan(made.level - level, 0.2)
+            XCTAssertLessThanOrEqual(made.offset.y, high)
+            XCTAssertLessThanOrEqual(made.level, made.waterline)
+            if let cut, let now = made.cut { XCTAssertGreaterThanOrEqual(now, cut) }
+            if made.isLowering { XCTAssertEqual(made.fill, 0) }
+            let isIn = made.swimmers.contains { $0.wait <= 0 && $0.at.y <= made.level }
+            if isIn { XCTAssertGreaterThan(made.fill, 0.95, "水快滿了魚才進來") }
+            assertUnderWater(made)
+            let scenery = made.parts.filter(isScenery), rest = still.parts.filter(isScenery)
+            XCTAssertEqual(scenery.map(\.place), rest.map(\.place), "造景不縮放，只是還沒露出來")
+            for item in world.frame(halls: 0...0).items {
+                let sum: Float = (item.place.x + item.place.y + item.place.z + item.place.w).sum()
+                XCTAssertTrue(sum.isFinite)
+            }
+        }
+        assertDone(made, wanted, site: 1)
+    }
+
+    /// 魚一條一條跳，整條一起變大。
+    func testFishJumpInOneByOne() throws {
+        let made = Museum3DTank(tank(["D01", "D02", "D08"]), site: 0, model: try Museum3DTests.model())
+        made.build()
+        var seen = 0
+        for _ in 0..<60 {
+            made.step(dt)
+            let now = made.swimmers.filter { $0.wait <= 0 }.count
+            XCTAssertTrue(now >= seen && now - seen <= 1)
+            seen = now
+            for (item, fish) in zip(made.fishItems(at: .identity), made.swimmers) where fish.grow > 0 {
+                assertEven(item, Museum3DItem(item.part, at: .identity))
+            }
+        }
+        XCTAssertEqual(seen, 3)
+    }
+
+    /// 升級：水先退一點再補滿，魚都在水裡；一半又升級也接得順。
+    func testUpgradePoursAgain() throws {
+        for ids: [String] in [["D01", "D02", "F01"], ["V03", "D05"], ["D08", "V01"], []] {
+            var (world, state) = try opened(tank(ids))
+            let made = try XCTUnwrap(world.tanks[0])
+            state.sites[0]?.level = 1
+            world.show(state, guest: .school, grows: true)
+            var least: Float = 1
+            for index in 0..<80 {
+                if index == 13 {
+                    let level = made.level
+                    state.sites[0]?.level = 2
+                    state.sites[0]?.fish.append("D03")
+                    world.show(state, guest: .school, grows: true)
+                    XCTAssertEqual(made.level, level, accuracy: 0.03)
+                    XCTAssertEqual(made.swimmers.last?.id, "D03")
+                }
+                let level = made.level
+                world.step(dt, halls: 0...0)
+                least = min(least, made.fill)
+                XCTAssertTrue(made.level.isFinite)
+                XCTAssertLessThan(abs(made.level - level), 0.25)
+                assertUnderWater(made, "\(index)")
+                let fresh = Museum3DTank(tank([], level: made.shape.level), site: 0, model: made.model)
+                let pairs = zip(made.parts.filter(isScenery), fresh.parts.filter(isScenery))
+                for (one, two) in pairs { assertEven(one, two) }
+            }
+            // 有大魚的時候可能退不了那麼多，空缸一定退到底。
+            if ids.isEmpty { XCTAssertLessThan(least, 0.55, "水有先退") }
+            let wanted = try XCTUnwrap(state.sites[0])
+            assertDone(made, wanted, site: 0)
+        }
+    }
+
+    /// 注水到一半又擺造景、放魚、拿走魚、搬缸，都接得順，最後是一樣的結果。
+    func testChangesWhilePouring() throws {
+        for wait in [2, 8, 18, 26] {
+            var (world, state) = try opened(tank(["D01"]))
+            state.sites[1] = tank(["D01", "D02"])
+            world.show(state, guest: .school, grows: true)
+            let made = try XCTUnwrap(world.tanks[1])
+            for _ in 0..<wait { world.step(dt, halls: 0...0) }
+            let level = made.level
+            state.sites[1]?.fish = ["D02", "D03"]
+            state.sites[1]?.decor = ["G08"]
+            world.show(state, guest: .school, grows: true)
+            XCTAssertEqual(made.level, level)
+            let spot = world.spots[1], at = SIMD3<Float>(spot.x, 0, spot.z) + made.offset
+            XCTAssertTrue(MuseumRules.move(from: 1, to: 4, state: &state))
+            world.show(state, guest: .school, grows: true)
+            XCTAssertTrue(world.tanks[4] === made)
+            let now = SIMD3<Float>(world.spots[4].x, 0, world.spots[4].z) + made.offset
+            XCTAssertLessThan(far(at, now), 1e-3)
+            for _ in 0..<90 {
+                world.step(dt, halls: 0...0)
+                assertUnderWater(made, "\(wait)")
+            }
+            let wanted = try XCTUnwrap(state.sites[4])
+            assertDone(made, wanted, site: 4)
+        }
+    }
+
     // MARK: 客人
+
+    /// 注水時靠近的停下來看，看完都會繼續走；一直蓋也不會永遠站著。
+    func testGuestsWatchThenWalkOn() throws {
+        var crowd = Museum3DCrowd(hall: 0, kind: .school)
+        crowd.gather(.school, count: 13, model: try Museum3DTests.model(), moves: false)
+        let empty = [Bool](repeating: false, count: 6)
+        crowd.watch(1)
+        var most = 0
+        var before = people(crowd)
+        for _ in 0..<100 {
+            crowd.step(dt, hasFish: empty, star: nil)
+            most = max(most, crowd.watchers)
+            let now = people(crowd)
+            for (one, two) in zip(before, now) { XCTAssertLessThan(far(at(one), at(two)), 0.3) }
+            before = now
+        }
+        XCTAssertGreaterThan(most, 0)
+        XCTAssertLessThan(most, 13, "遠的照走")
+        XCTAssertEqual(crowd.watchers, 0)
+
+        // 每一格都又蓋一缸：每個人二十秒內都有往前走。
+        let start = people(crowd)
+        var gone = [Bool](repeating: false, count: 13)
+        for _ in 0..<400 {
+            crowd.watch(1)
+            crowd.watch(4)
+            crowd.step(dt, hasFish: empty, star: nil)
+            for (index, item) in people(crowd).prefix(13).enumerated() where far(at(item), at(start[index])) > 1.5 {
+                gone[index] = true
+            }
+        }
+        XCTAssertTrue(gone.allSatisfy { $0 })
+    }
+
+    /// 停住時沒有人還卡在看注水。
+    func testSettleStopsWatching() throws {
+        var crowd = Museum3DCrowd(hall: 0, kind: .date)
+        crowd.gather(.date, count: 12, model: try Museum3DTests.model(), moves: false)
+        crowd.watch(1)
+        for _ in 0..<20 { crowd.step(dt, hasFish: [Bool](repeating: false, count: 6), star: nil) }
+        crowd.settle()
+        XCTAssertEqual(crowd.watchers, 0)
+    }
 
     private func people(_ crowd: Museum3DCrowd) -> [Museum3DItem] {
         var bones: [Museum3DMatrix] = []

@@ -37,6 +37,10 @@ struct MuseumItem {
     var tip = SIMD4<Float>.zero
     /// 魚缸主題才會填，看 MuseumSkin.swift。
     var glow = SIMD4<Float>.zero
+    /// x 是高過哪裡就不畫（世界座標）。只有注水中的造景會填，其他的高到碰不到。
+    var cut = SIMD4<Float>(MuseumItem.uncut, 0, 0, 0)
+
+    static let uncut: Float = 1_000_000
 }
 
 enum MuseumSlot {
@@ -122,6 +126,8 @@ final class MuseumRenderer {
         // 最基本的兩支做不出來，其他的也不用試了。
         guard pipeline(Pipe(vertex: "museumVertex", fragment: "museumLit")) != nil,
               pipeline(Pipe(vertex: "museumShadowVertex", fragment: nil)) != nil else { return nil }
+        // 注水才用到的那一支先做好，蓋缸的時候才不會卡一下。
+        _ = pipeline(Pipe(vertex: "museumVertex", fragment: "museumCutLit"))
     }
 
     private static func shadowMap(_ device: MTLDevice) -> MTLTexture? {
@@ -221,6 +227,7 @@ final class MuseumRenderer {
         // w 是看魚頁的記號，預設都關著。
         made.fin = SIMD4(item.fin.x, item.fin.y, item.fin.z, 0)
         made.tip = SIMD4(item.tip.x, item.tip.y, item.tip.z, 0)
+        made.cut.x = item.cut ?? MuseumItem.uncut
         return made
     }
 

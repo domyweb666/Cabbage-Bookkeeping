@@ -12,8 +12,8 @@ struct ResourceBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let state: MuseumState
-    /// 剛收門票：數字等票飛到了才跳。帳本上沒有票在飛，一律 false。
-    var isCollecting = false
+    /// 剛收的門票：票飛到了數字才加。帳本上沒有票在飛，不用給。
+    var burst: MuseumBurst?
     /// 門票圖示在館那一頁的位置，門票要飛過去。帳本不用給。
     var onTicketPoint: ((CGPoint) -> Void)?
 
@@ -24,6 +24,10 @@ struct ResourceBar: View {
     @State private var arrived = 0
     /// 每一格飛到過幾個。多一個就彈一下。
     @State private var hits: [MuseumKind?: Int] = [:]
+    /// 正在收的是哪一次、數字加過幾次、門票那一格彈過幾下。
+    @State private var landing: Int?
+    @State private var landedHits = 0
+    @State private var ticketBumps = 0
 
     /// 四種材料，最後一個 nil 是自選。
     private static let kinds: [MuseumKind?] = MuseumKind.allCases.map { Optional($0) } + [nil]
@@ -47,6 +51,7 @@ struct ResourceBar: View {
         // 三欄要放得下五位數的門票，字放大到這裡為止；讀屏念得到完整的份數。
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task(id: gainToast) { await dropGains() }
+        .task(id: burst?.id) { await landTickets() }
     }
 
     private var oneRow: some View {
@@ -77,15 +82,25 @@ struct ResourceBar: View {
     private var tickets: some View {
         HStack(spacing: Gap.tight) {
             MuseumTicketIcon(size: Theme.Part.hallIcon)
+            ResourceTicketCount(count: state.tickets - pendingTickets, isCollecting: counting != nil)
+        }
+        .frame(minHeight: Metric.buttonCompact)
+        .phaseAnimator([false, true], trigger: ticketBumps) { cell, isUp in
+            cell.scaleEffect(isUp ? Motion.hallTicketBump : 1)
+        } animation: { isUp in
+            isUp ? Motion.museumBump : Motion.change
+        }
+        // 量在外面、跟圖示同一個位置：那一格彈的時候位置不會跟著動，整頁不用一直重算。
+        .background(alignment: .leading) {
+            Color.clear
+                .frame(width: Theme.Part.hallIcon, height: Theme.Part.hallIcon)
                 .onGeometryChange(for: CGPoint.self) { proxy in
                     let frame = proxy.frame(in: .named(MuseumSpace.page))
                     return CGPoint(x: frame.midX, y: frame.midY)
                 } action: { point in
                     onTicketPoint?(point)
                 }
-            ResourceTicketCount(count: state.tickets, isCollecting: isCollecting)
         }
-        .frame(minHeight: Metric.buttonCompact)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Words.MuseumHall.amount(Words.MuseumHall.ticket, state.tickets))
         .accessibilityIdentifier("museum-tickets")
@@ -121,6 +136,35 @@ struct ResourceBar: View {
         // 讀屏念真的份數，不等動畫。
         .accessibilityLabel(Words.MuseumHall.amount(Words.Museum.material(kind), held))
         .accessibilityIdentifier("museum-mat-\(kind?.rawValue ?? "any")")
+    }
+
+    // MARK: 門票飛進來
+
+    /// 數字還在等票的那一次。票花掉了（張數跟剛收完時不一樣）就不等，直接是真的數字。
+    private var counting: MuseumBurst? {
+        guard let burst, !reduceMotion, burst.balance == state.tickets else { return nil }
+        return burst
+    }
+
+    /// 還沒飛到、先不算進數字的張數。
+    private var pendingTickets: Int {
+        guard let counting else { return 0 }
+        return counting.pending(after: landing == counting.id ? landedHits : 0)
+    }
+
+    /// 到一張加一次。每一次都從起飛那一刻算還要等多久；等過頭了（退到背景再回來）就一口氣補上。
+    private func landTickets() async {
+        guard let burst else { return }
+        landing = burst.id
+        landedHits = 0
+        for (index, hit) in burst.hits.enumerated() {
+            let left = hit.at - burst.seconds(at: Date())
+            if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+            guard !Task.isCancelled else { return }
+            landedHits = index + 1
+            // 飛到一半花掉了，數字早就是真的，不用再彈。這裡的 state 是起飛時的，要看現在的。
+            if model.museum.tickets == burst.balance { ticketBumps += 1 }
+        }
     }
 
     // MARK: 材料飛進來
@@ -199,7 +243,7 @@ extension Theme.Part {
     static let resourceEmpty: Double = 0.65
 }
 
-/// 門票張數。收門票時等票飛到了往上跳，花掉時馬上換；減少動態時直接到位。
+/// 門票張數。收門票時到一張加一次，直接換成新的；花掉時馬上換；減少動態時直接到位。
 private struct ResourceTicketCount: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let count: Int
@@ -211,8 +255,8 @@ private struct ResourceTicketCount: View {
             .foregroundStyle(Theme.primaryText)
             .lineLimit(1)
             .fixedSize()
-            .contentTransition(reduceMotion ? .identity : .numericText(value: Double(count)))
-            .animation(reduceMotion ? nil : isCollecting ? Motion.hallCount : Motion.change, value: count)
+            .contentTransition(reduceMotion || isCollecting ? .identity : .numericText(value: Double(count)))
+            .animation(reduceMotion || isCollecting ? nil : Motion.change, value: count)
     }
 }
 

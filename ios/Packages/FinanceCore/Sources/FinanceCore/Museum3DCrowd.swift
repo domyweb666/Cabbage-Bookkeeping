@@ -24,6 +24,12 @@ struct Museum3DCrowd {
         var grow: Float = 1
         /// 要離開的往哪邊走：1 照原來的方向，-1 掉頭。
         var out: Float = 1
+        /// 有缸在注水：再幾秒停下來、還要看幾秒、缸在哪裡（x、z，從這館的中間算）。
+        var notices: Float = 0
+        var watches: Float = 0
+        var watchAt = SIMD2<Float>(0, 0)
+        /// 幾秒內不再停下來看注水，一直蓋缸也不會站著不走。
+        var tired: Float = 0
     }
 
     // 客人沿ㄈ字走道走。
@@ -41,6 +47,15 @@ struct Museum3DCrowd {
     // 要離開的走快幾倍，在門口幾秒出現、幾秒不見。
     private static let hurry: Float = 1.8
     private static let fading: Float = 0.3
+    // 看注水：多近才看、離門口多遠才停（不擋住剛進門的）。
+    private static let sight: Float = 3.9
+    private static let doorway: Float = 1.2
+    // 第幾秒轉頭、看到第幾秒，後面的人各晚一點；看完至少走幾秒才會再停。
+    private static let noticing: Float = 0.32
+    private static let noticeGap: Float = 0.07
+    private static let watching: Float = 3.2
+    private static let watchGap: Float = 0.25
+    private static let moving: Float = 5
     static let bones = 6
 
     let hall: Int
@@ -108,6 +123,8 @@ struct Museum3DCrowd {
         var one = guest
         one.rest = 0
         one.looksAt = nil
+        one.notices = 0
+        one.watches = 0
         one.out = one.way < gate - one.way ? -1 : 1
         return one
     }
@@ -121,8 +138,35 @@ struct Museum3DCrowd {
                 guests[index].face = Self.path(guests[index].way).face
             }
             guests[index].grow = 1
+            if guests[index].watches > 0 { guests[index].looksAt = nil }
+            guests[index].notices = 0
+            guests[index].watches = 0
+            guests[index].tired = 0
         }
     }
+
+    /// 第 column 個缸位在注水：同一條走道上靠近的停下來轉頭看，看完繼續走。
+    /// 門外排隊的、要離開的、剛看過的不管。
+    mutating func watch(_ column: Int) {
+        let tank = Museum3DPlan.spot(column, tank: nil)
+        for index in guests.indices {
+            var one = guests[index]
+            guard one.tired <= 0, one.way >= Self.doorway, one.way < Self.gate else { continue }
+            let spot = Self.path(one.way)
+            let dx: Float = tank.x - spot.x, dz: Float = tank.z - spot.z
+            guard spot.z * tank.z > 0, dx * dx + dz * dz < Self.sight * Self.sight else { continue }
+            // 一對的一起看、一起走。
+            let late = Float((one.kind == .date ? one.order / 2 : one.order) % 5)
+            one.notices = Self.noticing + late * Self.noticeGap
+            one.watches = Self.watching + late * Self.watchGap - one.notices
+            one.watchAt = SIMD2(tank.x, tank.z)
+            one.tired = one.notices + one.watches + Self.moving
+            guests[index] = one
+        }
+    }
+
+    /// 現在停在走道上看注水的有幾個。
+    var watchers: Int { guests.filter { $0.watches > 0 && $0.notices <= 0 }.count }
 
     /// 第一次看到的時候，第 k 個站在走道的哪裡。門外不站人。
     private static func start(_ k: Int, _ kind: MuseumGuest) -> Float {
@@ -174,7 +218,15 @@ struct Museum3DCrowd {
     }
 
     private func walk(_ one: inout Walker, _ dt: Float, hasFish: [Bool], star: Int?) {
-        if one.rest > 0 {
+        one.tired = max(0, one.tired - dt)
+        if one.watches > 0, one.notices > 0 { one.notices -= dt }
+        if one.watches > 0, one.notices <= 0 {
+            one.watches -= dt
+            one.rest = 0
+            let here = Self.path(one.way)
+            let dz: Float = one.watchAt.y - (here.z + one.aside + one.lean)
+            one.looksAt = atan2(-dz, one.watchAt.x - here.x)
+        } else if one.rest > 0 {
             one.rest -= dt
         } else {
             one.looksAt = nil

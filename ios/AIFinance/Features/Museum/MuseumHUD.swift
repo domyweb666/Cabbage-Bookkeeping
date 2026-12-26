@@ -10,15 +10,15 @@ enum MuseumSpace {
 struct MuseumHUD: View {
     let state: MuseumState
     let hall: Int
-    /// 剛收門票：數字等票飛到了才跳。
-    let isCollecting: Bool
+    /// 剛收的門票：票飛到了數字才加。
+    let burst: MuseumBurst?
     let onDex: () -> Void
     let onHall: (Int) -> Void
     let onTicketPoint: (CGPoint) -> Void
 
     var body: some View {
         VStack(spacing: Gap.item) {
-            ResourceBar(state: state, isCollecting: isCollecting, onTicketPoint: onTicketPoint)
+            ResourceBar(state: state, burst: burst, onTicketPoint: onTicketPoint)
             HStack(spacing: Gap.item) {
                 MuseumHallTabs(opened: state.halls, hall: hall, onHall: onHall)
                 MuseumDexButton(action: onDex)

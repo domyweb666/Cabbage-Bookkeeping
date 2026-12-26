@@ -72,7 +72,10 @@ vertex MuseumOut museumPersonVertex(MUSEUM_IN, const device float4x4 *bones [[bu
 }
 
 vertex float4 museumShadowVertex(MUSEUM_IN) {
-    return frame.sunView * (items[iid].model * float4(swayed(vertices[vid], frame, items[iid]), 1.0));
+    float4 world = items[iid].model * float4(swayed(vertices[vid], frame, items[iid]), 1.0);
+    // 注水中的造景：還沒露出來的壓到水面，影子才不會先跑出來。
+    world.y = min(world.y, items[iid].cut.x);
+    return frame.sunView * world;
 }
 
 vertex float4 museumFishShadowVertex(MUSEUM_IN, const device packed_short3 *waves [[buffer(3)]]) {
@@ -105,10 +108,8 @@ static float3 lit(float3 base, MuseumOut in, bool front, constant MuseumFrame &f
         + beam(base, rough, n, v, frame.fill.xyz, frame.fillColor.rgb);
 }
 
-fragment float4 museumLit(MuseumOut in [[stage_in]], bool front [[front_facing]],
-                          constant MuseumFrame &frame [[buffer(1)]], const device MuseumItem *items [[buffer(2)]],
-                          depth2d<float> shadow [[texture(0)]]) {
-    const device MuseumItem &item = items[in.item];
+static float4 litColor(MuseumOut in, bool front, constant MuseumFrame &frame, const device MuseumItem &item,
+                       depth2d<float> shadow) {
     float3 base = in.color * item.color.rgb;
     float3 spark = in.color * item.glow.rgb;
     if (item.glow.w > 1.5) {
@@ -116,6 +117,21 @@ fragment float4 museumLit(MuseumOut in [[stage_in]], bool front [[front_facing]]
         spark = wallDots(in.local) * item.glow.rgb;
     }
     return shown(lit(base, in, front, frame, item, shadow) + spark, 1.0);
+}
+
+fragment float4 museumLit(MuseumOut in [[stage_in]], bool front [[front_facing]],
+                          constant MuseumFrame &frame [[buffer(1)]], const device MuseumItem *items [[buffer(2)]],
+                          depth2d<float> shadow [[texture(0)]]) {
+    return litColor(in, front, frame, items[in.item], shadow);
+}
+
+/// 注水中的造景：水面以上不畫。分開一支，平常的才不會因為 discard 變慢。
+fragment float4 museumCutLit(MuseumOut in [[stage_in]], bool front [[front_facing]],
+                             constant MuseumFrame &frame [[buffer(1)]], const device MuseumItem *items [[buffer(2)]],
+                             depth2d<float> shadow [[texture(0)]]) {
+    float4 color = litColor(in, front, frame, items[in.item], shadow);
+    if (in.world.y > items[in.item].cut.x) { discard_fragment(); }
+    return color;
 }
 
 /// 圓角磚配細縫。一張圖 256 點、四塊磚。
