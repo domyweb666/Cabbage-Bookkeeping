@@ -368,7 +368,6 @@ final class MuseumFlowTests: MuseumUITestCase {
         openEntry()
         fillEntry("120", category: "飲食")
         XCTAssertFalse(any("museum-entry-gain").exists, "關掉就不提材料")
-        XCTAssertFalse(any("categorySections").exists, "分類也不照材料分")
         saveEntry()
         expect("monthTotal", spent + 120, "記帳照常")
     }

@@ -1,6 +1,6 @@
 import FinanceCore
 
-// 記一筆畫面上跟水族館有關的字：這筆拿什麼、分類分五區的標題、第一次記某個分類的小卡（多米 2026-12-25）。
+// 記一筆畫面上跟水族館有關的字：這筆拿什麼、材料對到哪一組分類、第一次記某個分類的小卡（多米 2026-12-25）。
 // 材料和館的名字在 Words.Museum，分組的名字在 Words.Bid。
 
 extension Words {
@@ -27,7 +27,7 @@ extension Words {
         /// 今天第四筆起、按過「今天沒花錢」。
         static let full = "今天的材料拿滿了，這筆照樣記進帳本。"
 
-        // 分類的五區。
+        // 材料對到哪一組分類。
 
         /// 標題旁邊的小字：拿這種材料的是哪一組分類。
         static func group(_ kind: MuseumKind?, isIncome: Bool) -> String {

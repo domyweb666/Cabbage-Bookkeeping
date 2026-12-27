@@ -223,21 +223,13 @@ struct EntrySheet: View {
             }
             if isLarge {
                 categoryArea
-            } else if MuseumLayer.isOn {
-                // 水族館開著：照材料分五區，在卡片裡上下捲。多的高度給這張卡，數字鍵盤照樣在最下面。
-                MaterialCategoryGrid(
-                    categories: choices, selection: $categoryId, resetKey: "\(savedCount)-\(type)",
-                    showsMaterials: materials > 0, isShort: isShort
-                )
-                .padding(.horizontal, Gap.screenMargin)
-                // 系統鍵盤蓋著一部分格子，一捲格子就收鍵盤。
-                .scrollDismissesKeyboard(.immediately)
             } else {
                 // 一般字級：分類一頁兩排，多的往右滑（多米 2026-12-15）。卡片高度固定，剩下的給數字鍵盤。
                 CategoryPager(
                     categories: choices,
                     selection: $categoryId,
                     resetKey: "\(savedCount)-\(type)",
+                    showsMaterials: materials > 0,
                     rows: isShort ? 1 : 2
                 )
                 .padding(.horizontal, Gap.screenMargin)
@@ -376,17 +368,8 @@ struct EntrySheet: View {
         }
     }
 
-    /// 字放到無障礙大小時的分類格：上下捲、日期跟著一起捲。一般字級用 MaterialCategoryGrid 或 CategoryPager。
-    @ViewBuilder
+    /// 字放到無障礙大小時的分類格：上下捲、日期跟著一起捲。一般字級用 CategoryPager（一頁兩排、往右滑）。
     private var categoryGrid: some View {
-        if MuseumLayer.isOn {
-            MaterialCategorySections(categories: choices, selection: $categoryId, showsMaterials: materials > 0)
-        } else {
-            plainGrid
-        }
-    }
-
-    private var plainGrid: some View {
         LazyVGrid(columns: columns, spacing: Theme.Part.cellRowGap) {
             ForEach(choices) { category in
                 CategoryCell(
@@ -399,7 +382,7 @@ struct EntrySheet: View {
                 }
                 .accessibilityAddTraits(category.id == categoryId ? .isSelected : [])
                 .accessibilityIdentifier("category_\(category.name)")
-                .accessibilityLabel(category.name)
+                .modifier(MuseumCategoryBadge(category: category, shows: materials > 0))
             }
         }
         .padding(Gap.group)

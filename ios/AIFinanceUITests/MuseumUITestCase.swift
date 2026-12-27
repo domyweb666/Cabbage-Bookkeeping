@@ -221,14 +221,14 @@ class MuseumUITestCase: XCTestCase {
         pickCategory(category)
     }
 
-    /// 選分類。水族館開著時分類照材料分五區，後面幾區要在卡片裡往上捲才點得到。
+    /// 選分類。分類一頁兩排八格，排在後面的要往右翻頁才點得到。
     func pickCategory(_ name: String) {
         let cell = app.buttons["category_\(name)"]
         XCTAssertTrue(cell.waitForExistence(timeout: patience), "記一筆要有「\(name)」")
-        let card = any("categorySections")
-        for _ in 0..<12 where card.exists && !cell.isHittable {
-            let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            let to = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        let card = any("categoryPager")
+        for _ in 0..<8 where card.exists && !cell.isHittable {
+            let from = card.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4))
+            let to = card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.4))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         cell.tap()

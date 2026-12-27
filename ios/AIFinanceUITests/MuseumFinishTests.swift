@@ -76,7 +76,7 @@ final class MuseumFinishTests: MuseumUITestCase {
         var rows: [Int: Int] = [:]
         for cell in cells.allElementsBoundByIndex { rows[Int(cell.frame.minY.rounded()), default: 0] += 1 }
         XCTAssertLessThanOrEqual(rows.values.max() ?? 0, 4, "一排最多四個")
-        shot("688-大字-記一筆-五區")
+        shot("688-大字-記一筆-格子")
 
         // 點之前系統會自己捲到看得到。
         app.buttons["category_飲食"].tap()

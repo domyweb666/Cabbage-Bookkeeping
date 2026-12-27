@@ -1,6 +1,7 @@
 import XCTest
 
-/// 記一筆（2026-12-25）：分類照材料分五區、這筆拿什麼、離蓋缸還差多少、第四筆拿滿了、第一次記某個分類跳小魚卡。
+/// 記一筆（2026-12-25）：這筆拿什麼、離蓋缸還差多少、第四筆拿滿了、第一次記某個分類跳小魚卡。
+/// 分類是一頁兩排的格子（2026-12-27 從照材料分五區改回來）。
 /// 截圖 630 起。資料用 -museumDemo start：手上 4 份海藻、2 份自選材料，第一個目標是蓋海藻林（6 份海藻）。
 final class EntryMaterialTests: MuseumUITestCase {
     private func shot(_ name: String) {
@@ -17,37 +18,35 @@ final class EntryMaterialTests: MuseumUITestCase {
         saveEntry()
     }
 
-    // MARK: - 五區
+    // MARK: - 格子
 
-    func testCategoriesInFiveSections() {
+    /// 一頁兩排、一排四格，不照材料分區（多米 2026-12-27）。
+    func testCategoriesInGrid() {
         launch("start")
         openEntry()
-        let sections = [
-            ("food", "海藻，吃喝"), ("ride", "礁石，交通"), ("fun", "珊瑚，玩樂"), ("shop", "貝殼，購物"),
-            ("any", "自選材料，其他"),
-        ]
-        for (id, spoken) in sections {
-            XCTAssertTrue(wait("categorySection_\(id)", contains: spoken), "要有「\(spoken)」這一區")
-        }
-        shot("630-記一筆-五區")
+        XCTAssertTrue(any("categoryPager").waitForExistence(timeout: patience), "分類是一頁兩排的格子")
+        XCTAssertFalse(any("categorySection_food").exists, "不照材料分區")
+        shot("630-記一筆-格子")
 
-        let food = any("categorySection_food").frame
-        let ride = any("categorySection_ride").frame
-        let meal = app.buttons["category_飲食"].frame
-        XCTAssertTrue(meal.minY > food.minY && meal.minY < ride.minY, "飲食排在海藻那一區")
+        let cells = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "category_"))
+        let seen = cells.allElementsBoundByIndex.filter(\.isHittable)
+        var rows: [Int: Int] = [:]
+        for cell in seen { rows[Int(cell.frame.minY.rounded()), default: 0] += 1 }
+        XCTAssertEqual(rows.count, 2, "兩排")
+        XCTAssertEqual(rows.values.max(), 4, "一排四格")
         XCTAssertTrue(app.buttons["category_飲食"].label.contains("拿海藻"))
 
         pickCategory("購物")
         XCTAssertTrue(wait("museum-entry-gain", contains: "2 份貝殼"))
-        shot("631-記一筆-捲到貝殼")
+        shot("631-記一筆-選購物")
     }
 
     func testIncomeGivesFreeMaterials() {
         launch("start")
         openEntry()
         app.buttons["收入"].firstMatch.tap()
-        XCTAssertTrue(wait("categorySection_any", contains: "收入"))
-        XCTAssertTrue(disappears("categorySection_food"), "收入只有自選材料一區")
+        XCTAssertTrue(app.buttons["category_薪水"].waitForExistence(timeout: patience))
+        XCTAssertTrue(disappears("category_飲食"), "換成收入的分類")
         fillEntry("42000", category: "薪水")
         XCTAssertTrue(wait("museum-entry-gain", contains: "2 份自選材料"))
         XCTAssertFalse(any("museum-entry-gain").label.contains("蓋缸"), "自選材料不算進蓋缸還差幾份")
@@ -113,7 +112,8 @@ final class EntryMaterialTests: MuseumUITestCase {
 
         launch("start", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         openEntry()
-        XCTAssertTrue(any("categorySection_food").waitForExistence(timeout: patience), "大字也照材料分區")
+        XCTAssertTrue(app.buttons["category_飲食"].waitForExistence(timeout: patience))
+        XCTAssertFalse(any("categorySection_food").exists, "大字也不照材料分區")
         for key in "120" { app.buttons["key_\(key)"].tap() }
         app.buttons["category_飲食"].tap()
         shot("638-記一筆-大字")

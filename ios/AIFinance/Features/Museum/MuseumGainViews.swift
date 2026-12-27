@@ -11,6 +11,10 @@ extension Theme.Part {
     /// 對帳、月結拿到的材料，一份一個圖示，一排五個。
     static let museumGainIcon: CGFloat = 48
     static let museumGainColumns = 5
+    /// 分類格右下角的材料圖示、外面那一圈底色、從格子上緣中間往右下移多少。
+    static let museumBadge: CGFloat = 24
+    static let museumBadgeRing: CGFloat = 2
+    static let museumBadgeOffset = CGSize(width: 21, height: 31)
 }
 
 extension Motion {
@@ -116,6 +120,33 @@ private extension View {
             .padding(.horizontal, Gap.cardPad)
             .padding(.vertical, isTight ? 0 : Gap.tight)
             .background(Theme.accentSoft)
+    }
+}
+
+/// 分類格：讀屏念「飲食，拿海藻」；吃喝、交通、購物、娛樂這四格右下角掛材料。
+/// 現在記一筆拿不到材料（今天拿滿了、改一筆、水族館關著）時 shows 是 false，跟以前一樣只念名字。
+struct MuseumCategoryBadge: ViewModifier {
+    let category: TxCategory
+    let shows: Bool
+
+    private var kind: MuseumKind? { shows ? MuseumKind(category: category) : nil }
+
+    /// 只有第一頁那四格掛圖示，每一格都掛會太花。
+    private var hasIcon: Bool {
+        category.number.map { [1, 2, 3, 6].contains($0) } ?? false
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityLabel(kind.map { Words.MuseumHome.categorySpoken(category.name, $0) } ?? category.name)
+            .overlay(alignment: .top) {
+                if hasIcon, let kind {
+                    MuseumMaterialIcon(kind, size: Theme.Part.museumBadge)
+                        .background { Circle().fill(Theme.card).padding(-Theme.Part.museumBadgeRing) }
+                        .offset(Theme.Part.museumBadgeOffset)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 }
 
