@@ -393,7 +393,7 @@ final class MuseumRulesTests: XCTestCase {
         XCTAssertEqual(plan.short, 1)
         XCTAssertEqual(MuseumRules.payment(3, of: .shop, from: state).short, 0)
         let any = MuseumRules.payment(9, of: nil, from: state)
-        XCTAssertEqual(any.use, MuseumMats(food: 2, ride: 2, fun: 5), "哪一種都收時先拿最多的，一樣多拿前面的")
+        XCTAssertEqual(any.use, MuseumMats(food: 3, ride: 2, fun: 4), "哪一種都收時一份一份從最多的拿，一樣多拿前面的")
         XCTAssertEqual(any.free, 0)
     }
 

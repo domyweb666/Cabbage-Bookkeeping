@@ -35,6 +35,20 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertGreaterThan(short.last ?? 0, 0, "貝殼不夠")
     }
 
+    func testVeteranIsAnOldSaveWithTheSameMuseum() throws {
+        let old = try XCTUnwrap(make(.veteran).state.museum)
+        let mid = try XCTUnwrap(make(.mid).state.museum)
+        XCTAssertNil(old.takeoverOn, "還沒補上接手日")
+        XCTAssertEqual(old.sites, mid.sites, "缸和魚跟 mid 一樣")
+        XCTAssertEqual(old.tickets, mid.tickets)
+        let adopted = MuseumUpgrade.museum(old, from: AquariumState(), on: today)
+        XCTAssertEqual(MuseumTakeover.intro(adopted), .veteranNote)
+        XCTAssertEqual(adopted.halls, 2, "開過的珊瑚館還在")
+        XCTAssertEqual(MuseumTakeover.stars(adopted), 1)
+        XCTAssertEqual(MuseumTakeover.debt(adopted, today: today, days: days).open, 1)
+        XCTAssertEqual(MuseumTakeover.intro(mid), .letter)
+    }
+
     func testRichCanOpenTheThirdHall() throws {
         let content = make(.rich)
         var museum = try XCTUnwrap(content.state.museum)

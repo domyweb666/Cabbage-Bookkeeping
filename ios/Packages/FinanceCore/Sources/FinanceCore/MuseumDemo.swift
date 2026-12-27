@@ -14,6 +14,9 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     case rich
     /// 剛從舊水族館更新上來：有紀錄、珍珠和來過的魚，館還沒換。
     case upgrade
+    /// 接手水族館之前就在玩的人：館跟 mid 一樣，但存檔是舊的，欠款一期都還沒還。
+    /// 打開 app 會補上接手日，看到的是舊玩家的說明，不是前館長的信。
+    case veteran
 
     /// 沒指定今天時用這一天（週三，這一週還沒對帳）。
     public static let today = "2026-12-23"
@@ -22,7 +25,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     private var length: Int {
         switch self {
         case .start: return 1
-        case .mid, .upgrade: return 33
+        case .mid, .upgrade, .veteran: return 33
         case .rich: return 60
         }
     }
@@ -95,7 +98,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
             MuseumIncome.settle(&museum, today: day, days: days)
             MuseumIncome.collect(&museum)
             // 上個月過完了，1 號月結。rich 留著沒結，看得到月結的入口。
-            if self == .mid, Days.number(of: day) == 1 {
+            if self == .mid || self == .veteran, Days.number(of: day) == 1 {
                 MuseumRules.creditMonthClose(&museum, month: lastMonth, on: day)
             }
             guard isRecorded(number) else { continue }
@@ -110,9 +113,14 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
             Self.pickStar(&museum, day: day, days: days)
         }
         MuseumIncome.settle(&museum, today: today, days: days)
-        if self == .mid {
+        if self == .mid || self == .veteran {
             Self.ensure(&museum, tanks: 8, paid: 4)
             Self.arrange(&museum)
+        }
+        if self == .veteran {
+            museum.takeoverOn = nil
+            museum.paid = 0
+            museum.schemaVersion = 1
         }
         if self == .rich {
             Self.ensure(&museum, tanks: 11, paid: 6)
