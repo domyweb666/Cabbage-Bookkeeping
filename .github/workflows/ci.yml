@@ -221,7 +221,10 @@ jobs:
           for r in runtimes:
               phones = [d for d in data[r] if d['name'].startswith('iPhone') and 'SE' not in d['name']]
               if phones:
-                  pick = next((d for d in phones if 'Pro' not in d['name'] and 'Plus' not in d['name']), phones[0])
+                  # 畫面測試一直是在 iPhone Air（寬 420）上對的。2026-12-27 機器換新版後清單第一台變成 iPhone 17e（寬 390），
+                  # 幾條測試因為畫面變窄而紅。有 iPhone Air 就固定用它，沒有才照原本的挑法。
+                  plain = next((d for d in phones if 'Pro' not in d['name'] and 'Plus' not in d['name']), phones[0])
+                  pick = next((d for d in phones if d['name'] == 'iPhone Air'), plain)
                   print(pick['udid']); break
           ")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
