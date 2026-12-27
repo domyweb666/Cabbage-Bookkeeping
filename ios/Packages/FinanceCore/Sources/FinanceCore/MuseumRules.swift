@@ -1,6 +1,7 @@
 import Foundation
 
-// 經營水族館的規則：拿材料、付材料、蓋缸、升級、開館、放魚、放造景、搬家。
+// 經營水族館的規則：拿材料、付材料、換材料、修缸、升級、開館、放魚、放造景、搬家。
+// 「修缸」在程式裡還是叫 build：壞掉的缸位就是 sites 裡的 nil，修好了才有缸。
 // 都是純函式，改的只有傳進來的那份 state。不能做就什麼都不動，回傳 false 或 0。
 // 人氣和門票在 MuseumIncome.swift。
 
@@ -12,12 +13,10 @@ public struct MuseumGain: Hashable, Sendable {
 
 /// 付一次材料會怎麼扣。
 public struct MuseumPayment: Hashable, Sendable {
-    /// 四種材料各扣幾份，含拿去換的。
+    /// 四種材料各扣幾份。
     public internal(set) var use = MuseumMats()
     /// 扣幾份自選。
     public internal(set) var free = 0
-    /// 換來幾份。
-    public internal(set) var swapped = 0
     /// 還差幾份。0 才付得起。
     public internal(set) var short = 0
 }
@@ -134,12 +133,11 @@ public enum MuseumRules {
 
     // MARK: - 付材料
 
-    /// 要 count 份 kind，會怎麼扣：先用同一種，再用自選，最後拿最多的那種 2 份換 1 份。
-    /// kind 是 nil（開新館）哪一種都收，先從最多的拿，不夠才用自選，不用換。
-    /// fills 是 false 就只收同一種，不用自選補、也不換，缺的都算在 short。開新館不受影響。
+    /// 要 count 份 kind，會怎麼扣：先用同一種，再用自選。別種不會自動拿去換，要換自己換（swap）。
+    /// kind 是 nil 哪一種都收，先從最多的拿，不夠才用自選。
+    /// fills 是 false 就只收同一種，不用自選補，缺的都算在 short。kind 是 nil 時不受影響。
     public static func payment(
-        _ count: Int, of kind: MuseumKind?, from state: MuseumState, fills: Bool = true,
-        params: MuseumParams = .standard
+        _ count: Int, of kind: MuseumKind?, from state: MuseumState, fills: Bool = true
     ) -> MuseumPayment {
         var left = state.mats
         var result = MuseumPayment()
@@ -153,7 +151,7 @@ public enum MuseumRules {
             take(kind, own)
             need -= own
         } else {
-            while need > 0, let most = mostHeld(left, except: nil), left[most] > 0 {
+            while need > 0, let most = mostHeld(left), left[most] > 0 {
                 take(most, 1)
                 need -= 1
             }
@@ -164,23 +162,34 @@ public enum MuseumRules {
         }
         result.free = min(state.free, need)
         need -= result.free
-        while need > 0, let kind, let most = mostHeld(left, except: kind), left[most] >= params.swap {
-            take(most, params.swap)
-            result.swapped += 1
-            need -= 1
-        }
         result.short = need
         return result
     }
 
     /// 最多的那一種。一樣多時拿排前面的。
-    private static func mostHeld(_ mats: MuseumMats, except skipped: MuseumKind?) -> MuseumKind? {
+    private static func mostHeld(_ mats: MuseumMats) -> MuseumKind? {
         var best: MuseumKind?
-        for kind in MuseumKind.allCases where kind != skipped {
+        for kind in MuseumKind.allCases {
             if let held = best, mats[held] >= mats[kind] { continue }
             best = kind
         }
         return best
+    }
+
+    // MARK: - 換材料
+
+    /// 這一種夠不夠換一份自選（3 份換 1 份）。
+    public static func canSwap(_ kind: MuseumKind, state: MuseumState, params: MuseumParams = .standard) -> Bool {
+        state.mats[kind] >= params.swap
+    }
+
+    /// 拿 3 份同一種換 1 份自選。不夠就不動。
+    @discardableResult
+    public static func swap(_ kind: MuseumKind, state: inout MuseumState, params: MuseumParams = .standard) -> Bool {
+        guard canSwap(kind, state: state, params: params) else { return false }
+        state.mats[kind] -= params.swap
+        state.free += 1
+        return true
     }
 
     /// 付得起就扣掉，付不起什麼都不動。
@@ -188,7 +197,7 @@ public enum MuseumRules {
         _ price: MuseumPrice, of kind: MuseumKind?, from state: inout MuseumState, fills: Bool = true,
         params: MuseumParams
     ) -> Bool {
-        let plan = payment(price.materials, of: kind, from: state, fills: fills, params: params)
+        let plan = payment(price.materials, of: kind, from: state, fills: fills)
         guard plan.short == 0, state.tickets >= price.tickets else { return false }
         for each in MuseumKind.allCases {
             state.mats[each] -= plan.use[each]
@@ -198,14 +207,14 @@ public enum MuseumRules {
         return true
     }
 
-    // MARK: - 蓋缸、升級、開館
+    // MARK: - 修缸、升級、開館
 
     /// 這個缸位在第幾館（0 是淺海館）。
     public static func hall(ofSite site: Int, params: MuseumParams = .standard) -> Int {
         site / params.sitesPerHall
     }
 
-    /// 在這個缸位蓋一缸要多少。已經有缸、那一館還沒開是 nil。
+    /// 修這個缸位要多少。已經修好了、那一館還沒開是 nil。
     public static func buildPrice(
         at site: Int, state: MuseumState, params: MuseumParams = .standard
     ) -> MuseumPrice? {
@@ -214,7 +223,7 @@ public enum MuseumRules {
         return MuseumPrice(materials: params.tankMaterials, tickets: tickets)
     }
 
-    /// 蓋一缸。fills 是 false 就只付同一種材料，不夠就不蓋（見 payment）。
+    /// 把這個壞掉的缸修成 kind 那一種。fills 是 false 就只付同一種材料，不夠就不修（見 payment）。
     @discardableResult
     public static func build(
         _ kind: MuseumKind, at site: Int, state: inout MuseumState, fills: Bool = true,
@@ -247,21 +256,27 @@ public enum MuseumRules {
         return true
     }
 
-    /// 下一個館要多少。五個館都開了是 nil。
+    /// 下一個館要幾張門票。開館不收材料，materials 一定是 0。五個館都開了是 nil。
     public static func nextHallPrice(_ state: MuseumState, params: MuseumParams = .standard) -> MuseumPrice? {
         guard params.halls.indices.contains(state.halls) else { return nil }
-        let next = params.halls[state.halls]
-        return MuseumPrice(materials: next.materials, tickets: next.tickets)
+        return MuseumPrice(materials: 0, tickets: params.halls[state.halls].tickets)
     }
 
+    /// 下一個館要幾星才能開。五個館都開了是 nil。
+    public static func nextHallStars(_ state: MuseumState, params: MuseumParams = .standard) -> Int? {
+        params.halls.indices.contains(state.halls) ? params.halls[state.halls].stars : nil
+    }
+
+    /// 星等到了、門票也夠。
     public static func canOpenHall(_ state: MuseumState, params: MuseumParams = .standard) -> Bool {
-        guard let price = nextHallPrice(state, params: params) else { return false }
-        return state.materials >= price.materials && state.tickets >= price.tickets
+        guard let price = nextHallPrice(state, params: params),
+              let stars = nextHallStars(state, params: params) else { return false }
+        return MuseumTakeover.stars(state, params: params) >= stars && state.tickets >= price.tickets
     }
 
     @discardableResult
     public static func openHall(_ state: inout MuseumState, params: MuseumParams = .standard) -> Bool {
-        guard let price = nextHallPrice(state, params: params),
+        guard canOpenHall(state, params: params), let price = nextHallPrice(state, params: params),
               pay(price, of: nil, from: &state, params: params) else { return false }
         state.halls += 1
         state.sites += Array(repeating: nil, count: params.sitesPerHall)

@@ -76,13 +76,13 @@ extension LedgerModel {
             let title = Words.MuseumToday.buildNeeds(kind, materials: materials, tickets: tickets)
             guard materials > 0 else { return (title, Words.MuseumToday.howTickets) }
             return (title, Words.MuseumToday.howMaterials(kind, entries: museumEntriesNeeded(materials)))
-        case let .openHall(hall, materials, tickets):
+        case let .openHall(hall, _, tickets):
+            // 開新館看星等和門票，不收材料。星等還差多少由畫面那一包接上（MuseumTakeover.starNeeds）。
             guard !goal.isReady else {
                 return (Words.MuseumToday.canOpen(hall), Words.MuseumHall.openNote)
             }
-            let title = Words.MuseumToday.openNeeds(hall, materials: materials, tickets: tickets)
-            guard materials > 0 else { return (title, Words.MuseumToday.howTickets) }
-            return (title, howAnyMaterials(materials))
+            let title = Words.MuseumToday.openNeeds(hall, materials: 0, tickets: tickets)
+            return (title, Words.MuseumToday.howTickets)
         case .done:
             return (Words.MuseumToday.allDone, nil)
         }
@@ -97,16 +97,5 @@ extension LedgerModel {
             if left <= 0 { return index + 1 }
         }
         return nil
-    }
-
-    /// 開館哪一種材料都收，所以算得出每天記滿要幾天。
-    private func howAnyMaterials(_ short: Int) -> String {
-        let perEntry = MuseumParams.standard.perEntry
-        let full = perEntry.reduce(0, +)
-        let left = nextMuseumGain > 0 ? perEntry.dropFirst(museumEntryCount).reduce(0, +) : 0
-        if left >= short { return Words.MuseumToday.howToday }
-        // 今天還拿得到的話，今天也算一天。
-        let more = (short - left + full - 1) / full
-        return Words.MuseumToday.howDays(left > 0 ? more + 1 : more, entries: perEntry.count, startsToday: left > 0)
     }
 }

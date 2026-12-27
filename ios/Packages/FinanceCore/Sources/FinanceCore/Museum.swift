@@ -1,10 +1,11 @@
 import Foundation
 
-// 經營水族館的存檔（docs/經營水族館規劃-2026-12-23.md）。
-// 記帳拿材料，材料蓋缸，客人買票，門票買魚、擴建、開新館。花了多少錢沒有任何一條規則會用到。
+// 經營水族館的存檔（docs/經營水族館規劃-2026-12-23.md、docs/接手水族館-實作計畫-2026-12-27.md）。
+// 接手一間快倒的水族館：記帳拿材料，材料修缸，客人買票，門票買魚、還欠款、開新館。
+// 花了多少錢沒有任何一條規則會用到。
 // Museum 開頭的檔不碰存檔的讀寫和畫面：
 //   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換、
-//   MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標。
+//   MuseumTakeover 欠款、星等、裝修、開場信，MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標。
 // 欄位在套件外只能讀，要改一律走規則，缸位的數目才不會跟館數對不上。
 
 /// 四種材料各有幾份。
@@ -136,7 +137,8 @@ public struct MuseumDay: Codable, Hashable, Sendable {
 
 /// 經營水族館的進度，全 app 一份。
 public struct MuseumState: Codable, Hashable, Sendable {
-    public static let currentSchema = 1
+    /// 2：接手水族館（欠款、星等、裝修）。第 1 版的存檔由 MuseumTakeover.adopt 補上。
+    public static let currentSchema = 2
 
     /// 開館那天（舊玩家是轉換那天）。頭兩天固定來校外教學。
     public internal(set) var openedOn: String?
@@ -146,7 +148,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var tickets: Int
     /// 開了幾個館，1 到 5。
     public internal(set) var halls: Int
-    /// 全部缸位，一館 6 個接著排，沒蓋的是 nil。數目一定等於 halls × 6。
+    /// 全部缸位，一館 6 個接著排，壞掉還沒修的是 nil。數目一定等於 halls × 6。
     public internal(set) var sites: [MuseumTank?]
     /// 收起來的魚，可以重複。放回缸裡不用門票。
     public internal(set) var store: [String]
@@ -170,12 +172,33 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var gifted: [String]
     /// 每天拿到什麼，日子早的在前，一天最多一筆。有這一欄之前的日子沒有，見 MuseumDayLog.swift。
     public internal(set) var log: [MuseumDayLog]
+    /// 接手那天，欠款從這天起算第一週。舊玩家是更新後第一次打開的那天。nil 是還沒補上（MuseumTakeover.adopt）。
+    public internal(set) var takeoverOn: String?
+    /// 欠款還了幾期。
+    public internal(set) var paid: Int
+    /// 做好的裝修，照做的先後。
+    public internal(set) var refits: [MuseumRefit]
+    /// 稱號和裝修多賣的門票，還沒收的。跟缸裡的一起收。
+    public internal(set) var extraDue: Int
+    /// 更新前就在玩的人：不看前館長的信，看一則簡短說明。
+    public internal(set) var isVeteran: Bool
+    /// 開場的信（或舊玩家的說明）看過了。
+    public internal(set) var introSeen: Bool
+    /// 慶祝過的最高星等。星等掉下去再升回來不會再慶祝一次。
+    public internal(set) var starsSeen: Int
     public internal(set) var schemaVersion: Int
 
-    /// 剛開館：第一缸和兩條小魚已經在裡面。
+    /// 剛接手：一缸海藻林和兩條小魚，其他缸位都是壞的。
     public init(openedOn day: String? = nil, params: MuseumParams = .standard) {
         openedOn = day
-        mats = MuseumMats(food: params.startFood)
+        takeoverOn = day
+        paid = 0
+        refits = []
+        extraDue = 0
+        isVeteran = false
+        introSeen = false
+        starsSeen = 1
+        mats = MuseumMats()
         free = params.startFree
         tickets = params.startTickets
         halls = 1
@@ -198,6 +221,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case openedOn, mats, free, tickets, halls, sites, store, star, today, lastDay, lastReconcileWeek
         case closedMonths, decor, decorStock, freeShips, gifted, log, schemaVersion
+        case takeoverOn, paid, refits, extraDue, isVeteran, introSeen, starsSeen
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -240,6 +264,19 @@ public struct MuseumState: Codable, Hashable, Sendable {
         let logs: [LooseItem<MuseumDayLog>?]? = box.value(.log)
         log = MuseumDayLog.tidy((logs ?? []).compactMap { $0?.value }.filter { Self.validDay($0.day) != nil })
         schemaVersion = box.value(.schemaVersion) ?? Self.currentSchema
+
+        takeoverOn = Self.validDay(box.value(.takeoverOn))
+        paid = min(box.amount(.paid), params.debt.count)
+        var done: [MuseumRefit] = []
+        for name in box.list(.refits) ?? [] {
+            guard let refit = MuseumRefit(rawValue: name), !done.contains(refit) else { continue }
+            done.append(refit)
+        }
+        refits = done
+        extraDue = box.amount(.extraDue)
+        isVeteran = box.value(.isVeteran) ?? false
+        introSeen = box.value(.introSeen) ?? false
+        starsSeen = min(max(box.amount(.starsSeen, 1), 1), params.stars.count + 1)
     }
 
     /// 以前買過的造景，每種收著一個。沉船另外算在 freeShips。
@@ -268,8 +305,11 @@ extension MuseumState {
         sites.indices.contains(site) ? sites[site] : nil
     }
 
-    /// 還沒收的門票，全部加起來。
-    public var due: Int { sites.reduce(0) { $0 + ($1?.due ?? 0) } }
+    /// 還沒收的門票，全部加起來，含稱號和裝修多賣的。
+    public var due: Int { sites.reduce(extraDue) { $0 + ($1?.due ?? 0) } }
+
+    /// 修好的缸有幾個。
+    public var tankCount: Int { sites.reduce(0) { $0 + ($1 == nil ? 0 : 1) } }
 }
 
 // MARK: - 容錯讀檔

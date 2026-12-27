@@ -12,7 +12,7 @@ final class MuseumGoalTests: XCTestCase {
         return state
     }
 
-    /// 開了 halls 個館，每個缸位都蓋了。
+    /// 開了 halls 個館，每個缸位都修好了。
     private func full(halls: Int) -> MuseumState {
         var state = MuseumState(openedOn: "2026-12-23")
         state.halls = halls
@@ -26,7 +26,6 @@ final class MuseumGoalTests: XCTestCase {
         let plan = MuseumRules.payment(6, of: .food, from: sample(), fills: false)
         XCTAssertEqual(plan.use, MuseumMats(food: 4), "別種不拿去換")
         XCTAssertEqual(plan.free, 0, "自選不自動扣")
-        XCTAssertEqual(plan.swapped, 0)
         XCTAssertEqual(plan.short, 2, "缺的都算差的")
         XCTAssertEqual(MuseumRules.payment(4, of: .food, from: sample(), fills: false).short, 0, "同一種夠就付得起")
     }
@@ -104,12 +103,22 @@ final class MuseumGoalTests: XCTestCase {
 
     func testGoalOpensNextHallWhenFull() {
         var state = full(halls: 1)
-        state.mats = MuseumMats(food: 10, ride: 3)
-        state.free = 2
         state.tickets = 100
-        XCTAssertEqual(MuseumGoal.next(state), .openHall(hall: 1, shortMaterials: 5, shortTickets: 50), "開館自選也算")
-        state.free = 7
-        state.sites[2]?.due = 50
+        XCTAssertEqual(
+            MuseumGoal.next(state), .openHall(hall: 1, shortStars: 2, shortTickets: 200), "開館看星等和門票，不看材料"
+        )
+        XCTAssertFalse(MuseumGoal.next(state).isReady)
+        state.sites[2]?.due = 200
+        XCTAssertEqual(MuseumGoal.next(state), .openHall(hall: 1, shortStars: 2, shortTickets: 0), "等著收的門票也算有")
+        XCTAssertFalse(MuseumGoal.next(state).isReady, "星等不夠還是不能開")
+        // 3 星：6 缸、人氣 100、還 4 期。
+        for site in 0..<6 {
+            state.sites[site]?.level = 2
+            state.sites[site]?.fish = ["D04", "D04"]
+        }
+        state.paid = 4
+        XCTAssertEqual(MuseumTakeover.stars(state), 3)
+        XCTAssertEqual(MuseumGoal.next(state), .openHall(hall: 1, shortStars: 0, shortTickets: 0))
         XCTAssertTrue(MuseumGoal.next(state).isReady)
     }
 
@@ -119,8 +128,8 @@ final class MuseumGoalTests: XCTestCase {
         XCTAssertFalse(MuseumGoal.next(state).isReady, "沒有目標就沒有東西可以按")
         state.sites[29] = nil
         XCTAssertEqual(
-            MuseumGoal.next(state), .build(kind: .food, site: 29, shortMaterials: 2, shortTickets: 2480),
-            "還有空位就先蓋缸"
+            MuseumGoal.next(state), .build(kind: .food, site: 29, shortMaterials: 6, shortTickets: 2480),
+            "還有壞掉的缸就先修缸"
         )
     }
 }

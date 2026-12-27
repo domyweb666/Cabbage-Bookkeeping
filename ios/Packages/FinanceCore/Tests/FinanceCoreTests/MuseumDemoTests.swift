@@ -19,7 +19,8 @@ final class MuseumDemoTests: XCTestCase {
     func testMidHasTicketsAndWrongStar() throws {
         let museum = try XCTUnwrap(make(.mid).state.museum)
         XCTAssertEqual(museum.halls, 2)
-        XCTAssertTrue(museum.sites.contains { $0 == nil }, "還有空位可以蓋")
+        XCTAssertGreaterThanOrEqual(museum.paid, 4, "開了珊瑚館，至少還了 4 期")
+        XCTAssertTrue(museum.sites.contains { $0 == nil }, "還有壞掉的缸可以修")
         XCTAssertGreaterThan(museum.due, 0, "有門票可以收")
         let guest = MuseumIncome.guest(on: today, state: museum, days: days)
         XCTAssertEqual(guest, .date)
@@ -38,6 +39,8 @@ final class MuseumDemoTests: XCTestCase {
         let content = make(.rich)
         var museum = try XCTUnwrap(content.state.museum)
         XCTAssertEqual(museum.halls, 2)
+        XCTAssertEqual(museum.paid, 6, "欠款還完了")
+        XCTAssertEqual(MuseumTakeover.stars(museum), 4, "洄游館要 4 星")
         MuseumIncome.collect(&museum)
         XCTAssertTrue(MuseumRules.canOpenHall(museum))
         XCTAssertEqual(

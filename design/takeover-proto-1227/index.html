@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接手水族館 試玩版</title>
+<meta name="claude:search" content="接手一間快倒閉的水族館的網頁試玩版。記一筆拿材料，修好壞掉的缸、買魚、賣門票、每週還一期欠款，看著館從灰暗變亮，升星後開珊瑚館。手機直式的經營小遊戲，水藍綠底配金黃按鈕。">
+<style>
+:root{--s1:8px;--s2:12px;--s3:20px;--teal:#17616D;--gold:#F7BD2F;--ink:#12383F;--bg:#D9F2EE;--card:#fff;--line:#B9DDD8;--dim:#5E7C80}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+#app{max-width:480px;margin:0 auto;padding:var(--s2) var(--s2) 170px}
+h1{font-size:20px;margin:0}
+h2{font-size:17px;margin:0 0 var(--s1)}
+p{margin:0 0 var(--s1)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s2)}
+.card{background:var(--card);border-radius:16px;padding:var(--s2);margin-bottom:var(--s3);box-shadow:0 1px 0 rgba(23,97,109,.12)}
+.row{display:flex;align-items:center;gap:var(--s1)}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.btn{min-height:44px;border:0;border-radius:12px;padding:0 var(--s2);font:inherit;font-weight:700;background:var(--gold);color:#3A2A00;cursor:pointer}
+.btn.sec{background:#fff;color:var(--teal);border:2px solid var(--teal)}
+.btn.link{background:none;color:var(--teal);text-decoration:underline;font-weight:600;padding:0 var(--s1)}
+.btn.small{min-width:44px;padding:0 var(--s2);font-size:15px}
+.btn.full{width:100%}
+.btn:disabled{background:#E3E9E8;color:#7B8C8E;border-color:#C9D4D3;cursor:default}
+.stat{display:flex;gap:var(--s1);margin-bottom:var(--s2)}
+.stat div{flex:1;background:#fff;border-radius:12px;padding:var(--s1);text-align:center}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:13px;color:var(--dim)}
+.dim{color:var(--dim);font-size:14px}
+.stars{font-size:22px;letter-spacing:2px;color:#C9D4D3}
+.stars i{font-style:normal;color:var(--gold);text-shadow:0 0 1px #9a6f00}
+.need{list-style:none;margin:0;padding:0}
+.need li{padding:4px 0;display:flex;gap:var(--s1);font-size:15px}
+.need .ok{color:#1E8E5A}
+.dot{width:20px;flex:none;text-align:center;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
+.chip{font-size:13px;border-radius:999px;padding:4px 10px;background:#DDE2E2;color:#6C7778}
+.chip.on{background:#FFF1C2;color:#6B4A00;font-weight:700}
+.mats{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--s1)}
+.mat{background:#F1FAF8;border-radius:12px;padding:var(--s1) 2px;text-align:center}
+.mat b{display:block;font-size:18px}
+.mat span{font-size:12px;color:var(--dim)}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:4px}
+.tabs{display:flex;gap:var(--s1);margin-bottom:var(--s2)}
+.tab{flex:1;min-height:44px;border-radius:12px;border:2px solid var(--teal);background:#fff;color:var(--teal);font:inherit;font-weight:700}
+.tab.on{background:var(--teal);color:#fff}
+.tab:disabled{border-color:#B7C6C6;color:#7B8C8E;background:#EEF3F2}
+.tanks{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.tank{background:#fff;border-radius:14px;padding:var(--s1);border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:block;width:100%}
+.tank.broken{background:#C9CFCF}
+.tank svg{display:block;width:100%;border-radius:10px}
+.tank .nm{font-weight:700;margin-top:var(--s1);display:flex;justify-content:space-between;font-size:15px}
+.tank .sub{font-size:13px;color:var(--dim);min-height:20px}
+.tank.broken .sub{color:#4E5859}
+.tank .go{margin-top:var(--s1);min-height:44px;border-radius:10px;background:var(--gold);color:#3A2A00;font-weight:700;display:flex;align-items:center;justify-content:center}
+.tank .go.sec{background:#EAF6F4;color:var(--teal)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);padding:var(--s1) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom,0px));z-index:5}
+.bar .in{max-width:456px;margin:0 auto}
+.bar .now{font-size:13px;color:var(--dim);margin-bottom:var(--s1);text-align:center}
+.bar .three{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:var(--s1);margin-bottom:var(--s1)}
+.bar .btn{padding:0 4px;font-size:15px}
+.mask{position:fixed;inset:0;background:rgba(10,45,52,.55);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:480px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:var(--s3) var(--s2) calc(var(--s3) + env(safe-area-inset-bottom,0px))}
+.sheet h2{font-size:19px;margin-bottom:var(--s2)}
+.sheet .foot{margin-top:var(--s3);display:grid;gap:var(--s1)}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid #E3EFED}
+.opt:first-of-type{border-top:0}
+.opt .t{font-weight:700}
+.opt .d{font-size:13px;color:var(--dim)}
+.pick{display:grid;gap:var(--s1)}
+.pick .btn{text-align:left;padding:var(--s1) var(--s2);font-weight:600}
+.pick .btn.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.pick small{display:block;font-weight:400;font-size:13px;opacity:.85}
+.letter{background:#FFF8E1;border-radius:12px;padding:var(--s3) var(--s2);font-size:17px;line-height:1.8}
+.letter .sig{text-align:right;margin-top:var(--s2);color:#6B4A00}
+.big{font-size:28px;font-weight:800;color:var(--teal)}
+.lines{list-style:none;margin:var(--s2) 0 0;padding:0}
+.lines li{display:flex;justify-content:space-between;gap:var(--s2);padding:6px 0;border-top:1px solid #E3EFED;font-size:15px}
+.lines small{color:var(--dim)}
+.good{background:#FFF1C2;border-radius:12px;padding:var(--s2);margin-top:var(--s2);font-weight:700;color:#6B4A00}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:180px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:15px;z-index:20;max-width:92vw;text-align:center}
+.check{display:flex;align-items:center;gap:var(--s1);min-height:44px;margin-top:var(--s2)}
+.check input{width:24px;height:24px;accent-color:#17616D}
+table.r{border-collapse:collapse;width:100%;font-size:14px;margin-bottom:var(--s2)}
+table.r td,table.r th{border-top:1px solid #E3EFED;padding:6px 4px;text-align:left;vertical-align:top}
+details summary{min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="bar"></div>
+<div id="over"></div>
+
+<script id="rules">
+// 規則和數值都在這一塊，sim.js 會把這一塊抓出去跑模擬。
+var Rules = (function () {
+  'use strict';
+  var KINDS = ['food', 'ride', 'fun', 'shop'];
+  var N = {
+    tank: { food: '海藻林', ride: '岩礁', fun: '珊瑚礁', shop: '沙地' },
+    mat: { food: '海藻', ride: '礁石', fun: '珊瑚', shop: '貝殼', free: '自選材料' },
+    cat: { food: '吃喝', ride: '交通', fun: '玩樂', shop: '購物', other: '其他' },
+    hall: ['淺海館', '珊瑚館'],
+    piece: ['招牌', '門口的燈', '售票口', '大廳的窗', '外牆', '屋頂'],
+    decor: { carpet: '新地毯', lamp: '水母燈', screen: '海底大螢幕' }
+  };
+  var P = {
+    startTickets: 20,
+    startFree: 6,
+    perEntry: [2, 1, 1],
+    noSpend: 4,
+    swap: 3,
+    sitesPerHall: 6,
+    repairMats: 6,
+    repairTickets: [10, 50],
+    capacity: [4, 6, 8],
+    upgradeMats: [8, 14],
+    upgradeTickets: [[50, 150], [300, 600]],
+    happyPct: 25,
+    fishPop: { 1: 2, 2: 5, 3: 9 },
+    fishPrice: { 1: 10, 2: 80, 3: 300 },
+    debt: [30, 50, 80, 110, 150, 180],
+    spec: [[5, 20], [4, 15], [3, 10]],
+    openHallStar: 3,
+    openHallTickets: 300,
+    decor: [['carpet', 200], ['lamp', 400], ['screen', 800]],
+    decorPct: 5,
+    stars: {
+      2: { tanks: 3, pop: 20, paid: 2 },
+      3: { tanks: 6, pop: 100, paid: 4 },
+      4: { tanks: 9, pop: 160, paid: 6 },
+      5: { tanks: 12, pop: 320, paid: 6, decor: 3 }
+    }
+  };
+  var FISH = [
+    ['D01', '孔雀魚', 'food', 1], ['D02', '小丑魚', 'food', 1], ['V01', '河豚', 'food', 2], ['D04', '海龜', 'food', 3],
+    ['D10', '雀鯛', 'ride', 1], ['D05', '清潔蝦', 'ride', 1], ['D12', '飛魚', 'ride', 2], ['V03', '翻車魚', 'ride', 3],
+    ['V02', '海馬', 'fun', 1], ['D03', '蝴蝶魚', 'fun', 1], ['D06', '鸚哥魚', 'fun', 2], ['D11', '獅子魚', 'fun', 3],
+    ['F03', '海星', 'shop', 1], ['F02', '寄居蟹', 'shop', 1], ['D08', '藍倒吊', 'shop', 2], ['D07', '魟魚', 'shop', 3]
+  ].map(function (f) { return { id: f[0], name: f[1], home: f[2], size: f[3] }; });
+  var FISH_BY = {};
+  FISH.forEach(function (f) { FISH_BY[f.id] = f; });
+
+  // 快速過一週用的兩種人。每個陣列是一天記的幾筆，空的是那天沒記帳。
+  var PERSONAS = {
+    food: [['food', 'food', 'food'], ['food', 'food'], ['food', 'food', 'food'], ['food', 'food', 'ride'],
+      ['food', 'food', 'food'], ['food', 'food'], []],
+    mixed: [['food', 'ride', 'fun'], ['shop', 'food'], ['ride', 'fun', 'other'], ['food', 'shop', 'fun'],
+      ['ride', 'food', 'shop'], ['fun', 'other'], []]
+  };
+
+  function newState() {
+    var sites = [];
+    for (var i = 0; i < P.sitesPerHall; i++) sites.push(null);
+    sites[0] = { kind: 'food', hall: 0, level: 0, fish: ['D01', 'D02'] };
+    return {
+      v: 1, day: 1, tickets: P.startTickets, mats: { food: 0, ride: 0, fun: 0, shop: 0 }, free: P.startFree,
+      halls: 1, sites: sites, paid: 0, decor: [], today: { count: 0, credited: 0, noSpend: false },
+      earned: 0, closed: 0, starSeen: 1, letter: false
+    };
+  }
+  function week(s) { return Math.floor((s.day - 1) / 7) + 1; }
+  function dow(s) { return (s.day - 1) % 7 + 1; }
+  function isRecorded(s) { return s.today.count > 0 || s.today.noSpend; }
+
+  // 記一筆。回傳拿到什麼：{kind: 'food' 或 null（自選）, count}
+  function record(s, cat) {
+    var n = s.today.credited < P.perEntry.length ? P.perEntry[s.today.credited] : 0;
+    s.today.count++;
+    if (n > 0) s.today.credited++;
+    var kind = KINDS.indexOf(cat) >= 0 ? cat : null;
+    if (kind) s.mats[kind] += n; else s.free += n;
+    return { kind: kind, count: n };
+  }
+  function canNoSpend(s) { return s.today.count === 0 && !s.today.noSpend; }
+  function noSpend(s) {
+    if (!canNoSpend(s)) return null;
+    s.today.noSpend = true;
+    s.free += P.noSpend;
+    return { kind: null, count: P.noSpend };
+  }
+
+  function tanks(s) { return s.sites.filter(function (t) { return !!t; }); }
+  function used(t) { return t.fish.reduce(function (a, id) { return a + FISH_BY[id].size; }, 0); }
+  function room(t) { return P.capacity[t.level] - used(t); }
+  function likedKinds(t) {
+    var seen = {};
+    t.fish.forEach(function (id) { if (FISH_BY[id].home === t.kind) seen[id] = 1; });
+    return Object.keys(seen).length;
+  }
+  function tankScore(t) {
+    var base = t.fish.reduce(function (a, id) { return a + P.fishPop[FISH_BY[id].size]; }, 0);
+    var happy = likedKinds(t) >= 2;
+    return { base: base, happy: happy, pop: Math.round(base * (100 + (happy ? P.happyPct : 0)) / 100) };
+  }
+  function kindCount(s, kind) { return tanks(s).filter(function (t) { return t.kind === kind; }).length; }
+  // 專精：同一種缸最多的那一種。
+  function spec(s) {
+    var best = { kind: 'food', count: 0, pct: 0 };
+    KINDS.forEach(function (k) { var c = kindCount(s, k); if (c > best.count) best = { kind: k, count: c, pct: 0 }; });
+    for (var i = 0; i < P.spec.length; i++) if (best.count >= P.spec[i][0]) { best.pct = P.spec[i][1]; break; }
+    return best;
+  }
+  function popularity(s) {
+    var list = [], sum = 0;
+    s.sites.forEach(function (t, i) {
+      if (!t) return;
+      var sc = tankScore(t);
+      list.push({ site: i, kind: t.kind, pop: sc.pop, happy: sc.happy });
+      sum += sc.pop;
+    });
+    var sp = spec(s), decorPct = s.decor.length * P.decorPct;
+    var specExtra = Math.round(sum * sp.pct / 100), decorExtra = Math.round(sum * decorPct / 100);
+    return { tanks: list, sum: sum, spec: sp, specExtra: specExtra, decorExtra: decorExtra, total: sum + specExtra + decorExtra };
+  }
+
+  // 過一天：有記帳才賣票，沒記帳就休館，什麼都不扣。
+  function nextDay(s) {
+    var rec = isRecorded(s), pop = popularity(s), got = rec ? pop.total : 0;
+    var rep = { day: s.day, recorded: rec, tickets: got, pop: pop, newWeek: false };
+    s.tickets += got; s.earned += got;
+    if (!rec) s.closed++;
+    s.day++;
+    s.today = { count: 0, credited: 0, noSpend: false };
+    rep.newWeek = dow(s) === 1;
+    return rep;
+  }
+
+  // 欠款：每過一週多開放一期，沒還的可以之後補。
+  function dueCount(s) { return Math.min(P.debt.length, week(s)) - s.paid; }
+  function debtLeft(s) { return P.debt.slice(s.paid).reduce(function (a, b) { return a + b; }, 0); }
+  function canPay(s) { return dueCount(s) > 0 && s.tickets >= P.debt[s.paid]; }
+  function payDebt(s) { if (!canPay(s)) return false; s.tickets -= P.debt[s.paid]; s.paid++; return true; }
+
+  // 星等
+  function meets(s, c) {
+    return tanks(s).length >= c.tanks && popularity(s).total >= c.pop && s.paid >= c.paid && s.decor.length >= (c.decor || 0);
+  }
+  function star(s) {
+    var n = 1;
+    while (n < 5 && meets(s, P.stars[n + 1])) n++;
+    return n;
+  }
+  function starNeeds(s) {
+    var n = star(s);
+    if (n >= 5) return null;
+    var c = P.stars[n + 1];
+    var out = [
+      { key: 'tanks', have: tanks(s).length, need: c.tanks },
+      { key: 'pop', have: popularity(s).total, need: c.pop },
+      { key: 'paid', have: s.paid, need: c.paid }
+    ];
+    if (c.decor) out.push({ key: 'decor', have: s.decor.length, need: c.decor });
+    return { next: n + 1, list: out };
+  }
+
+  // 材料
+  function have(s, kind) { return s.mats[kind] + s.free; }
+  function payMats(s, kind, n) {
+    var own = Math.min(s.mats[kind], n);
+    s.mats[kind] -= own; s.free -= (n - own);
+  }
+  function canSwap(s, kind) { return s.mats[kind] >= P.swap; }
+  function swap(s, kind) { if (!canSwap(s, kind)) return false; s.mats[kind] -= P.swap; s.free++; return true; }
+
+  // 修缸
+  function hallOf(site) { return Math.floor(site / P.sitesPerHall); }
+  function repairTickets(site) { return P.repairTickets[hallOf(site)]; }
+  function canRepair(s, site, kind) {
+    return !s.sites[site] && have(s, kind) >= P.repairMats && s.tickets >= repairTickets(site);
+  }
+  function repair(s, site, kind) {
+    if (!canRepair(s, site, kind)) return false;
+    payMats(s, kind, P.repairMats); s.tickets -= repairTickets(site);
+    s.sites[site] = { kind: kind, hall: hallOf(site), level: 0, fish: [] };
+    return true;
+  }
+
+  // 買魚、把缸加大
+  function canBuyFish(s, site, id) {
+    var t = s.sites[site], f = FISH_BY[id];
+    return !!t && room(t) >= f.size && s.tickets >= P.fishPrice[f.size];
+  }
+  function buyFish(s, site, id) {
+    if (!canBuyFish(s, site, id)) return false;
+    s.tickets -= P.fishPrice[FISH_BY[id].size]; s.sites[site].fish.push(id); return true;
+  }
+  function upgradeCost(t) {
+    if (t.level >= P.capacity.length - 1) return null;
+    return { mats: P.upgradeMats[t.level], tickets: P.upgradeTickets[t.level][t.hall] };
+  }
+  function canUpgrade(s, site) {
+    var t = s.sites[site]; if (!t) return false;
+    var c = upgradeCost(t);
+    return !!c && have(s, t.kind) >= c.mats && s.tickets >= c.tickets;
+  }
+  function upgrade(s, site) {
+    if (!canUpgrade(s, site)) return false;
+    var t = s.sites[site], c = upgradeCost(t);
+    payMats(s, t.kind, c.mats); s.tickets -= c.tickets; t.level++; return true;
+  }
+
+  // 開下一館
+  function canOpenHall(s) { return s.halls < N.hall.length && star(s) >= P.openHallStar && s.tickets >= P.openHallTickets; }
+  function openHall(s) {
+    if (!canOpenHall(s)) return false;
+    s.tickets -= P.openHallTickets; s.halls++;
+    for (var i = 0; i < P.sitesPerHall; i++) s.sites.push(null);
+    return true;
+  }
+
+  // 裝修：欠款還完才有
+  function decorPrice(id) { for (var i = 0; i < P.decor.length; i++) if (P.decor[i][0] === id) return P.decor[i][1]; return 0; }
+  function canDecor(s, id) { return s.paid >= P.debt.length && s.decor.indexOf(id) < 0 && s.tickets >= decorPrice(id); }
+  function buyDecor(s, id) { if (!canDecor(s, id)) return false; s.tickets -= decorPrice(id); s.decor.push(id); return true; }
+
+  // 代管：照固定順序做一件事，沒事可做回傳 null。模擬和「幫我做」共用。
+  function autoStep(s) {
+    if (payDebt(s)) return 'pay';
+    var i, k, t, broken = s.sites.indexOf(null);
+    if (broken >= 0 && s.tickets >= repairTickets(broken)) {
+      var main = spec(s).kind, pickKind = null;
+      if (have(s, main) >= P.repairMats) pickKind = main;
+      else {
+        var others = KINDS.filter(function (x) { return x !== main; }).sort(function (a, b) { return s.mats[b] - s.mats[a]; });
+        if (s.mats[others[0]] >= P.repairMats) pickKind = others[0];
+      }
+      if (pickKind && repair(s, broken, pickKind)) return 'repair';
+    }
+    for (i = 0; i < s.sites.length; i++) {
+      t = s.sites[i];
+      if (!t || room(t) < 1 || s.tickets < P.fishPrice[1]) continue;
+      var small = FISH.filter(function (f) { return f.home === t.kind && f.size === 1; });
+      var cnt = function (id) { return t.fish.filter(function (x) { return x === id; }).length; };
+      var pickFish = cnt(small[0].id) <= cnt(small[1].id) ? small[0] : small[1];
+      if (buyFish(s, i, pickFish.id)) return 'fish';
+    }
+    if (openHall(s)) return 'open';
+    if (broken < 0) {
+      for (i = 0; i < KINDS.length; i++) {
+        k = KINDS[i];
+        var useful = tanks(s).some(function (x) { return x.kind === k && x.level < P.capacity.length - 1; });
+        if (!useful && swap(s, k)) return 'swap';
+      }
+    }
+    for (i = 0; i < s.sites.length; i++) if (upgrade(s, i)) return 'upgrade';
+    for (i = 0; i < P.decor.length; i++) if (buyDecor(s, P.decor[i][0])) return 'decor';
+    return null;
+  }
+  function autoManage(s) {
+    var done = {}, a, guard = 0;
+    while ((a = autoStep(s)) && guard++ < 500) done[a] = (done[a] || 0) + 1;
+    return done;
+  }
+  // 照某一種人的花法記完今天。
+  function recordAs(s, persona) {
+    var plan = PERSONAS[persona][(s.day - 1) % 7], gains = [];
+    if (s.today.noSpend) return gains;
+    while (s.today.count < plan.length) gains.push(record(s, plan[s.today.count]));
+    return gains;
+  }
+
+  return {
+    KINDS: KINDS, N: N, P: P, FISH: FISH, FISH_BY: FISH_BY, PERSONAS: PERSONAS,
+    newState: newState, week: week, dow: dow, isRecorded: isRecorded, record: record, canNoSpend: canNoSpend, noSpend: noSpend,
+    tanks: tanks, used: used, room: room, likedKinds: likedKinds, tankScore: tankScore, kindCount: kindCount, spec: spec,
+    popularity: popularity, nextDay: nextDay, dueCount: dueCount, debtLeft: debtLeft, canPay: canPay, payDebt: payDebt,
+    star: star, starNeeds: starNeeds, have: have, canSwap: canSwap, swap: swap, repairTickets: repairTickets,
+    canRepair: canRepair, repair: repair, canBuyFish: canBuyFish, buyFish: buyFish, upgradeCost: upgradeCost,
+    canUpgrade: canUpgrade, upgrade: upgrade, canOpenHall: canOpenHall, openHall: openHall, decorPrice: decorPrice,
+    canDecor: canDecor, buyDecor: buyDecor, autoStep: autoStep, autoManage: autoManage, recordAs: recordAs
+  };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var R = Rules, N = R.N, P = R.P;
+  var KEY = 'takeover-proto-1227';
+  var COL = {
+    food: { water: '#7FD6C2', deco: '#2E9E6B', fish: '#F59E42' },
+    ride: { water: '#8CC7E8', deco: '#6B7F8C', fish: '#3F6FD0' },
+    fun: { water: '#9ADFE6', deco: '#F08A7B', fish: '#E85D75' },
+    shop: { water: '#B5E3DD', deco: '#D9B66A', fish: '#9A6AD0' },
+    free: { deco: '#F7BD2F' }
+  };
+
+  // 存檔：localStorage 不能用就留在記憶體。
+  var store = (function () {
+    var mem = null, ok = false;
+    try { localStorage.setItem(KEY + '-t', '1'); localStorage.removeItem(KEY + '-t'); ok = true; } catch (e) { ok = false; }
+    return {
+      load: function () {
+        try { if (ok) { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); if (o && o.v === 1) return o; } } } catch (e) {}
+        return mem;
+      },
+      save: function (s) {
+        mem = JSON.parse(JSON.stringify(s));
+        if (ok) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+      },
+      clear: function () { mem = null; if (ok) { try { localStorage.removeItem(KEY); } catch (e) {} } }
+    };
+  })();
+
+  var S = store.load() || R.newState();
+  var ui = { hall: 0, sheet: S.letter ? null : 'letter', arg: null, data: null, persona: 'food', auto: false, toast: '' };
+  var toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function gainText(g) { return g.count > 0 ? N.mat[g.kind || 'free'] + ' +' + g.count : '今天的材料拿完了'; }
+  function matLine(kind, n) { return n + ' 份' + N.mat[kind]; }
+  function stars(n) { var h = ''; for (var i = 1; i <= 5; i++) h += i <= n ? '<i>★</i>' : '★'; return '<span class="stars" aria-label="' + n + ' 星">' + h + '</span>'; }
+  function sw(kind) { return '<span class="sw" style="background:' + COL[kind].deco + '"></span>'; }
+
+  // ---------- 畫圖 ----------
+  function fishSvg(x, y, size, color, flip) {
+    var k = size === 1 ? 1 : size === 2 ? 1.5 : 2.1, w = 9 * k, h = 5 * k;
+    var tail = flip ? (x + w) + ',' + y + ' ' + (x + w + 6 * k) + ',' + (y - h) + ' ' + (x + w + 6 * k) + ',' + (y + h)
+      : (x - w) + ',' + y + ' ' + (x - w - 6 * k) + ',' + (y - h) + ' ' + (x - w - 6 * k) + ',' + (y + h);
+    var eye = flip ? x - w * 0.5 : x + w * 0.5;
+    return '<polygon points="' + tail + '" fill="' + color + '"/><ellipse cx="' + x + '" cy="' + y + '" rx="' + w + '" ry="' + h + '" fill="' + color + '"/><circle cx="' + eye + '" cy="' + (y - 1) + '" r="' + (1.2 * k) + '" fill="#12383F"/>';
+  }
+  function tankSvg(t) {
+    if (!t) {
+      return '<svg viewBox="0 0 150 84" aria-hidden="true"><rect width="150" height="84" fill="#8F9799"/><rect y="62" width="150" height="22" fill="#6E7779"/>' +
+        '<polyline points="18,0 34,22 26,40 48,58 40,84" fill="none" stroke="#3E4648" stroke-width="2.5"/>' +
+        '<polyline points="34,22 60,18 72,30" fill="none" stroke="#3E4648" stroke-width="2"/>' +
+        '<polyline points="118,0 104,26 124,44 112,62" fill="none" stroke="#3E4648" stroke-width="2.5"/>' +
+        '<circle cx="80" cy="70" r="5" fill="#5A6264"/><circle cx="96" cy="74" r="3" fill="#5A6264"/></svg>';
+    }
+    var c = COL[t.kind], h = '<svg viewBox="0 0 150 84" aria-hidden="true"><rect width="150" height="84" fill="' + c.water + '"/>' +
+      '<rect width="150" height="12" fill="#fff" opacity=".35"/><rect y="70" width="150" height="14" fill="#F2DFA8"/>';
+    if (t.kind === 'food') h += '<path d="M14 72 q-6 -18 2 -34 q6 16 0 34z M28 72 q-5 -12 2 -24 q5 12 0 24z M132 72 q-6 -16 2 -30 q6 14 0 30z" fill="' + c.deco + '"/>';
+    if (t.kind === 'ride') h += '<path d="M6 72 l10 -18 l12 8 l8 -12 l12 22z M112 72 l10 -14 l14 4 l8 10z" fill="' + c.deco + '"/>';
+    if (t.kind === 'fun') h += '<path d="M16 72 v-18 m0 8 l-8 -8 m8 4 l8 -10 M130 72 v-14 m0 6 l-7 -7 m7 3 l7 -8" stroke="' + c.deco + '" stroke-width="4" stroke-linecap="round" fill="none"/>';
+    if (t.kind === 'shop') h += '<path d="M10 74 q8 -12 16 0z M120 76 q9 -14 18 0z" fill="' + c.deco + '"/><circle cx="60" cy="76" r="3" fill="#fff"/>';
+    var spots = [[48, 28], [98, 44], [70, 56], [112, 22], [36, 48], [84, 26], [58, 40], [124, 58]];
+    t.fish.forEach(function (id, i) {
+      var f = R.FISH_BY[id], p = spots[i % spots.length];
+      h += fishSvg(p[0], p[1], f.size, COL[f.home].fish, i % 2 === 1);
+    });
+    return h + '</svg>';
+  }
+  function buildingSvg(paid) {
+    var on = function (i) { return paid > i; };
+    var sky = ['#AEB8BA', '#B4C4C8', '#B9D2D8', '#BDDEE6', '#BFE6EF', '#C2EDF6', '#C6F2FA'][paid];
+    var h = '<svg viewBox="0 0 340 184" role="img" aria-label="水族館的樣子，亮了 ' + paid + ' 塊" style="display:block;width:100%;border-radius:12px">';
+    h += '<rect width="340" height="184" fill="' + sky + '"/><rect y="160" width="340" height="24" fill="' + (paid >= 3 ? '#7CCBB5' : '#868F91') + '"/>';
+    // 屋頂
+    h += '<polygon points="46,72 186,26 326,72" fill="' + (on(5) ? '#17616D' : '#6A7274') + '"/>';
+    if (on(5)) h += '<line x1="186" y1="26" x2="186" y2="8" stroke="#12383F" stroke-width="2"/><polygon points="186,8 204,13 186,18" fill="#F7BD2F"/>';
+    else h += '<ellipse cx="96" cy="60" rx="10" ry="4" fill="#2F3537"/><ellipse cx="262" cy="62" rx="12" ry="4" fill="#2F3537"/><polyline points="150,40 160,52 152,62" fill="none" stroke="#2F3537" stroke-width="2"/>';
+    // 外牆
+    h += '<rect x="56" y="72" width="260" height="88" fill="' + (on(4) ? '#F6FCFA' : '#8F9799') + '"/>';
+    if (on(4)) h += '<rect x="56" y="148" width="260" height="12" fill="#3FA7A0"/>';
+    else h += '<polyline points="64,72 76,96 68,118 82,140" fill="none" stroke="#4A5254" stroke-width="2.5"/><polyline points="310,84 298,104 308,128 296,150" fill="none" stroke="#4A5254" stroke-width="2.5"/><polyline points="150,76 158,92" fill="none" stroke="#4A5254" stroke-width="2"/>';
+    h += '<rect x="166" y="112" width="40" height="48" rx="3" fill="' + (on(4) ? '#17616D' : '#3D4345') + '"/>';
+    // 大廳的窗
+    [76, 236].forEach(function (x, i) {
+      h += '<rect x="' + x + '" y="90" width="60" height="44" rx="4" fill="' + (on(3) ? '#8FDDEB' : '#42494B') + '" stroke="' + (on(3) ? '#17616D' : '#2F3537') + '" stroke-width="2"/>';
+      if (on(3)) h += fishSvg(x + 32, 112, 1, i ? '#E85D75' : '#F59E42', !!i) + '<rect x="' + x + '" y="90" width="60" height="8" fill="#fff" opacity=".5"/>';
+      else h += '<polyline points="' + (x + 8) + ',92 ' + (x + 26) + ',112 ' + (x + 18) + ',132" fill="none" stroke="#8F9799" stroke-width="1.5"/><polyline points="' + (x + 26) + ',112 ' + (x + 50) + ',104" fill="none" stroke="#8F9799" stroke-width="1.5"/>';
+    });
+    // 門口的燈
+    [156, 216].forEach(function (x) {
+      if (on(1)) h += '<circle cx="' + x + '" cy="100" r="15" fill="#FFE38A" opacity=".45"/><circle cx="' + x + '" cy="100" r="6" fill="#FFD24A" stroke="#B88400"/>';
+      else h += '<circle cx="' + x + '" cy="100" r="6" fill="#565E60" stroke="#3D4345"/>';
+    });
+    // 售票口
+    h += '<rect x="8" y="112" width="44" height="48" fill="' + (on(2) ? '#fff' : '#70787A') + '" stroke="' + (on(2) ? '#17616D' : '#4A5254') + '" stroke-width="2"/>';
+    if (on(2)) h += '<path d="M4 112 h52 l-6 -12 h-40z" fill="#E85D75"/><rect x="16" y="120" width="28" height="18" fill="#8FDDEB"/><text x="30" y="154" text-anchor="middle" font-size="11" font-weight="700" fill="#17616D">售票</text>';
+    else h += '<line x1="10" y1="116" x2="50" y2="156" stroke="#3D4345" stroke-width="4"/><line x1="50" y1="116" x2="10" y2="156" stroke="#3D4345" stroke-width="4"/>';
+    // 招牌
+    if (on(0)) h += '<rect x="122" y="38" width="128" height="34" rx="8" fill="#FFE38A" opacity=".6"/><rect x="126" y="42" width="120" height="26" rx="6" fill="#F7BD2F" stroke="#B88400" stroke-width="2"/><text x="186" y="61" text-anchor="middle" font-size="16" font-weight="800" fill="#3A2A00">水 族 館</text>';
+    else h += '<g transform="rotate(-7 186 55)"><rect x="126" y="44" width="120" height="26" rx="6" fill="#7A8284" stroke="#4A5254" stroke-width="2"/><text x="186" y="63" text-anchor="middle" font-size="16" font-weight="800" fill="#5A6264">水 　 館</text></g>';
+    return h + '</svg>';
+  }
+
+  // ---------- 主畫面 ----------
+  function needText(n) {
+    var left = n.need - n.have, done = left <= 0;
+    var t = { tanks: done ? '修好的缸有 ' + n.have + ' 個了' : '再修好 ' + left + ' 個缸',
+      pop: done ? '人氣到 ' + n.need + ' 了' : '人氣再多 ' + left + '（現在 ' + n.have + '）',
+      paid: done ? '欠款還了 ' + n.have + ' 期' : '欠款再還 ' + left + ' 期',
+      decor: done ? '裝修做了 ' + n.have + ' 項' : '裝修再做 ' + left + ' 項' }[n.key];
+    return '<li class="' + (done ? 'ok' : '') + '"><span class="dot">' + (done ? '✓' : '○') + '</span><span>' + t + '</span></li>';
+  }
+  function render() {
+    var star = R.star(S), pop = R.popularity(S), needs = R.starNeeds(S), sp = pop.spec, h = '';
+    h += '<div class="top"><h1>接手水族館</h1><button class="btn sec small" data-a="open" data-x="rules">規則</button></div>';
+    h += '<div class="stat"><div><b>' + S.tickets + '</b><span>門票</span></div><div><b>' + pop.total + '</b><span>人氣</span></div><div><b>第 ' + R.week(S) + ' 週</b><span>第 ' + R.dow(S) + ' 天</span></div></div>';
+
+    // 館的樣子和星等
+    h += '<div class="card">' + buildingSvg(S.paid) + '<div class="chips">';
+    N.piece.forEach(function (p, i) { h += '<span class="chip' + (S.paid > i ? ' on' : '') + '">' + p + (S.paid > i ? ' 亮了' : '') + '</span>'; });
+    h += '</div><div class="row between" style="margin-top:var(--s2)"><h2 style="margin:0">' + star + ' 星水族館</h2>' + stars(star) + '</div>';
+    if (sp.pct > 0) h += '<p style="margin-top:var(--s1)"><b>「' + N.tank[sp.kind] + '專門館」</b>　每天多賣 ' + pop.specExtra + ' 張門票</p>';
+    else h += '<p class="dim" style="margin-top:var(--s1)">還沒有稱號。' + N.tank[sp.kind] + '再多 ' + (3 - sp.count) + ' 個就有。</p>';
+    if (needs) {
+      h += '<p style="margin-top:var(--s2)"><b>升 ' + needs.next + ' 星還差</b></p><ul class="need">' + needs.list.map(needText).join('') + '</ul>';
+      if (S.halls < 2 && star < P.openHallStar) h += '<p class="dim" style="margin-top:var(--s1)">到 ' + P.openHallStar + ' 星就能開珊瑚館。</p>';
+    } else h += '<p style="margin-top:var(--s2)">5 星了，館已經是最亮的樣子。</p>';
+    h += '</div>';
+
+    // 欠款
+    h += '<div class="card"><div class="row between"><h2 style="margin:0">欠款</h2><span class="dim">還了 ' + S.paid + '／' + P.debt.length + ' 期</span></div>';
+    if (S.paid >= P.debt.length) h += '<p style="margin-top:var(--s1)">欠款還完了，館是你的了。</p>';
+    else {
+      var amt = P.debt[S.paid], due = R.dueCount(S);
+      h += '<p class="dim">還欠 ' + R.debtLeft(S) + ' 張門票</p>';
+      if (due > 0) {
+        h += '<p style="margin-top:var(--s1)">這一期 ' + amt + ' 張。還了，「' + N.piece[S.paid] + '」就會亮。</p>';
+        h += '<button class="btn full" data-a="pay"' + (S.tickets >= amt ? '' : ' disabled') + '>' + (S.tickets >= amt ? '還這一期（' + amt + ' 張）' : '門票還差 ' + (amt - S.tickets) + ' 張') + '</button>';
+        h += '<p class="dim" style="margin-top:var(--s1)">晚一點還沒關係，不會被罰。</p>';
+      } else h += '<p style="margin-top:var(--s1)">這週的還過了。下週再還下一期，要 ' + amt + ' 張。</p>';
+    }
+    h += '</div>';
+
+    // 裝修
+    if (S.paid >= P.debt.length) {
+      h += '<div class="card"><h2>館的裝修</h2>';
+      P.decor.forEach(function (d) {
+        var has = S.decor.indexOf(d[0]) >= 0;
+        h += '<div class="opt"><div><div class="t">' + N.decor[d[0]] + '</div><div class="d">' + (has ? '做好了，客人變多了' : '做了客人會變多') + '</div></div>' +
+          (has ? '<span class="chip on">做好了</span>' : '<button class="btn small" data-a="decor" data-x="' + d[0] + '"' + (R.canDecor(S, d[0]) ? '' : ' disabled') + '>' + d[1] + ' 張</button>') + '</div>';
+      });
+      h += '</div>';
+    }
+
+    // 材料
+    h += '<div class="card"><div class="row between"><h2 style="margin:0">材料</h2><button class="btn link" data-a="open" data-x="swap">換材料</button></div><div class="mats">';
+    R.KINDS.concat(['free']).forEach(function (k) {
+      h += '<div class="mat"><b>' + (k === 'free' ? S.free : S.mats[k]) + '</b><span>' + sw(k) + (k === 'free' ? '自選' : N.mat[k]) + '</span></div>';
+    });
+    h += '</div></div>';
+
+    // 館和缸
+    h += '<div class="tabs">';
+    h += '<button class="tab' + (ui.hall === 0 ? ' on' : '') + '" data-a="hall" data-x="0">' + N.hall[0] + '</button>';
+    if (S.halls > 1) h += '<button class="tab' + (ui.hall === 1 ? ' on' : '') + '" data-a="hall" data-x="1">' + N.hall[1] + '</button>';
+    else if (star >= P.openHallStar) h += '<button class="tab" data-a="open" data-x="hall">開' + N.hall[1] + '</button>';
+    else h += '<button class="tab" disabled>' + N.hall[1] + '（' + P.openHallStar + ' 星可開）</button>';
+    h += '</div><div class="tanks">';
+    for (var i = ui.hall * P.sitesPerHall; i < (ui.hall + 1) * P.sitesPerHall; i++) {
+      var t = S.sites[i];
+      if (!t) {
+        h += '<button class="tank broken" data-a="open" data-x="repair" data-y="' + i + '">' + tankSvg(null) + '<div class="nm"><span>壞掉的缸</span></div><div class="sub">裂了，水也漏光了</div><div class="go">修缸</div></button>';
+      } else {
+        var sc = R.tankScore(t), left = R.room(t);
+        h += '<button class="tank" data-a="open" data-x="tank" data-y="' + i + '">' + tankSvg(t) + '<div class="nm"><span>' + N.tank[t.kind] + '</span><span>人氣 ' + sc.pop + '</span></div>' +
+          '<div class="sub">' + (t.fish.length === 0 ? '還沒有魚' : left > 0 ? '還能放 ' + left + ' 格' : '住滿了') + (sc.happy ? '・魚很開心' : '') + '</div><div class="go sec">' + (left > 0 ? '買魚' : '看看') + '</div></button>';
+      }
+    }
+    h += '</div>';
+    h += '<p style="text-align:center;margin-top:var(--s3)"><button class="btn link" data-a="open" data-x="reset">重新開始</button></p>';
+    $('app').innerHTML = h;
+
+    // 底下的按鈕
+    var nextGain = S.today.credited < P.perEntry.length ? P.perEntry[S.today.credited] : 0;
+    var now = S.today.noSpend ? '今天沒花錢，記好了' : S.today.count > 0 ? '今天記了 ' + S.today.count + ' 筆' : '今天還沒記帳';
+    var b = '<div class="in"><div class="now">' + now + '</div><div class="three">' +
+      '<button class="btn" data-a="open" data-x="record"' + (S.today.noSpend ? ' disabled' : '') + '>記一筆' + (nextGain && !S.today.noSpend ? '　+' + nextGain : '') + '</button>' +
+      '<button class="btn sec" data-a="nospend"' + (R.canNoSpend(S) ? '' : ' disabled') + '>今天沒花錢</button>' +
+      '<button class="btn sec" data-a="next">過一天</button></div>' +
+      '<button class="btn sec full" data-a="open" data-x="week">照我平常的花法過一週</button></div>';
+    $('bar').innerHTML = '<div class="bar">' + b + '</div>';
+    renderOver();
+  }
+
+  // ---------- 底下滑上來的那一張 ----------
+  function reportHtml(rep, title) {
+    var h = '<h2>' + title + '</h2>';
+    if (!rep.recorded) {
+      h += '<p class="big">休館一天</p><p>昨天沒記帳，所以沒開門。</p><p>沒有門票，也沒有扣任何東西。魚和缸都好好的。</p>';
+    } else {
+      h += '<p>昨天賣了</p><p class="big">' + rep.tickets + ' 張門票</p><ul class="lines">';
+      rep.pop.tanks.forEach(function (t) {
+        if (t.pop > 0) h += '<li><span>' + N.tank[t.kind] + (t.happy ? ' <small>魚住得開心，客人多</small>' : '') + '</span><b>' + t.pop + ' 張</b></li>';
+      });
+      if (rep.pop.specExtra > 0) h += '<li><span>「' + N.tank[rep.pop.spec.kind] + '專門館」的名氣</span><b>多 ' + rep.pop.specExtra + ' 張</b></li>';
+      if (rep.pop.decorExtra > 0) h += '<li><span>裝修過的館</span><b>多 ' + rep.pop.decorExtra + ' 張</b></li>';
+      if (rep.tickets === 0) h += '<li><span>缸裡沒有魚，沒有客人</span><b>0 張</b></li>';
+      h += '</ul>';
+    }
+    return h;
+  }
+  function extraNotes(d) {
+    var h = '';
+    if (d.starUp) h += '<div class="good">升到 ' + d.starUp + ' 星了' + (d.starUp === P.openHallStar && S.halls < 2 ? '，可以開珊瑚館了' : '') + '</div>';
+    if (d.newWeek && S.paid < P.debt.length) h += '<p style="margin-top:var(--s2)">新的一週開始了，可以再還一期欠款。</p>';
+    return h;
+  }
+  function sheetHtml() {
+    var h = '', i, t, site = ui.arg, d = ui.data;
+    switch (ui.sheet) {
+      case 'letter':
+        return '<h2>桌上有一封信</h2><div class="letter"><p>新館長你好：</p><p>這間水族館快開不下去了。缸壞了五個，魚只剩兩條，還欠 ' + R.debtLeft(R.newState()) + ' 張門票的錢。</p><p>我老了，顧不動了。倉庫還有一箱材料，夠你修一個缸。</p><p>館就交給你了，慢慢來，它不會倒。</p><p class="sig">前館長 留</p></div><div class="foot"><button class="btn full" data-a="letter">我來接手</button></div>';
+      case 'record':
+        var n = S.today.credited < P.perEntry.length ? P.perEntry[S.today.credited] : 0;
+        h = '<h2>這筆花在哪</h2><p class="dim">' + (n ? '這筆拿得到 ' + n + ' 份材料，花多少錢都一樣。' : '今天的材料拿完了，還是可以記。') + '</p><div class="pick">';
+        ['food', 'ride', 'fun', 'shop', 'other'].forEach(function (c) {
+          var k = c === 'other' ? 'free' : c;
+          h += '<button class="btn sec" data-a="record" data-x="' + c + '">' + sw(k) + N.cat[c] + '<small>' + (n ? '拿 ' + N.mat[k] + ' +' + n : '記一筆') + '</small></button>';
+        });
+        return h + '</div><div class="foot"><button class="btn link" data-a="close">先不記</button></div>';
+      case 'repair':
+        h = '<h2>修缸</h2><p class="dim">要修成哪一種？修一個要 ' + P.repairMats + ' 份材料，加 ' + R.repairTickets(site) + ' 張門票。不夠的可以用自選材料補。</p><div class="pick">';
+        R.KINDS.forEach(function (k) {
+          var own = Math.min(S.mats[k], P.repairMats), fromFree = P.repairMats - own, lackM = P.repairMats - R.have(S, k), lackT = R.repairTickets(site) - S.tickets;
+          var note = lackM > 0 ? '材料還差 ' + lackM + ' 份' : lackT > 0 ? '門票還差 ' + lackT + ' 張' : '用 ' + matLine(k, own) + (fromFree ? '、' + fromFree + ' 份自選材料' : '');
+          var cnt = R.kindCount(S, k);
+          h += '<button class="btn sec" data-a="repair" data-x="' + k + '"' + (R.canRepair(S, site, k) ? '' : ' disabled') + '>' + sw(k) + N.tank[k] + '　<span style="font-weight:400">現在有 ' + cnt + ' 個</span><small>' + note + '</small></button>';
+        });
+        return h + '</div><p class="dim" style="margin-top:var(--s2)">同一種缸有 3 個，館就有稱號，門票會多賣。</p><div class="foot"><button class="btn link" data-a="close">先不修</button></div>';
+      case 'tank':
+        t = S.sites[site];
+        var sc = R.tankScore(t), left = R.room(t), cost = R.upgradeCost(t), liked = R.likedKinds(t);
+        h = '<h2>' + N.tank[t.kind] + '</h2>' + tankSvg(t).replace('<svg ', '<svg style="display:block;width:100%;border-radius:12px" ');
+        h += '<p style="margin-top:var(--s2)"><b>人氣 ' + sc.pop + '</b>　放了 ' + R.used(t) + '／' + P.capacity[t.level] + ' 格</p>';
+        h += '<p class="dim">' + (sc.happy ? '這裡有 2 種喜歡' + N.tank[t.kind] + '的魚，魚很開心，客人變多了。' : '再放 ' + (2 - liked) + ' 種喜歡' + N.tank[t.kind] + '的魚，客人會變多。') + '</p>';
+        var row = function (f) {
+          var price = P.fishPrice[f.size], ok = R.canBuyFish(S, site, f.id);
+          var why = left < f.size ? '放不下' : S.tickets < price ? '差 ' + (price - S.tickets) + ' 張' : '買';
+          return '<div class="opt"><div><div class="t"><svg viewBox="0 0 44 24" width="44" height="24" style="vertical-align:-6px">' + fishSvg(24, 12, f.size === 3 ? 1.6 : f.size, COL[f.home].fish, false) + '</svg> ' + f.name + '</div><div class="d">占 ' + f.size + ' 格・人氣 +' + P.fishPop[f.size] + '・' + price + ' 張' + (f.home === t.kind ? '・喜歡這裡' : '') + '</div></div><button class="btn small" data-a="fish" data-x="' + f.id + '"' + (ok ? '' : ' disabled') + '>' + why + '</button></div>';
+        };
+        h += '<h2 style="margin-top:var(--s3)">買魚</h2>';
+        R.FISH.filter(function (f) { return f.home === t.kind; }).forEach(function (f) { h += row(f); });
+        h += '<details><summary>其他的魚</summary>';
+        R.FISH.filter(function (f) { return f.home !== t.kind; }).forEach(function (f) { h += row(f); });
+        h += '</details>';
+        if (cost) {
+          var lm = cost.mats - R.have(S, t.kind), lt = cost.tickets - S.tickets;
+          h += '<h2 style="margin-top:var(--s3)">把缸加大</h2><p class="dim">多 ' + (P.capacity[t.level + 1] - P.capacity[t.level]) + ' 格。要 ' + matLine(t.kind, cost.mats) + '，加 ' + cost.tickets + ' 張門票。</p>' +
+            '<button class="btn full" data-a="upgrade"' + (R.canUpgrade(S, site) ? '' : ' disabled') + '>' + (lm > 0 ? '材料還差 ' + lm + ' 份' : lt > 0 ? '門票還差 ' + lt + ' 張' : '加大') + '</button>';
+        } else h += '<p class="dim" style="margin-top:var(--s3)">這個缸已經最大了。</p>';
+        return h + '<div class="foot"><button class="btn sec full" data-a="close">好了</button></div>';
+      case 'swap':
+        h = '<h2>換材料</h2><p class="dim">' + P.swap + ' 份同一種，換 1 份自選材料。自選材料修哪一種缸都能用。</p>';
+        R.KINDS.forEach(function (k) {
+          h += '<div class="opt"><div><div class="t">' + sw(k) + N.mat[k] + '</div><div class="d">你有 ' + S.mats[k] + ' 份</div></div><button class="btn small" data-a="swap" data-x="' + k + '"' + (R.canSwap(S, k) ? '' : ' disabled') + '>換 1 份</button></div>';
+        });
+        return h + '<p class="dim" style="margin-top:var(--s1)">自選材料現在有 ' + S.free + ' 份。</p><div class="foot"><button class="btn sec full" data-a="close">好了</button></div>';
+      case 'hall':
+        var lackT2 = P.openHallTickets - S.tickets;
+        return '<h2>開' + N.hall[1] + '</h2><p>館升到 ' + P.openHallStar + ' 星，隔壁的' + N.hall[1] + '可以開了。</p><p class="dim">裡面有 6 個壞掉的缸等你修。開館要 ' + P.openHallTickets + ' 張門票。</p><div class="foot"><button class="btn full" data-a="openhall"' + (lackT2 > 0 ? ' disabled' : '') + '>' + (lackT2 > 0 ? '門票還差 ' + lackT2 + ' 張' : '開館（' + P.openHallTickets + ' 張）') + '</button><button class="btn link" data-a="close">等一下再開</button></div>';
+      case 'morning':
+        return reportHtml(d.rep, '第 ' + S.day + ' 天早上') + extraNotes(d) + '<div class="foot"><button class="btn full" data-a="close">開門</button></div>';
+      case 'week':
+        h = '<h2>照我平常的花法過一週</h2><p class="dim">選一種人，一次過 7 天。</p><div class="pick">' +
+          '<button class="btn sec' + (ui.persona === 'food' ? ' on' : '') + '" data-a="persona" data-x="food">幾乎都花吃喝<small>一週 6 天有記，幾乎每筆都是吃喝</small></button>' +
+          '<button class="btn sec' + (ui.persona === 'mixed' ? ' on' : '') + '" data-a="persona" data-x="mixed">各類都花<small>一週 6 天有記，吃喝、交通、玩樂、購物都有</small></button></div>' +
+          '<label class="check"><input type="checkbox" id="autoBox"' + (ui.auto ? ' checked' : '') + '><span>修缸、買魚、還款也幫我做</span></label>' +
+          '<p class="dim">不勾的話只幫你記帳和過日子，門票和材料留給你自己花。</p>' +
+          '<div class="foot"><button class="btn full" data-a="playweek">過一週</button><button class="btn link" data-a="close">不用了</button></div>';
+        return h;
+      case 'weekdone':
+        h = '<h2>這一週過完了</h2><p>記了 ' + d.recorded + ' 天，休館 ' + d.closed + ' 天。休館那天沒有扣東西。</p><p>賣了</p><p class="big">' + d.tickets + ' 張門票</p><ul class="lines">';
+        ['food', 'ride', 'fun', 'shop', 'free'].forEach(function (k) { if (d.mats[k]) h += '<li><span>' + sw(k) + N.mat[k] + '</span><b>+' + d.mats[k] + '</b></li>'; });
+        h += '</ul>';
+        var did = [];
+        if (d.done.repair) did.push('修好 ' + d.done.repair + ' 個缸');
+        if (d.done.fish) did.push('買了 ' + d.done.fish + ' 條魚');
+        if (d.done.pay) did.push('還了 ' + d.done.pay + ' 期');
+        if (d.done.upgrade) did.push('加大 ' + d.done.upgrade + ' 次缸');
+        if (d.done.swap) did.push('換了 ' + d.done.swap + ' 份自選材料');
+        if (d.done.open) did.push('開了珊瑚館');
+        if (d.done.decor) did.push('做了 ' + d.done.decor + ' 項裝修');
+        if (did.length) h += '<p style="margin-top:var(--s2)">幫你做的：' + did.join('、') + '。</p>';
+        else if (!ui.auto) h += '<p class="dim" style="margin-top:var(--s2)">門票和材料都留著，去修缸、買魚吧。</p>';
+        return h + extraNotes(d) + '<div class="foot"><button class="btn full" data-a="close">回館裡看看</button></div>';
+      case 'reset':
+        return '<h2>重新開始？</h2><p>現在的進度會全部清掉，回到剛接手的那一天。</p><div class="foot"><button class="btn full" data-a="reset">清掉，重新開始</button><button class="btn sec full" data-a="close">不要，繼續玩</button></div>';
+      case 'rules':
+        return rulesHtml();
+    }
+    return '';
+  }
+  function rulesHtml() {
+    var h = '<h2>規則和數值</h2><p class="dim">給對照用的，平常玩不用看。</p><table class="r">';
+    var rows = [
+      ['記帳', '每天前 3 筆給 ' + P.perEntry.join('、') + ' 份材料，跟金額無關。吃喝拿海藻、交通拿礁石、玩樂拿珊瑚、購物拿貝殼、其他拿自選。'],
+      ['今天沒花錢', '給 ' + P.noSpend + ' 份自選材料，當天要還沒記帳才能按。'],
+      ['休館', '沒記帳那天沒有門票，不扣任何東西。'],
+      ['修缸', P.repairMats + ' 份材料。門票：淺海館 ' + P.repairTickets[0] + ' 張、珊瑚館 ' + P.repairTickets[1] + ' 張。'],
+      ['換材料', P.swap + ' 份同種換 1 份自選。'],
+      ['魚', '小魚占 1 格、人氣 2、10 張。中魚占 2 格、人氣 5、80 張。大魚占 3 格、人氣 9、300 張。'],
+      ['魚很開心', '一缸有 2 種喜歡這種缸的魚，這缸人氣 +' + P.happyPct + '%。'],
+      ['把缸加大', '4 格到 6 格：8 份材料，淺海館 50 張、珊瑚館 150 張。6 格到 8 格：14 份材料，300 張、600 張。'],
+      ['門票', '有記帳的那天，隔天早上收到的門票 = 全館人氣。'],
+      ['稱號', '同一種缸 3 個 +10%、4 個 +15%、5 個以上 +20%，算在全館門票上。拿掉了隔壁缸的加減。'],
+      ['欠款', '共 ' + P.debt.reduce(function (a, b) { return a + b; }, 0) + ' 張，分 ' + P.debt.length + ' 期：' + P.debt.join('、') + '。每過一週多開放一期，晚還不罰，可以補還。'],
+      ['開局', P.startTickets + ' 張門票、' + P.startFree + ' 份自選材料、1 個海藻林和 2 條魚。'],
+      ['2 星', '修好的缸 3 個、人氣 20、還 2 期'],
+      ['3 星', '修好的缸 6 個、人氣 ' + P.stars[3].pop + '、還 4 期。到 3 星可以開珊瑚館，要 ' + P.openHallTickets + ' 張門票。'],
+      ['4 星', '修好的缸 9 個、人氣 160、還完 6 期'],
+      ['5 星', '修好的缸 12 個、人氣 320、裝修 3 項'],
+      ['裝修', '欠款還完才有。200、400、800 張，每項全館門票 +' + P.decorPct + '%。'],
+      ['試玩版沒做', '三種客人、招牌缸、造景、把魚搬走。']
+    ];
+    rows.forEach(function (r) { h += '<tr><th style="white-space:nowrap">' + r[0] + '</th><td>' + r[1] + '</td></tr>'; });
+    return h + '</table><div class="foot"><button class="btn sec full" data-a="close">關掉</button></div>';
+  }
+  function renderOver() {
+    var h = '';
+    if (ui.sheet) h += '<div class="mask" data-a="mask"><div class="sheet" role="dialog" aria-modal="true">' + sheetHtml() + '</div></div>';
+    if (ui.toast) h += '<div class="toast" role="status">' + ui.toast + '</div>';
+    $('over').innerHTML = h;
+  }
+  function toast(msg) {
+    ui.toast = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { ui.toast = ''; renderOver(); }, 2600);
+  }
+  function checkStar() {
+    var now = R.star(S);
+    if (now > S.starSeen) { S.starSeen = now; return now; }
+    return 0;
+  }
+  function commit(msg) {
+    var up = checkStar();
+    if (up) msg = (msg ? msg + '　' : '') + '升到 ' + up + ' 星了';
+    if (msg) toast(msg);
+    store.save(S);
+    render();
+  }
+
+  // ---------- 按了什麼 ----------
+  function act(a, x, y) {
+    var site = ui.arg;
+    switch (a) {
+      case 'open': ui.toast = ''; ui.sheet = x; ui.arg = y === undefined || y === null ? null : +y; ui.data = null; renderOver(); return;
+      case 'close': ui.sheet = null; render(); return;
+      case 'letter': S.letter = true; ui.sheet = null; commit('館交給你了，先記一筆吧'); return;
+      case 'hall': ui.hall = +x; render(); return;
+      case 'record':
+        var g = R.record(S, x); ui.sheet = null;
+        commit('記好了。' + N.cat[x] + '，' + gainText(g)); return;
+      case 'nospend':
+        var g2 = R.noSpend(S); if (g2) commit('記好了，' + gainText(g2)); return;
+      case 'next':
+        ui.toast = ''; var rep = R.nextDay(S), up = checkStar();
+        ui.sheet = 'morning'; ui.data = { rep: rep, starUp: up, newWeek: rep.newWeek };
+        store.save(S); render(); return;
+      case 'pay':
+        var piece = N.piece[S.paid];
+        if (R.payDebt(S)) commit('還了一期，「' + piece + '」亮了'); return;
+      case 'repair':
+        if (R.repair(S, site, x)) { ui.sheet = 'tank'; commit('修好了，是' + N.tank[x] + '。放幾條魚進去吧'); } return;
+      case 'fish':
+        if (R.buyFish(S, site, x)) commit(R.FISH_BY[x].name + '住進來了'); return;
+      case 'upgrade':
+        if (R.upgrade(S, site)) commit('缸變大了'); return;
+      case 'swap':
+        if (R.swap(S, x)) commit('換好了，自選材料 +1'); return;
+      case 'openhall':
+        if (R.openHall(S)) { ui.sheet = null; ui.hall = 1; commit(N.hall[1] + '開了，裡面的缸等你修'); } return;
+      case 'decor':
+        if (R.buyDecor(S, x)) commit(N.decor[x] + '做好了'); return;
+      case 'persona': ui.auto = !!($('autoBox') && $('autoBox').checked); ui.persona = x; renderOver(); return;
+      case 'playweek':
+        ui.auto = !!($('autoBox') && $('autoBox').checked);
+        var sum = { recorded: 0, closed: 0, tickets: 0, mats: {}, done: {}, starUp: 0, newWeek: false };
+        for (var i = 0; i < 7; i++) {
+          R.recordAs(S, ui.persona).forEach(function (gn) { var k = gn.kind || 'free'; sum.mats[k] = (sum.mats[k] || 0) + gn.count; });
+          if (ui.auto) { var dn = R.autoManage(S); for (var key in dn) sum.done[key] = (sum.done[key] || 0) + dn[key]; }
+          var r = R.nextDay(S);
+          if (r.recorded) sum.recorded++; else sum.closed++;
+          sum.tickets += r.tickets;
+          if (r.newWeek) sum.newWeek = true;
+        }
+        sum.starUp = checkStar();
+        ui.sheet = 'weekdone'; ui.data = sum;
+        store.save(S); render(); return;
+      case 'reset':
+        store.clear(); S = R.newState(); ui.hall = 0; ui.sheet = 'letter'; ui.data = null;
+        store.save(S); render(); return;
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-a]') : null;
+    if (!el || el.disabled) return;
+    var a = el.getAttribute('data-a');
+    if (a === 'mask') {
+      if (e.target === el && ui.sheet !== 'letter') { ui.sheet = null; render(); }
+      return;
+    }
+    act(a, el.getAttribute('data-x'), el.getAttribute('data-y'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.sheet && ui.sheet !== 'letter') { ui.sheet = null; render(); }
+  });
+
+  if (S.halls < 2) ui.hall = 0;
+  render();
+})();
+</script>
+</body>
+</html>

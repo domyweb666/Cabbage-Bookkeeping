@@ -108,8 +108,6 @@ extension Words {
             let params = MuseumParams.standard
             switch reason {
             case .mix: return "兩種都喜歡這裡 " + percent(params.mixPercent)
-            case .different: return "隔壁不同種缸 " + percent(params.differentPercent)
-            case .same: return "隔壁同一種缸 " + percent(params.samePercent)
             }
         }
 

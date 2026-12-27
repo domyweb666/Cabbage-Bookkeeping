@@ -32,7 +32,7 @@ struct MuseumScoreCard: View {
             MuseumFlow {
                 MuseumTag(Words.MuseumHall.fishBase(score.base), .plain)
                 ForEach(Array(score.reasons.enumerated()), id: \.offset) { _, reason in
-                    MuseumTag(Words.MuseumHall.reason(reason), reason == .same ? .warn : .good)
+                    MuseumTag(Words.MuseumHall.reason(reason), .good)
                 }
             }
             buttons.padding(.top, Gap.tight)

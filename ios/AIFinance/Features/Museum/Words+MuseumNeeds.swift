@@ -57,23 +57,14 @@ extension Words {
 
         // MARK: 拿別的補（玩家自己按）
 
-        /// 「用 2 份自選材料補」「拿 6 份海藻換 3 份礁石」「用 1 份自選材料補，再拿 4 份海藻換 2 份礁石」。
+        /// 「用 2 份自選材料補」。別種材料不會自動拿去換，要換到「換材料」自己換。
         static func fill(_ plan: MuseumPayment, of kind: MuseumKind) -> String {
-            var parts: [String] = []
-            if plan.free > 0 { parts.append("用 \(plan.free) 份\(Museum.material(nil))補") }
-            if plan.swapped > 0 {
-                let given: String = MuseumKind.allCases.filter { $0 != kind && plan.use[$0] > 0 }.map {
-                    "\(plan.use[$0]) 份\(Museum.material($0))"
-                }.joined(separator: "、")
-                parts.append("拿 \(given)換 \(plan.swapped) 份\(Museum.material(kind))")
-            }
-            return parts.joined(separator: "，再")
+            "用 \(plan.free) 份\(Museum.material(nil))補"
         }
 
-        /// 蓋缸視窗最下面。
+        /// 修缸視窗最下面。
         static var fillHint: String {
-            "缺的材料可以用\(Museum.material(nil))補，1 份補 1 份；也可以拿別種材料換，"
-                + "\(MuseumParams.standard.swap) 份換 1 份。你選了才會用。"
+            "缺的材料可以用\(Museum.material(nil))補，1 份補 1 份。你選了才會用。"
         }
 
         // MARK: 收藏

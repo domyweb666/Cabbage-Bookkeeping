@@ -20,11 +20,8 @@ extension LedgerModel {
         case let .build(kind, _, short, _):
             guard short > 0, museumKind(of: category) == kind else { return nil }
             return .build(left: max(0, short - count))
-        case let .openHall(hall, short, _):
-            // 開新館哪一種材料都收。
-            guard short > 0 else { return nil }
-            return .openHall(hall, left: max(0, short - count))
-        case .done:
+        case .openHall, .done:
+            // 開新館看星等和門票，不收材料，記這一筆不會更近。
             return nil
         }
     }

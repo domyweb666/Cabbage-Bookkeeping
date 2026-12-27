@@ -1,7 +1,8 @@
 import Foundation
 
 // 經營水族館的目錄和數值：四種材料、魚、館、客人、價錢。
-// 規則以 design/aquarium/museum-app/rules.js 為準，MuseumGoldenTests 會逐步比對，要調數字兩邊一起改。
+// 規則以 design/takeover-proto-1227/index.html（接手水族館試玩版）為準，MuseumGoldenTests 會逐步比對，
+// 要調數字兩邊一起改。試玩版沒有的（三種客人、招牌缸、造景、搬缸、後三館）照 app 原本的。
 // 給人看的名字不放這裡，用代號到 App 的 Words 取。
 
 /// 四種缸，也是四種材料：海藻林（海藻）、岩礁（礁石）、珊瑚礁（珊瑚）、沙地（貝殼）。
@@ -113,12 +114,41 @@ public enum MuseumGuest: String, CaseIterable, Sendable {
     case date
 }
 
-/// 開一館、在那一館蓋一缸要多少。
+/// 開一館、在那一館修一缸要多少。
 public struct MuseumHall: Hashable, Sendable {
-    public var materials: Int
+    /// 館要幾星才能開。
+    public var stars: Int
     public var tickets: Int
-    /// 在這一館蓋一缸要幾張門票。
+    /// 在這一館修一缸要幾張門票。
     public var tankTickets: Int
+}
+
+/// 升到某一顆星要的條件。
+public struct MuseumStarRule: Hashable, Sendable {
+    /// 修好的缸幾個。
+    public var tanks: Int
+    /// 全館人氣（含稱號和裝修的加成，不含招牌缸對上客人多賣的）。
+    public var popularity: Int
+    /// 欠款還了幾期。
+    public var paid: Int
+    /// 裝修做了幾項。
+    public var refits: Int
+}
+
+/// 還完欠款才能做的三項裝修：新地毯、水母燈、海底大螢幕。順序就是畫面上的順序。
+public enum MuseumRefit: String, Codable, CaseIterable, Sendable {
+    case carpet, lamp, screen
+}
+
+/// 館的六塊，還一期亮一塊，照這個順序：招牌、門口的燈、售票口、大廳的窗、外牆、屋頂。
+public enum MuseumPiece: Int, CaseIterable, Sendable {
+    case sign, lamps, booth, windows, wall, roof
+}
+
+/// 專精的一級。
+public struct MuseumSpecStep: Hashable, Sendable {
+    public var tanks: Int
+    public var percent: Int
 }
 
 /// 要付多少。
@@ -131,8 +161,8 @@ public struct MuseumPrice: Hashable, Sendable {
 public struct MuseumParams: Hashable, Sendable {
     // 開館時送的
     public var startTickets = 20
-    public var startFood = 4
-    public var startFree = 2
+    /// 倉庫那一箱材料，夠修一個缸。
+    public var startFree = 6
 
     // 拿材料
     /// 一天的第 1、2、3 筆各給幾份，再多就沒有。
@@ -142,8 +172,8 @@ public struct MuseumParams: Hashable, Sendable {
     public var monthClose = 10
 
     // 花材料和門票
-    /// 幾份別種換一份。
-    public var swap = 2
+    /// 幾份同一種換一份自選。
+    public var swap = 3
     public var tankMaterials = 6
     public var shipTickets = 60
     /// 沉船以外的造景各要幾張門票（Decor.id）。沉船看 shipTickets。
@@ -158,11 +188,11 @@ public struct MuseumParams: Hashable, Sendable {
     ]
     public var sitesPerHall = 6
     public var halls = [
-        MuseumHall(materials: 0, tickets: 0, tankTickets: 10), // 淺海館
-        MuseumHall(materials: 20, tickets: 150, tankTickets: 50), // 珊瑚館
-        MuseumHall(materials: 30, tickets: 1000, tankTickets: 300), // 洄游館
-        MuseumHall(materials: 40, tickets: 4000, tankTickets: 1000), // 夜行館
-        MuseumHall(materials: 50, tickets: 9000, tankTickets: 2500), // 深海館
+        MuseumHall(stars: 1, tickets: 0, tankTickets: 10), // 淺海館
+        MuseumHall(stars: 3, tickets: 300, tankTickets: 50), // 珊瑚館
+        MuseumHall(stars: 4, tickets: 1000, tankTickets: 300), // 洄游館
+        MuseumHall(stars: 5, tickets: 4000, tankTickets: 1000), // 夜行館
+        MuseumHall(stars: 5, tickets: 9000, tankTickets: 2500), // 深海館
     ]
     /// 每一級有幾格。
     public var capacity = [4, 6, 8]
@@ -173,10 +203,28 @@ public struct MuseumParams: Hashable, Sendable {
 
     // 人氣（百分比用整數，免得小數誤差讓捨入差 1）
     public var mixPercent = 25
-    public var differentPercent = 10
-    public var samePercent = -20
+    /// 專精：全館同一種缸有幾個，全館門票多百分之幾。個數多的排前面。
+    public var spec: [MuseumSpecStep] = [
+        MuseumSpecStep(tanks: 5, percent: 20), MuseumSpecStep(tanks: 4, percent: 15),
+        MuseumSpecStep(tanks: 3, percent: 10),
+    ]
     /// 校外教學要看到幾種魚。
     public var schoolSpecies = 3
+
+    // 欠款、星等、裝修
+    /// 欠款每一期幾張門票。每過一週多開放一期，晚還不罰。
+    public var debt = [30, 50, 80, 110, 150, 180]
+    /// 升到 2、3、4、5 星各要什麼。
+    public var stars = [
+        MuseumStarRule(tanks: 3, popularity: 20, paid: 2, refits: 0),
+        MuseumStarRule(tanks: 6, popularity: 100, paid: 4, refits: 0),
+        MuseumStarRule(tanks: 9, popularity: 160, paid: 6, refits: 0),
+        MuseumStarRule(tanks: 12, popularity: 320, paid: 6, refits: 3),
+    ]
+    /// 三項裝修各要幾張門票。
+    public var refitTickets: [MuseumRefit: Int] = [.carpet: 200, .lamp: 400, .screen: 800]
+    /// 每做一項裝修，全館門票多百分之幾。
+    public var refitPercent = 5
 
     /// 舊玩家一顆珍珠換幾張門票。
     public var ticketsPerPearl = 1

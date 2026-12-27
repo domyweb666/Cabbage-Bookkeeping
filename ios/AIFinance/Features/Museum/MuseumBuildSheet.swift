@@ -50,7 +50,8 @@ struct MuseumBuildSheet: View {
             ForEach(MuseumKind.allCases, id: \.self) { kind in
                 MuseumBuildRow(
                     bill: MuseumBill(price, of: kind, state: state),
-                    percent: MuseumIncome.neighborPercent(for: kind, at: site, state: state),
+                    // 隔壁缸不再互相加減（接手水族館）。稱號的提示由畫面那一包接。
+                    percent: 0,
                     isPicked: kind == picked, fills: $fills
                 ) { pick(kind) }
             }

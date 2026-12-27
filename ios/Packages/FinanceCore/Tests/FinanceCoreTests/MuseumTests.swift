@@ -2,7 +2,7 @@
 import XCTest
 
 // 經營水族館：目錄、拿材料、換日收門票、客人、買魚、存檔容錯、舊玩家轉換。
-// 蓋缸、升級、搬家、2 換 1 的數字由 MuseumGoldenTests 跟 rules.js 逐步比對。
+// 修缸、升級、換材料、欠款、星等的數字由 MuseumGoldenTests 跟試玩版逐步比對；舊存檔怎麼接上在 MuseumTakeoverTests。
 
 private let days = Days.taipei
 private let firstDay = "2026-12-23"
@@ -81,8 +81,17 @@ final class MuseumCatalogTests: XCTestCase {
 
     func testParamsLineUp() {
         let params = MuseumParams.standard
-        XCTAssertEqual(params.halls.map(\.materials), [0, 20, 30, 40, 50])
-        XCTAssertEqual(params.halls.map(\.tickets), [0, 150, 1000, 4000, 9000])
+        XCTAssertEqual(params.halls.map(\.stars), [1, 3, 4, 5, 5], "開館看星等，不收材料")
+        XCTAssertEqual(params.halls.map(\.tickets), [0, 300, 1000, 4000, 9000])
+        XCTAssertEqual(params.debt, [30, 50, 80, 110, 150, 180])
+        XCTAssertEqual(params.debt.reduce(0, +), 600)
+        XCTAssertEqual(params.debt.count, MuseumPiece.allCases.count, "還一期亮一塊，要一樣多")
+        XCTAssertEqual(params.stars.count, 4, "2 到 5 星")
+        XCTAssertEqual(MuseumRefit.allCases.map { MuseumTakeover.refitPrice($0) }, [200, 400, 800])
+        XCTAssertEqual(params.swap, 3)
+        XCTAssertEqual(MuseumState().free, 6, "開局 6 份自選，剛好修一缸")
+        XCTAssertEqual(MuseumState().mats, MuseumMats())
+        XCTAssertEqual(MuseumState().tickets, 20)
         XCTAssertEqual(params.halls.map(\.tankTickets), [10, 50, 300, 1000, 2500])
         XCTAssertEqual(params.upgradeMaterials.count, params.capacity.count - 1, "升級次數要跟格子級數對上")
         XCTAssertEqual(params.upgradeTickets.map(\.count), [5, 5], "每一館都要有升級價")
@@ -101,8 +110,8 @@ final class MuseumRulesTests: XCTestCase {
         XCTAssertEqual(credit(&state, Array(rows.prefix(2))), 1, "第 2 筆 1 份")
         XCTAssertEqual(credit(&state, Array(rows.prefix(3))), 1, "第 3 筆 1 份")
         XCTAssertEqual(credit(&state, rows), 0, "第 4 筆開始沒有")
-        XCTAssertEqual(state.mats, MuseumMats(food: 4 + 2, ride: 1, fun: 1), "照那一筆的類別給")
-        XCTAssertEqual(state.free, 2)
+        XCTAssertEqual(state.mats, MuseumMats(food: 2, ride: 1, fun: 1), "照那一筆的類別給")
+        XCTAssertEqual(state.free, 6, "開局那 6 份自選沒動")
     }
 
     func testCategoryDecidesMaterial() {
@@ -116,7 +125,7 @@ final class MuseumRulesTests: XCTestCase {
         for name in ["房租", "醫療", "薪水", "其他"] {
             var state = fresh()
             credit(&state, [row(name)])
-            XCTAssertEqual(state.free, 4, "\(name) 給自選")
+            XCTAssertEqual(state.free, 6 + 2, "\(name) 給自選")
             XCTAssertEqual(state.mats, fresh().mats, name)
         }
     }
@@ -132,7 +141,7 @@ final class MuseumRulesTests: XCTestCase {
     func testOrderFollowsCreatedAtAndAmountDoesNotMatter() {
         var state = fresh()
         credit(&state, [row("交通", minute: 9, amount: 5000), row("飲食", minute: 1, amount: 1)])
-        XCTAssertEqual(state.mats.food, 4 + 2, "先記的那筆拿 2 份，不管清單順序和金額")
+        XCTAssertEqual(state.mats.food, 2, "先記的那筆拿 2 份，不管清單順序和金額")
         XCTAssertEqual(state.mats.ride, 1)
     }
 
@@ -175,7 +184,7 @@ final class MuseumRulesTests: XCTestCase {
         XCTAssertEqual(MuseumRules.creditNoSpend(&state, today: firstDay, days: days), 4)
         XCTAssertEqual(MuseumRules.creditNoSpend(&state, today: firstDay, days: days), 0, "一天一次")
         XCTAssertEqual(credit(&state, [row()]), 0, "按過之後再記不再給")
-        XCTAssertEqual(state.free, 2 + 4)
+        XCTAssertEqual(state.free, 6 + 4)
         XCTAssertEqual(credit(&state, [row(on: "2026-12-24")], today: "2026-12-24"), 2, "隔天照常")
         XCTAssertEqual(MuseumRules.creditNoSpend(&state, today: "2026-12-24", days: days), 0, "已經記過帳不能按")
     }
@@ -194,7 +203,7 @@ final class MuseumRulesTests: XCTestCase {
         XCTAssertEqual(MuseumRules.creditMonthClose(&state, month: "2026-12", on: "2026-12-31"), 0, "還沒過完")
         XCTAssertEqual(MuseumRules.creditMonthClose(&state, month: "2026-12", on: "2027-01-01"), 10)
         XCTAssertEqual(MuseumRules.creditMonthClose(&state, month: "2026-12-01", on: "2027-01-02"), 0, "同一個月只給一次")
-        XCTAssertEqual(state.free, 12)
+        XCTAssertEqual(state.free, 6 + 10)
     }
 
     // MARK: 買魚、沉船、搬家
@@ -362,26 +371,43 @@ final class MuseumRulesTests: XCTestCase {
         XCTAssertFalse(MuseumRules.setStar(3, state: &state), "空的缸位不能當招牌")
     }
 
-    func testNeighborPreviewMatchesScore() {
+    func testNeighborsDoNotChangePopularity() {
         var state = fresh()
-        XCTAssertEqual(MuseumIncome.neighborPercent(for: .food, at: 1, state: state), -20)
-        XCTAssertEqual(MuseumIncome.neighborPercent(for: .ride, at: 1, state: state), 10)
         state.sites[1] = MuseumTank(kind: .food, hall: 0, fish: ["D04"])
-        XCTAssertEqual(MuseumIncome.score(at: 1, state: state)?.reasons, [.same])
-        XCTAssertEqual(MuseumIncome.score(at: 1, state: state)?.popularity, 7, "9 少兩成是 7.2")
-        XCTAssertNil(MuseumIncome.score(at: 2, state: state))
+        XCTAssertEqual(MuseumIncome.score(at: 1, state: state)?.reasons, [], "隔壁同一種也不扣")
+        XCTAssertEqual(MuseumIncome.score(at: 1, state: state)?.popularity, 9)
+        state.sites[2] = MuseumTank(kind: .ride, hall: 0, fish: ["D10"])
+        XCTAssertEqual(MuseumIncome.score(at: 1, state: state)?.popularity, 9, "隔壁不同種也不加")
+        XCTAssertEqual(MuseumIncome.score(at: 0, state: state)?.reasons, [.mix], "放對環境的魚照樣加")
+        XCTAssertEqual(MuseumIncome.popularities(state), [5, 9, 2, 0, 0, 0])
+        XCTAssertNil(MuseumIncome.score(at: 3, state: state))
     }
 
-    func testPaymentTakesFromBiggestPileFirst() {
+    func testPaymentUsesOwnKindThenFreeAndNeverSwaps() {
         var state = fresh()
-        state.mats = MuseumMats(food: 3, ride: 3, fun: 5, shop: 0)
-        state.free = 1
+        state.mats = MuseumMats(food: 3, ride: 3, fun: 5, shop: 1)
+        state.free = 2
         let plan = MuseumRules.payment(4, of: .shop, from: state)
-        XCTAssertEqual(plan.free, 1, "先用自選再換")
-        XCTAssertEqual(plan.swapped, 3)
-        XCTAssertEqual(plan.use, MuseumMats(food: 2, ride: 2, fun: 2), "拿最多的那種換，一樣多拿前面的")
-        XCTAssertEqual(plan.short, 0)
-        XCTAssertEqual(MuseumRules.payment(9, of: .shop, from: state).short, 4)
+        XCTAssertEqual(plan.use, MuseumMats(shop: 1), "別種不會自動拿去換")
+        XCTAssertEqual(plan.free, 2)
+        XCTAssertEqual(plan.short, 1)
+        XCTAssertEqual(MuseumRules.payment(3, of: .shop, from: state).short, 0)
+        let any = MuseumRules.payment(9, of: nil, from: state)
+        XCTAssertEqual(any.use, MuseumMats(food: 2, ride: 2, fun: 5), "哪一種都收時先拿最多的，一樣多拿前面的")
+        XCTAssertEqual(any.free, 0)
+    }
+
+    func testSwapThreeOfAKindForOneFree() {
+        var state = fresh()
+        state.mats = MuseumMats(food: 2, ride: 7)
+        XCTAssertFalse(MuseumRules.canSwap(.food, state: state))
+        XCTAssertFalse(MuseumRules.swap(.food, state: &state), "2 份不夠換")
+        XCTAssertEqual(state.mats.food, 2)
+        XCTAssertTrue(MuseumRules.swap(.ride, state: &state))
+        XCTAssertTrue(MuseumRules.swap(.ride, state: &state))
+        XCTAssertFalse(MuseumRules.swap(.ride, state: &state), "剩 1 份")
+        XCTAssertEqual(state.mats, MuseumMats(food: 2, ride: 1))
+        XCTAssertEqual(state.free, 6 + 2)
     }
 }
 
@@ -434,7 +460,7 @@ final class MuseumIncomeTests: XCTestCase {
         var state = fresh()
         state.sites[2] = MuseumTank(kind: .fun, hall: 0, fish: ["D11"])
         state.star = 2
-        XCTAssertEqual(MuseumIncome.takings(state, guest: .photo), MuseumTakings(base: 14, bonus: 9))
+        XCTAssertEqual(MuseumIncome.takings(state, guest: .photo), MuseumTakings(base: 14, bonus: 9, extra: 0))
         XCTAssertEqual(MuseumIncome.takings(state, guest: .school).total, 14, "沒對上照賣")
         credit(&state, [row()])
         XCTAssertEqual(MuseumIncome.settle(&state, today: "2026-12-24", days: days, guest: .photo), 23)
@@ -488,6 +514,12 @@ final class MuseumStorageTests: XCTestCase {
         state.decor = ["G07"]
         state.decorStock = ["G02": 2]
         state.freeShips = 1
+        state.paid = 3
+        state.refits = [.lamp, .carpet]
+        state.extraDue = 9
+        state.isVeteran = true
+        state.introSeen = true
+        state.starsSeen = 2
         let data = try JSONEncoder().encode(state)
         XCTAssertEqual(try JSONDecoder().decode(MuseumState.self, from: data), state)
     }

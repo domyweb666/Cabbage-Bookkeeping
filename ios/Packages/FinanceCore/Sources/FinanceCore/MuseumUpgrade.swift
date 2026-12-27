@@ -3,11 +3,14 @@ import Foundation
 /// 玩過舊水族館的人換到經營水族館：珍珠換門票，來過的魚收進收起來那區，買過的造景每種可以免費放一次。
 /// 舊的 AquariumState 一個字都不改，存檔壞掉時可以重換。
 public enum MuseumUpgrade {
-    /// 已經有館就原樣回傳，沒有才從舊的換，所以每次打開 app 都可以叫，珍珠不會換兩次。
+    /// 已經有館就用原來的，沒有才從舊的換，所以每次打開 app 都可以叫，珍珠不會換兩次。
+    /// 接手水族館之前的存檔會在這裡補上接手那一天（MuseumTakeover.adopt），補過就不再動。
     public static func museum(
         _ existing: MuseumState?, from old: AquariumState, on day: String, params: MuseumParams = .standard
     ) -> MuseumState {
-        existing ?? convert(old, on: day, params: params)
+        var state = existing ?? convert(old, on: day, params: params)
+        MuseumTakeover.adopt(&state, on: day)
+        return state
     }
 
     /// 舊水族館真的有過的魚，照圖鑑的順序。開館送的兩種，以前沒來過就不算。

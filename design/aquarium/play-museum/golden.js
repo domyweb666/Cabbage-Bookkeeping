@@ -1,3 +1,5 @@
+// 2026-12-27 起不再用：規則改成「接手水族館」，比對改由 design/takeover-proto-1227/golden.js 產生。
+// 這支和 museum-app/rules.js 是舊規則（鄰缸加減、材料開館），留著對照，不要再跑，會蓋掉新的測試資料。
 // node golden.js：用 app 草稿的 rules.js 跑固定劇本，把每一步的結果寫進 Swift 的 MuseumGoldenTests.swift。
 // Swift 那邊逐步比對，兩邊的規則才不會各走各的。改了 rules.js 的數字，先改 Swift，再重跑這支。
 const fs = require("fs"), path = require("path"), A = require("assert");

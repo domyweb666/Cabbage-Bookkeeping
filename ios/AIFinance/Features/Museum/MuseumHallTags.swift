@@ -62,8 +62,6 @@ struct MuseumSiteTag: Identifiable, Equatable {
         }
         let popularity = MuseumIncome.score(at: site, state: state)?.popularity ?? 0
         var parts = [Words.Museum.tank(tank.kind), Words.MuseumHall.spokenPopularity(popularity)]
-        let near = MuseumIncome.neighborPercent(for: tank.kind, at: site, state: state)
-        if near != 0 { parts.append(Words.MuseumHall.spokenNeighbor(near)) }
         if state.star == site { parts.append(Words.MuseumHall.spokenStar) }
         return MuseumSiteTag(
             id: site, title: Words.Museum.tank(tank.kind), popularity: popularity,
@@ -89,15 +87,8 @@ struct MuseumLinkTag: Identifiable, Equatable {
     let id: Int
     let percent: Int
 
-    static func all(in hall: Int, state: MuseumState) -> [MuseumLinkTag] {
-        MuseumSiteTag.sites(in: hall, state: state).dropLast().compactMap { site in
-            guard let tank = state.tank(at: site), let next = state.tank(at: site + 1) else { return nil }
-            let params = MuseumParams.standard
-            return MuseumLinkTag(
-                id: site, percent: tank.kind == next.kind ? params.samePercent : params.differentPercent
-            )
-        }
-    }
+    /// 隔壁缸不再互相加減（接手水族館），先一律沒有。這個標籤由畫面那一包拿掉。
+    static func all(in hall: Int, state: MuseumState) -> [MuseumLinkTag] { [] }
 }
 
 // MARK: - 樣子

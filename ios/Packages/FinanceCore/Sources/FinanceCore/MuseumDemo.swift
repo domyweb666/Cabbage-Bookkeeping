@@ -1,14 +1,15 @@
 import Foundation
 
 /// 畫面測試用：經營水族館玩到一半的樣子（啟動參數 -museumDemo）。
-/// 照規則一天一天玩出來，所以紀錄、材料、門票、館彼此對得上。走法照 design/aquarium/museum-app/demo.js。
+/// 照規則一天一天玩出來（記帳、還欠款、修缸、買魚），紀錄和每天的門票對得上。
+/// 畫面測試要看得到的樣子（開了珊瑚館、能開洄游館）不靠運氣：玩到那天還沒有的，最後直接補上（ensure）。
 public enum MuseumDemo: String, CaseIterable, Sendable {
     /// 剛開始：一筆紀錄都沒有，只有開館送的。
     case start
-    /// 第 33 天：開了珊瑚館，有門票可以收，招牌缸沒對上今天的客人。
-    /// 手上的材料另外調過，蓋缸清單才看得到夠、要換、不夠三種。
+    /// 第 33 天：欠款還了 4 期、3 星，開了珊瑚館，有門票可以收，招牌缸沒對上今天的客人。
+    /// 手上的材料另外調過，修缸清單才看得到夠、不夠兩種。
     case mid
-    /// 第 60 天：存夠了，收完門票就能開洄游館。上個月還沒月結。
+    /// 第 60 天：欠款還完、4 星，收完門票就能開洄游館。上個月還沒月結。
     /// 八種造景都放了出來，大缸、裡面的大魚和造景是另外擺的，沒有從門票扣。
     case rich
     /// 剛從舊水族館更新上來：有紀錄、珍珠和來過的魚，館還沒換。
@@ -105,12 +106,18 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
                 checks.append(Self.check(on: day, transactions: transactions, days: days))
                 MuseumRules.creditReconcile(&museum, day: day, days: days)
             }
-            Self.play(&museum, saves: number >= savesFrom, holds: number > length - 3)
+            Self.play(&museum, day: day, days: days, saves: number >= savesFrom, holds: number > length - 3)
             Self.pickStar(&museum, day: day, days: days)
         }
         MuseumIncome.settle(&museum, today: today, days: days)
-        if self == .mid { Self.arrange(&museum) }
-        if self == .rich { Self.decorate(&museum) }
+        if self == .mid {
+            Self.ensure(&museum, tanks: 8, paid: 4)
+            Self.arrange(&museum)
+        }
+        if self == .rich {
+            Self.ensure(&museum, tanks: 11, paid: 6)
+            Self.decorate(&museum)
+        }
 
         return Content(
             transactions: transactions,
@@ -158,9 +165,10 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
 
     // MARK: - 會排缸的人怎麼玩
 
-    /// 先蓋缸，再補小魚，再開館，剩下的買中魚、大魚。saves：存著開下一館。holds：材料先留著。
-    private static func play(_ state: inout MuseumState, saves: Bool, holds: Bool) {
+    /// 先還欠款，再修缸，再補小魚，再開館，剩下的買中魚、大魚。saves：存著開下一館。holds：材料先留著。
+    private static func play(_ state: inout MuseumState, day: String, days: Days, saves: Bool, holds: Bool) {
         for _ in 0..<40 {
+            if MuseumTakeover.payDebt(&state, today: day, days: days) { continue }
             if build(&state, saves: saves, holds: holds) { continue }
             if buy(upTo: .small, state: &state) { continue }
             let isFull = !state.sites.contains { $0 == nil }
@@ -173,12 +181,9 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     private static func build(_ state: inout MuseumState, saves: Bool, holds: Bool) -> Bool {
         guard !holds, let site = state.sites.firstIndex(where: { $0 == nil }) else { return false }
         if saves, site > 10 { return false }
-        let size = MuseumParams.standard.sitesPerHall
-        let beside: MuseumKind? = site % size == 0 ? nil : state.tank(at: site - 1)?.kind
         let mats = state.mats
-        // 材料多的先蓋，一樣多照目錄順序。
+        // 材料多的先修，一樣多照目錄順序。
         let kinds = MuseumKind.allCases.enumerated()
-            .filter { $0.element != beside }
             .sorted { a, b in
                 let left = mats[a.element], right = mats[b.element]
                 return left == right ? a.offset < b.offset : left > right
@@ -220,7 +225,27 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         if let best { MuseumRules.setStar(best, state: &state) }
     }
 
-    /// 第 33 天的樣子：珊瑚館有一缸放了沉船，招牌擺在別缸；材料調成三種狀態都看得到。
+    /// 前 tanks 個缸位都要有缸、有魚，欠款至少還了 paid 期，珊瑚館要開著。照規則玩出來已經有的不動。
+    private static func ensure(_ state: inout MuseumState, tanks: Int, paid: Int) {
+        let size = MuseumParams.standard.sitesPerHall
+        if state.halls < 2 {
+            state.halls = 2
+            state.sites += Array(repeating: nil, count: size)
+        }
+        let small: [MuseumKind: [String]] = [
+            .food: ["D01", "D02"], .ride: ["D10", "D05"], .fun: ["V02", "D03"], .shop: ["F03", "F02"],
+        ]
+        for site in 0..<min(tanks, state.sites.count) {
+            if state.sites[site] == nil {
+                state.sites[site] = MuseumTank(kind: MuseumKind.allCases[site % 4], hall: site / size)
+            }
+            guard let tank = state.sites[site], tank.fish.isEmpty else { continue }
+            state.sites[site]?.fish = small[tank.kind] ?? []
+        }
+        state.paid = max(state.paid, paid)
+    }
+
+    /// 第 33 天的樣子：珊瑚館有一缸放了沉船，招牌擺在別缸；材料調成夠和不夠都看得到。
     private static func arrange(_ state: inout MuseumState) {
         // 這艘不收門票：玩到這天剛好剩多少張會跟著規則變，差幾張就放不成沉船。
         state.freeShips = 1
@@ -231,9 +256,21 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     }
 
     /// 第 60 天的樣子：珊瑚館第二缸最大，放了沉船和兩個造景，也是招牌；另外幾缸各放一個。
-    /// 每一館的第一缸留空，還放得下一個。
+    /// 每一館的第一缸留空，還放得下一個。其他的缸加大一次、各放大中小三條，人氣才到 4 星；
+    /// 門票和自選材料也補到開得了洄游館、第一缸變得大。
     private static func decorate(_ state: inout MuseumState) {
         let big = 7
+        let trio: [MuseumKind: [String]] = [
+            .food: ["D04", "V01", "D01"], .ride: ["V03", "D12", "D10"], .fun: ["D11", "D06", "V02"],
+            .shop: ["D07", "D08", "F03"],
+        ]
+        for site in state.sites.indices where ![0, 6, big].contains(site) {
+            guard let tank = state.sites[site], tank.level == 0 else { continue }
+            state.sites[site]?.level = 1
+            state.sites[site]?.fish = trio[tank.kind] ?? tank.fish
+        }
+        state.tickets = max(state.tickets, 1300)
+        state.free = max(state.free, 10)
         state.sites[big]?.level = 2
         state.sites[big]?.fish += ["D12", "V03"]
         MuseumRules.setStar(big, state: &state)
