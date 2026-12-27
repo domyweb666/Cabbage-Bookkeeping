@@ -35,15 +35,25 @@ final class WeeklyBidUITests: XCTestCase {
         app.descendants(matching: .any)[id].firstMatch
     }
 
+    /// 每半秒看一次，到了就回 true。XCTNSPredicateExpectation 在 CI 上偶爾畫面已經對了還等到逾時（2026-12-27 兩輪各紅一條）。
+    private func poll(_ timeout: TimeInterval, _ isDone: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if isDone() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return isDone()
+    }
+
     private func wait(_ id: String, contains fragment: String, timeout: TimeInterval = 30) -> Bool {
-        let predicate = NSPredicate(format: "label CONTAINS %@", fragment)
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: any(id))
-        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+        poll(timeout) {
+            let element = self.any(id)
+            return element.exists && element.label.contains(fragment)
+        }
     }
 
     private func disappears(_ element: XCUIElement, timeout: TimeInterval = 30) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+        poll(timeout) { !element.exists }
     }
 
     private var largeText: [String] {
