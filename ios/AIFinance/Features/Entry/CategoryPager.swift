@@ -39,7 +39,7 @@ struct CategoryPager: View {
                 // 不用 Lazy：分類頂多幾十格，全部先排好，翻頁時不會現場生格子，畫面測試也找得到每一格。
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(pages.indices, id: \.self) { index in
-                        grid(pages[index], bottomInset: pages.count > 1 ? Gap.item : Theme.Part.cellRowGap)
+                        grid(pages[index], bottomInset: pages.count > 1 ? Theme.Part.dotsGap : Theme.Part.cellRowGap)
                             // 量格子自己要多高（大一號的字，字會長高一點），第一頁一定最滿，照它定卡片高度。
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                                 if index == 0 { pageHeight = height }
@@ -90,7 +90,7 @@ struct CategoryPager: View {
             }
         }
         .padding(.horizontal, Gap.group)
-        // 上面 16、跟排距一樣；有小圓點時下面只留 8，圓點自己再帶下緣。
+        // 上面 16、跟排距一樣；有小圓點時下面留 20（字自己會往下佔幾點，看起來才有 12 以上），圓點自己再帶下緣。
         .padding(.top, Theme.Part.cellRowGap)
         .padding(.bottom, bottomInset)
     }
