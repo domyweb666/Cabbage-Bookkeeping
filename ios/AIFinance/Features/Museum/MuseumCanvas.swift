@@ -259,7 +259,7 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
         else { return }
         renderer.drawHall(
             world.frame(halls: halls), camera: camera, size: bounds.size, isNight: shown.isNight, time: world.clock,
-            skin: shown.theme.skin, pass: pass, buffer: buffer
+            glow: world.glow, skin: shown.theme.skin, pass: pass, buffer: buffer
         )
         buffer.present(drawable)
         buffer.commit()

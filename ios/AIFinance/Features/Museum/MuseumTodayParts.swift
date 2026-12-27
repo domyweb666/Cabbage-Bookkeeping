@@ -46,7 +46,7 @@ struct MuseumTodayFacts: Equatable {
     let goalHow: String?
     let step: MuseumTodayStep
 
-    /// 今天才開館、只有送的那一缸、一筆都還沒記：只講第一步，客人和對帳先不提。
+    /// 今天才接手、只有留下來的那一缸、一筆都還沒記：只講第一步，客人和對帳先不提。
     var isFirstStep: Bool {
         guard case .build = goal, !goal.isReady else { return false }
         return state.openedOn == today && !hasRecorded && state.sites.compactMap { $0 }.count == 1
@@ -68,7 +68,7 @@ enum MuseumTodayDone: Hashable {
     case noSpend
     case reconcile
     case month
-    /// 下一個目標蓋好了、開好了。
+    /// 下一個目標修好了、開好了。
     case goal
 
     static func between(_ before: MuseumTodayFacts, _ now: MuseumTodayFacts) -> Set<MuseumTodayDone> {
@@ -86,7 +86,7 @@ enum MuseumTodayDone: Hashable {
 }
 
 extension MuseumGoal {
-    /// 照著做完了：多了一缸同一種的，或那一館開了。只是換成別的目標不算。
+    /// 照著做完了：多修好一缸同一種的，或那一館開了。只是換成別的目標不算。
     func isReached(from before: MuseumState, to now: MuseumState) -> Bool {
         switch self {
         case let .build(kind, _, _, _):
@@ -542,6 +542,7 @@ struct MuseumTodayGoal: View {
 }
 
 /// 第一次打開，一筆都還沒記：只講第一步。
+/// 剛接手時手上只有倉庫那箱自選材料：夠修一個缸就直接說夠，不叫人先去湊同一種。
 struct MuseumTodayFirstStep: View {
     let state: MuseumState
     let kind: MuseumKind
@@ -549,23 +550,40 @@ struct MuseumTodayFirstStep: View {
     let short: Int
     let how: String?
     let density: MuseumTodayDensity
+    /// 用自選材料補的話會怎麼扣。
+    let fill: MuseumPayment
 
     private var tickets: Int { state.tickets + state.due }
 
+    /// 自選材料補得起。
+    private var fills: Bool { fill.short == 0 && fill.free > 0 }
+
+    private var title: String { fills ? Words.MuseumToday.firstStepFree : Words.MuseumToday.firstStep(kind) }
+
+    private var note: String {
+        fills
+            ? Words.MuseumToday.firstStepFreeNote(state.free)
+            : Words.MuseumToday.firstStepNeeds(price, kind, short: short) + (how ?? "")
+    }
+
+    /// 材料那一格：補得起寫自選材料有幾份，不然寫同一種還差多少。
+    private var materialText: String {
+        fills
+            ? Words.Museum.material(nil) + " " + Words.MuseumHall.progress(state.free, fill.free)
+            : Words.Museum.material(kind) + " " + Words.MuseumHall.progress(state.mats[kind], price.materials)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.item) {
-            Text(Words.MuseumToday.firstStep(kind))
+            Text(title)
                 .font(Typo.headline.font)
                 .foregroundStyle(Theme.primaryText)
-            Text(Words.MuseumToday.firstStepNeeds(price, kind, short: short) + (how ?? ""))
+            Text(note)
                 .font(Typo.subheadline.font.monospacedDigit())
                 .foregroundStyle(Theme.primaryText)
             if density == .full {
                 MuseumFlow(spacing: Gap.item) {
-                    chip(
-                        Words.Museum.material(kind) + " "
-                            + Words.MuseumHall.progress(state.mats[kind], price.materials)
-                    ) { MuseumMaterialIcon(kind, size: Theme.Part.todaySlotIcon) }
+                    chip(materialText) { MuseumMaterialIcon(fills ? nil : kind, size: Theme.Part.todaySlotIcon) }
                     chip(
                         tickets >= price.tickets
                             ? Words.MuseumToday.ticketsEnough

@@ -11,6 +11,7 @@ enum MuseumMode: Equatable {
 
 /// 一個缸位的標籤。
 struct MuseumSiteTag: Identifiable, Equatable {
+    /// can 是修得起的壞缸，void 是還修不起的。
     enum Look {
         case plain, star, can, void, held, aim
     }
@@ -37,13 +38,14 @@ struct MuseumSiteTag: Identifiable, Equatable {
         return (hall * size..<(hall + 1) * size).filter { state.sites.indices.contains($0) }
     }
 
-    /// 這個空位現在蓋不蓋得起，哪一種缸都算。只看同一種材料，自選材料要玩家自己選才補。
+    /// 這個壞掉的缸現在修不修得起，哪一種缸都算。自選材料補得起也算：剛接手時手上只有自選材料。
+    /// 要不要用自選材料補，還是到修缸的視窗自己選。
     static func canBuild(at site: Int, state: MuseumState) -> Bool {
         guard let price = MuseumRules.buildPrice(at: site, state: state), state.tickets >= price.tickets else {
             return false
         }
         return MuseumKind.allCases.contains {
-            MuseumRules.payment(price.materials, of: $0, from: state, fills: false).short == 0
+            MuseumRules.payment(price.materials, of: $0, from: state, fills: true).short == 0
         }
     }
 
@@ -80,15 +82,6 @@ struct MuseumSiteTag: Identifiable, Equatable {
             spoken: Words.MuseumHall.spokenSite(number(site), [name, title])
         )
     }
-}
-
-/// 相鄰兩缸中間的加減。id 是前面那個缸位。
-struct MuseumLinkTag: Identifiable, Equatable {
-    let id: Int
-    let percent: Int
-
-    /// 隔壁缸不再互相加減（接手水族館），先一律沒有。這個標籤由畫面那一包拿掉。
-    static func all(in hall: Int, state: MuseumState) -> [MuseumLinkTag] { [] }
 }
 
 // MARK: - 樣子
@@ -128,7 +121,7 @@ struct MuseumPill: View {
 
     private var symbol: String {
         switch tag.look {
-        case .can: "plus"
+        case .can: "wrench.adjustable"
         case .void: "circle.dashed"
         case .held: "arrow.up"
         case .plain, .star, .aim: "arrow.down"
@@ -165,23 +158,6 @@ struct MuseumPill: View {
         case .plain, .aim: Theme.card
         case .void: Theme.background
         }
-    }
-}
-
-/// 兩缸中間那個「+10%」。
-struct MuseumLinkPill: View {
-    let percent: Int
-
-    var body: some View {
-        Text(Words.MuseumHall.percent(percent))
-            .font(Typo.caption.font.weight(.semibold).monospacedDigit())
-            .foregroundStyle(percent < 0 ? Theme.crowdText : Theme.income)
-            .padding(.horizontal, 6)
-            .padding(.vertical, Gap.tight)
-            .modifier(MuseumLifted(
-                fill: percent < 0 ? Theme.crowdSoft : Theme.tintSoft(.income), shape: .rect(cornerRadius: 8)
-            ))
-            .fixedSize()
     }
 }
 

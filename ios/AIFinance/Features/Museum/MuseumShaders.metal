@@ -108,6 +108,34 @@ static float3 lit(float3 base, MuseumOut in, bool front, constant MuseumFrame &f
         + beam(base, rough, n, v, frame.fill.xyz, frame.fillColor.rgb);
 }
 
+/// 館還舊的時候：轉成 sRGB 以後壓暗、退掉一些顏色再寫出去。frame.glow 是 (1, 1) 就跟 shown(color, 1.0) 一樣。
+/// 只有吃光的三支（museumLit、museumTile、museumBed）走這裡，水和燈照舊，修好的缸在暗的館裡才顯得亮。
+static float4 aged(float3 color, constant MuseumFrame &frame) {
+    float3 c = toSRGB(color);
+    float3 gray = float3(dot(c, float3(0.299, 0.587, 0.114)));
+    return float4(mix(gray, c, frame.glow.y) * frame.glow.x, 1.0);
+}
+
+/// 玻璃上的裂痕：從一個點往外五條，中間彎一下。u 是玻璃自己的座標（-0.5…0.5），回傳 0…1。
+static float cracks(float2 u, float seed) {
+    float2 p = float2(u.x * 2.0, u.y);
+    float soft = max(length(fwidth(p)) * 0.8, 0.003);
+    float2 hit = float2(museumDice(float2(seed, 1.0)) - 0.5, (museumDice(float2(seed, 2.0)) - 0.5) * 0.4);
+    float2 q = p - hit;
+    float least = 10.0;
+    for (int i = 0; i < 5; i++) {
+        float2 roll = float2(seed + float(i) * 7.0, 3.0);
+        float h = museumDice(roll);
+        float angle = (float(i) + h * 0.7) * 1.2566;
+        float2 way = float2(cos(angle), sin(angle));
+        float reach = 0.3 + 0.5 * museumDice(roll + 5.0);
+        float along = dot(q, way);
+        float across = dot(q, float2(-way.y, way.x)) - (h - 0.5) * 0.1 * sin(along / reach * 6.2832);
+        least = min(least, abs(across) + max(along - reach, 0.0) + max(-along, 0.0));
+    }
+    return 1.0 - smoothstep(0.011, 0.011 + soft, least);
+}
+
 static float4 litColor(MuseumOut in, bool front, constant MuseumFrame &frame, const device MuseumItem &item,
                        depth2d<float> shadow) {
     float3 base = in.color * item.color.rgb;
@@ -116,7 +144,7 @@ static float4 litColor(MuseumOut in, bool front, constant MuseumFrame &frame, co
         base = wallColor(in.local, item);
         spark = wallDots(in.local) * item.glow.rgb;
     }
-    return shown(lit(base, in, front, frame, item, shadow) + spark, 1.0);
+    return aged(lit(base, in, front, frame, item, shadow) + spark, frame);
 }
 
 fragment float4 museumLit(MuseumOut in [[stage_in]], bool front [[front_facing]],
@@ -144,7 +172,7 @@ fragment float4 museumTile(MuseumOut in [[stage_in]], bool front [[front_facing]
     float2 q = abs(fract(p / 128.0) * 128.0 - 64.0) - (61.0 - 15.36);
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 15.36;
     float3 base = mix(item.a.rgb, item.b.rgb, smoothstep(-soft, soft, d)) * item.color.rgb;
-    return shown(lit(base, in, front, frame, item, shadow), 1.0);
+    return aged(lit(base, in, front, frame, item, shadow), frame);
 }
 
 /// 缸底。
@@ -152,7 +180,7 @@ fragment float4 museumBed(MuseumOut in [[stage_in]], bool front [[front_facing]]
                           constant MuseumFrame &frame [[buffer(1)]], const device MuseumItem *items [[buffer(2)]],
                           depth2d<float> shadow [[texture(0)]]) {
     const device MuseumItem &item = items[in.item];
-    return shown(lit(bedColor(in.uv, item), in, front, frame, item, shadow) + bedSpark(in.uv, item), 1.0);
+    return aged(lit(bedColor(in.uv, item), in, front, frame, item, shadow) + bedSpark(in.uv, item), frame);
 }
 
 // ---------------------------------------------------------------- 不吃光的
@@ -165,6 +193,12 @@ fragment float4 museumFlat(MuseumOut in [[stage_in]], const device MuseumItem *i
         float soft = max(fwidth(r), 0.04);
         float ring = 1.0 - smoothstep(0.0, soft, abs(r - 0.86) - 0.06);
         return shown(item.color.rgb, ring * item.color.w);
+    }
+    if (item.cut.y > 0.0) {
+        // 壞掉的缸的玻璃：蒙一層灰，上面幾條裂痕。每一片照自己的位置裂得不一樣，修的時候慢慢淡掉。
+        float seed = dot(item.model[3].xyz, float3(1.3, 0.7, 2.1));
+        float crack = cracks(in.local.xy, seed) * item.cut.y;
+        return shown(mix(in.color * item.color.rgb, float3(0.72), crack), max(item.color.w, crack * 0.75));
     }
     return shown(in.color * item.color.rgb, item.color.w);
 }

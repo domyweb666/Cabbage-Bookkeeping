@@ -3,6 +3,11 @@ import SwiftUI
 
 // 館下面那張卡的外殼，和搬家時的樣子。平常的今天卡在 MuseumTodayCard.swift，還沒開的館在 MuseumOpenSheet.swift。
 
+extension Motion {
+    /// 多久看一次別的視窗收了沒，收了才出前館長的信（不是動畫）。
+    static let hallIntroPoll: Duration = .milliseconds(400)
+}
+
 /// 搬家的時候，下面的卡片只剩一句話和取消。
 struct MuseumModeDock: View {
     let mode: MuseumMode

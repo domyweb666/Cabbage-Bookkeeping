@@ -1,6 +1,6 @@
 import Foundation
 
-// 缸變了的過場：空缸放下來、注水，造景落下來、收上去、換位置，整缸變大、搬家，魚落水、出水，水面的一圈水紋。
+// 缸變了的過場：壞掉的缸亮起來、注水，造景落下來、收上去、換位置，整缸變大、搬家，魚落水、出水，水面的一圈水紋。
 // 結果當下就成立，這裡只管從本來的樣子走到新的樣子。settle 直接到結果。
 
 extension Museum3DTank {
@@ -120,9 +120,9 @@ extension Museum3DTank {
         var age: Float = 0
     }
 
-    // 新蓋：空缸從多高放下來、幾秒放好。
+    // 修缸：幾秒從灰的亮回來、第幾秒開始加水。
+    static let mending: Float = 0.9
     static let lowering: Float = 0.32
-    private static let hung: Float = 0.55
     // 注水，都從動工那一刻算：第幾秒滿、第幾秒水面不晃了。
     static let filling: Float = 1.2
     static let calming: Float = 1.7
@@ -194,14 +194,8 @@ extension Museum3DTank {
     /// 水還在加，或是滿了還在晃。
     var isPouring: Bool { poured < Self.calming }
 
-    /// 空缸還沒放到地上。
-    var isLowering: Bool { age < Self.lowering }
-
-    /// 空缸離地多高。
-    private var hover: Float {
-        let left: Float = 1 - min(1, age / Self.lowering)
-        return Self.hung * left * left * left
-    }
+    /// 還有多破舊，1 是壞掉的樣子，0 是修好了。剛修的缸慢慢亮回來。
+    var worn: Float { 1 - museum3DSmooth(mended / Self.mending) }
 
     /// 造景露到多高（從缸底算）。nil 是不用藏。
     var cut: Float? {
@@ -227,9 +221,9 @@ extension Museum3DTank {
             .then(.move(SIMD3(0, 0 - waterline, 0)))
     }
 
-    /// 新蓋的：空缸放下來，注水，滿了魚才一條一條跳進來。
+    /// 剛修好的：壞掉的缸在原地亮回來，注水，滿了魚才一條一條跳進來。
     func build() {
-        age = 0
+        mended = 0
         poured = 0
         pourFrom = 0
         pourLow = 0
@@ -334,15 +328,13 @@ extension Museum3DTank {
         away = offset
         carry = max(height, offset.y)
         travelled = 0
-        // 還沒放到地上就被搬走，那一點高度已經算在 offset 裡。
-        age = Self.lowering
     }
 
     var isTravelling: Bool { travelled < Self.travelling }
 
-    /// 現在離自己的缸位多遠。搬家先提起來，再過去，最後放下；新蓋的只有離地多高。
+    /// 現在離自己的缸位多遠。搬家先提起來，再過去，最後放下；沒在搬就是零。
     var offset: SIMD3<Float> {
-        guard isTravelling else { return SIMD3(0, hover, 0) }
+        guard isTravelling else { return SIMD3(0, 0, 0) }
         let k = travelled / Self.travelling
         let up = museum3DSmooth(k / Self.lifted)
         let across = museum3DSmooth((k - Self.lifted) / (1 - 2 * Self.lifted))
@@ -366,7 +358,7 @@ extension Museum3DTank {
 
     /// 過場往前走 dt 秒。
     func pass(_ dt: Float) {
-        age = min(Self.lowering, age + dt)
+        mended = min(Self.mending, mended + dt)
         poured = min(Self.calming, poured + dt)
         if isPouring {
             let want: Float = poured > refills && poured < Self.filling ? 1 : 0
@@ -388,7 +380,7 @@ extension Museum3DTank {
 
     /// 過場全部直接到結果。停住、減少動態、低耗電都走這裡。
     public func settle() {
-        age = Self.lowering
+        mended = Self.mending
         poured = Self.calming
         slosh = 0
         isCut = false

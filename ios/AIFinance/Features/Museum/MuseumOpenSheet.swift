@@ -1,22 +1,24 @@
 import FinanceCore
 import SwiftUI
 
-/// 選到還沒開的館：下面那張卡寫還差多少、怎麼拿，夠了就在這裡開。
+/// 選到還沒開的館：下面那張卡寫要幾星、要幾張門票、現在有多少，夠了就在這裡開。
+/// 開館不收材料，看星等和門票（接手水族館，多米 2026-12-27）。
 struct MuseumOpenCard: View {
     let state: MuseumState
     let onOpen: () -> Void
 
     var body: some View {
-        if let price = MuseumRules.nextHallPrice(state) {
+        if let price = MuseumRules.nextHallPrice(state), let wanted = MuseumRules.nextHallStars(state) {
+            let stars = MuseumTakeover.stars(state)
             // 字大到放不下時上面用捲的，按鈕固定在下面，一定看得到。
             ViewThatFits(in: .vertical) {
                 VStack(spacing: Gap.group) {
-                    card(price)
-                    openButton
+                    card(price, stars: stars, wanted: wanted)
+                    openButton(price, stars: stars, wanted: wanted)
                 }
                 VStack(spacing: Gap.group) {
-                    ScrollView { card(price) }
-                    openButton
+                    ScrollView { card(price, stars: stars, wanted: wanted) }
+                    openButton(price, stars: stars, wanted: wanted)
                 }
             }
             .padding(Gap.cardPad)
@@ -24,67 +26,86 @@ struct MuseumOpenCard: View {
         }
     }
 
-    private func card(_ price: MuseumPrice) -> some View {
-        let canOpen = MuseumRules.canOpenHall(state)
+    private func card(_ price: MuseumPrice, stars: Int, wanted: Int) -> some View {
         let hall = state.halls
-        let materialsShort = max(0, price.materials - state.materials)
-        let ticketsShort = max(0, price.tickets - state.tickets)
+        let sites = MuseumParams.standard.sitesPerHall
         return VStack(alignment: .leading, spacing: Gap.group) {
             VStack(alignment: .leading, spacing: Gap.tight) {
-                Text(canOpen ? Words.MuseumHall.canOpen(hall) : Words.MuseumHall.building(hall))
+                Text(Words.Takeover.openTitle(hall))
                     .font(Typo.title3.font)
                     .foregroundStyle(Theme.primaryText)
                     .accessibilityAddTraits(.isHeader)
-                Text(Words.MuseumHall.openNote)
-                    .font(Typo.subheadline.font)
+                Text(
+                    stars >= wanted
+                        ? Words.Takeover.openReady(stars: wanted, hall: hall)
+                        : Words.Takeover.hallHint(stars: wanted, hall: hall)
+                )
+                .font(Typo.subheadline.font.monospacedDigit())
+                .foregroundStyle(Theme.primaryText)
+                .accessibilityIdentifier("museum-open-note")
+                Text(Words.Takeover.openInside(sites: sites, tickets: price.tickets))
+                    .font(Typo.subheadline.font.monospacedDigit())
                     .foregroundStyle(Theme.secondaryText)
             }
             .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: Gap.tight) {
-                MuseumGoalRow(
-                    name: Words.MuseumHall.materials, now: state.materials, need: price.materials,
-                    id: "museum-open-materials"
-                ) { MuseumMaterialIcon(nil, size: Theme.Part.hallIcon) }
-                note(materialsShort > 0 ? Words.MuseumNeeds.anyShort(materialsShort) : Words.MuseumNeeds.materialsEnough)
-            }
-            VStack(alignment: .leading, spacing: Gap.tight) {
-                MuseumGoalRow(
-                    name: Words.MuseumHall.ticket, now: state.tickets, need: price.tickets, id: "museum-open-tickets"
-                ) { MuseumTicketIcon(size: Theme.Part.hallIcon) }
-                note(ticketsShort > 0 ? Words.MuseumNeeds.ticketsShort(ticketsShort) : Words.MuseumNeeds.ticketsEnough)
-            }
-            // 哪一種材料都收，按之前先看得到會扣哪幾種。
-            if canOpen {
-                MuseumPayLine(
-                    plan: MuseumRules.payment(price.materials, of: nil, from: state), tickets: price.tickets
-                )
-            }
+            starsRow(stars, wanted: wanted)
+            MuseumGoalRow(
+                figure: Words.Takeover.openTicketsNow(state.tickets, price.tickets),
+                spoken: Words.Takeover.openTicketsSpoken(state.tickets, price.tickets),
+                now: state.tickets, need: price.tickets, id: "museum-open-tickets"
+            ) { MuseumTicketIcon(size: Theme.Part.hallIcon) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var openButton: some View {
-        Button(action: onOpen) {
-            MuseumMainLabel(title: Words.MuseumHall.open(state.halls))
+    /// 「現在 3 星，要 4 星」。到了前面打勾。
+    private func starsRow(_ stars: Int, wanted: Int) -> some View {
+        HStack(alignment: .center, spacing: Gap.group) {
+            Image(systemName: stars >= wanted ? "checkmark.circle.fill" : "star.fill")
+                .resizable()
+                .scaledToFit()
+                .frame(width: Theme.Part.hallIcon, height: Theme.Part.hallIcon)
+                .foregroundStyle(stars >= wanted ? Theme.income : Theme.accent)
+                .accessibilityHidden(true)
+            Text(Words.Takeover.openStarsNow(stars, wanted))
+                .font(Typo.subheadline.font.monospacedDigit())
+                .foregroundStyle(Theme.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(Words.Takeover.openStars)，\(Words.Takeover.openStarsNow(stars, wanted))")
+        .accessibilityIdentifier("museum-open-stars")
+    }
+
+    /// 按鈕上寫現在卡在哪：星等不夠、門票還差幾張，都夠了寫開館要幾張。
+    private func openButton(_ price: MuseumPrice, stars: Int, wanted: Int) -> some View {
+        let short = max(0, price.tickets - state.tickets)
+        let title: String
+        if stars < wanted {
+            title = Words.Takeover.openNeedsStars(wanted)
+        } else if short > 0 {
+            title = Words.Takeover.ticketsShort(short)
+        } else {
+            title = Words.Takeover.openButton(price.tickets)
+        }
+        return Button(action: onOpen) {
+            MuseumMainLabel(title: title)
         }
         .buttonStyle(.press)
         .disabled(!MuseumRules.canOpenHall(state))
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityIdentifier("museum-open")
     }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(Typo.footnote.font.monospacedDigit())
-            .foregroundStyle(Theme.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
-    }
 }
 
 /// 一條進度：圖示、現在有多少、要多少。
 private struct MuseumGoalRow<Icon: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
-    let name: String
+    /// 「1,300 / 1,000」
+    let figure: String
+    /// 讀螢幕念的整句。
+    let spoken: String
     let now: Int
     let need: Int
     let id: String
@@ -98,7 +119,7 @@ private struct MuseumGoalRow<Icon: View>: View {
                 VStack(alignment: .leading, spacing: Gap.tight) {
                     HStack(spacing: Gap.item) {
                         icon
-                        figure
+                        figureText
                     }
                     bar
                 }
@@ -106,17 +127,17 @@ private struct MuseumGoalRow<Icon: View>: View {
                 HStack(spacing: Gap.group) {
                     icon
                     bar
-                    figure
+                    figureText
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Words.MuseumHall.spokenProgress(name, now, need))
+        .accessibilityLabel(spoken)
         .accessibilityIdentifier(id)
     }
 
-    private var figure: some View {
-        Text(Words.MuseumHall.progress(now, need))
+    private var figureText: some View {
+        Text(figure)
             .font(Typo.subheadline.font.monospacedDigit())
             .foregroundStyle(Theme.primaryText)
             .lineLimit(1)

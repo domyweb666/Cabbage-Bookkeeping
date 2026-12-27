@@ -1,6 +1,7 @@
 import FinanceCore
 
-// 館、收門票、蓋缸、缸內、開新館、看魚的字。照草稿 design/aquarium/museum-app/app.js。
+// 館、收門票、修缸、缸內、開新館、看魚的字。照草稿 design/aquarium/museum-app/app.js，
+// 修缸和稱號照試玩版 design/takeover-proto-1227（2026-12-27 接手水族館）。
 // 材料、缸、館、魚、客人的名字在 Words.Museum。數字一律從規則來，這裡不寫死。
 
 extension Words {
@@ -16,14 +17,16 @@ extension Words {
         // MARK: 缸位上的標籤
 
         static let popularity = "人氣"
-        static let buildHere = "蓋一缸"
-        static let emptySite = "空位"
+        /// 修得起的缸位寫「修缸」，還修不起的寫「壞掉的缸」。
+        static let buildHere = "修缸"
+        static let emptySite = "壞掉的缸"
+        static let brokenNote = "裂了，水也漏光了"
         static let swapHere = "跟這缸對調"
         static let moveHere = "搬到這裡"
         static let moving = "這一缸"
         static let star = "招牌"
 
-        /// 「+10%」「−20%」。
+        /// 「+25%」。
         static func percent(_ value: Int) -> String { value < 0 ? "−\(-value)%" : "+\(value)%" }
         static func plus(_ count: Int) -> String { "+\(Money.grouped(count))" }
 
@@ -33,13 +36,9 @@ extension Words {
         }
 
         static func spokenPopularity(_ count: Int) -> String { "人氣 \(count)" }
-        static func spokenNeighbor(_ percent: Int) -> String {
-            percent < 0 ? "隔壁的缸讓人氣少 \(-percent)%" : "隔壁的缸讓人氣多 \(percent)%"
-        }
-
         static let spokenStar = "今天的招牌"
-        static let spokenCanBuild = "空的，可以蓋一缸"
-        static let spokenVoid = "空的，材料或門票還不夠"
+        static var spokenCanBuild: String { "\(emptySite)，可以修了" }
+        static var spokenVoid: String { "\(emptySite)，\(brokenNote)" }
 
         // MARK: 下面的卡片
 
@@ -77,8 +76,8 @@ extension Words {
         // MARK: 開新館
 
         static func canOpen(_ hall: Int) -> String { "\(Museum.hall(hall))可以開了" }
-        static func building(_ hall: Int) -> String { "\(Museum.hall(hall))還在蓋" }
-        static var openNote: String { "開了多 \(MuseumParams.standard.sitesPerHall) 個缸位。材料哪一種都行。" }
+        static func building(_ hall: Int) -> String { "\(Museum.hall(hall))還不能開" }
+        static var openNote: String { "裡面有 \(MuseumParams.standard.sitesPerHall) 個\(emptySite)等你修。" }
         static func open(_ hall: Int) -> String { "開\(Museum.hall(hall))" }
         static func opened(_ hall: Int) -> String { "\(Museum.hall(hall))開了" }
         static let materials = "材料"
@@ -87,18 +86,45 @@ extension Words {
             "\(name)，現在 \(Money.grouped(now))，要 \(Money.grouped(need))"
         }
 
-        // MARK: 蓋缸
+        // MARK: 修缸（程式裡還是叫 build）
 
-        static let buildTitle = "蓋哪一種缸？"
+        static let buildTitle = "修缸"
+        static let buildNote = "要修成哪一種？"
         static func price(_ price: MuseumPrice) -> String {
             "\(price.materials) 份材料、\(Money.grouped(price.tickets)) 張門票"
         }
 
-        static func eachTank(_ price: MuseumPrice) -> String { "一缸 " + Self.price(price) }
-        static func popularityChange(_ percent: Int) -> String { "人氣 " + Self.percent(percent) }
-        static let buildHint = "隔壁放不同種的缸，人氣會加；放同一種會少。"
-        static func built(_ kind: MuseumKind) -> String { "\(Museum.tank(kind))蓋好了" }
-        static func spokenBuild(_ kind: MuseumKind) -> String { "蓋\(Museum.tank(kind))" }
+        /// 「要修成哪一種？修一個要 6 份材料，加 10 張門票。」
+        static func eachTank(_ price: MuseumPrice) -> String {
+            "\(buildNote)修一個要 \(price.materials) 份材料，加 \(Money.grouped(price.tickets)) 張門票。"
+        }
+
+        /// 清單上每一種旁邊：「現在有 2 個」。
+        static func tankCount(_ count: Int) -> String { "現在有 \(count) 個" }
+        static func built(_ kind: MuseumKind) -> String { "修好了，是\(Museum.tank(kind))。放幾條魚進去吧" }
+        static func spokenBuild(_ kind: MuseumKind) -> String { "修成\(Museum.tank(kind))" }
+
+        // MARK: 稱號
+
+        /// 「海藻林專門館」，外面不帶引號。
+        static func specName(_ kind: MuseumKind) -> String { "\(Museum.tank(kind))專門館" }
+
+        /// 「同一種缸有 3 個，館就有稱號，門票會多賣。」幾個從規則來。
+        static var specHint: String {
+            let least = MuseumParams.standard.spec.map(\.tanks).min() ?? 0
+            return "同一種缸有 \(least) 個，館就有稱號，門票會多賣。"
+        }
+
+        /// 稱號現在怎麼樣，一句話。一個缸都沒有就不說。
+        static func specNow(_ spec: MuseumSpec) -> String? {
+            let tank = Museum.tank(spec.kind)
+            if spec.hasTitle {
+                let more = spec.moreForNext.map { "\(tank)再多 \($0) 個，門票賣更多。" } ?? ""
+                return "現在是「\(specName(spec.kind))」。" + more
+            }
+            guard spec.count > 0, let more = spec.moreForNext else { return nil }
+            return "還沒有稱號。\(tank)再多 \(more) 個就有。"
+        }
 
         // MARK: 缸內
 

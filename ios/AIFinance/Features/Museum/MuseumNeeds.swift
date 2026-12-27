@@ -1,8 +1,9 @@
 import FinanceCore
 import SwiftUI
 
-// 蓋缸和變大共用的一塊：這次付什麼、還差什麼、去哪裡拿、要不要拿別的補。
-// 自選材料要玩家自己選才補（多米 2026-12-25）：平常只算同一種材料，按了「用自選材料補」才算別的。
+// 修缸和變大共用的一塊：這次付什麼、還差什麼、去哪裡拿、要不要拿自選材料補。
+// 自選材料要玩家自己選才補（多米 2026-12-25）：平常只算同一種材料，按了「用自選材料補」才算自選的。
+// 別種材料不會自動拿去換（2026-12-27）：要換到資源列的「換材料」自己換（MuseumSwapSheet）。
 
 extension Theme.Part {
     /// 選到的那張卡外面那一圈。
@@ -18,7 +19,7 @@ struct MuseumBill {
     /// 手上的 kind 有幾份。
     let held: Int
     let ticketsShort: Int
-    /// 同一種不夠，拿自選材料或別種補得起。補了還是不夠、或門票不夠時是 nil。
+    /// 同一種不夠，拿自選材料補得起。補了還是不夠、或門票不夠時是 nil。
     let offer: MuseumPayment?
 
     init(_ price: MuseumPrice, of kind: MuseumKind, state: MuseumState) {
@@ -33,7 +34,7 @@ struct MuseumBill {
         offer = own.short > 0 && filled.short == 0 && ticketsShort == 0 ? filled : nil
     }
 
-    /// 玩家選了要補，而且真的要補才蓋得起。
+    /// 玩家選了要補，而且真的要補才付得起。
     func usesFill(_ isChosen: Bool) -> Bool { isChosen && offer != nil }
 
     /// 照現在選的付得起就是會怎麼扣，付不起是 nil。

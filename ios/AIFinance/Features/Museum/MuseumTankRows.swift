@@ -209,7 +209,7 @@ struct MuseumShelfRow: View {
 struct MuseumUpgradeRow: View {
     let tank: MuseumTank
     let bill: MuseumBill
-    /// 要不要用自選材料和別種材料補。
+    /// 要不要用自選材料補。
     let onUpgrade: (Bool) -> Void
 
     @State private var fills = false

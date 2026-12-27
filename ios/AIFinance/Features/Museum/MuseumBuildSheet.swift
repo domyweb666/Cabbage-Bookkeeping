@@ -1,12 +1,13 @@
 import FinanceCore
 import SwiftUI
 
-/// 蓋缸：四種缸一種一張卡，先選一種，下面一顆金黃的蓋。
-/// 選到的那張攤開寫這次付什麼；材料不夠就寫還差幾份、記哪一類的帳會拿到，補得起時多一顆自己按的「用自選材料補」。
+/// 修缸（程式裡還是叫 build）：壞掉的缸要修成哪一種。四種缸一種一張卡，先選一種，下面一顆金黃的修。
+/// 每一種寫現在有幾個；選到的那張攤開寫這次付什麼；材料不夠就寫還差幾份、記哪一類的帳會拿到，
+/// 補得起時多一顆自己按的「用自選材料補」。最下面一句稱號的提示。
 struct MuseumBuildSheet: View {
     let state: MuseumState
     let site: Int
-    /// 第二個是要不要用自選材料和別種材料補。
+    /// 第二個是要不要用自選材料補。
     let onBuild: (MuseumKind, Bool) -> Void
     let onClose: () -> Void
 
@@ -50,16 +51,18 @@ struct MuseumBuildSheet: View {
             ForEach(MuseumKind.allCases, id: \.self) { kind in
                 MuseumBuildRow(
                     bill: MuseumBill(price, of: kind, state: state),
-                    // 隔壁缸不再互相加減（接手水族館）。稱號的提示由畫面那一包接。
-                    percent: 0,
+                    count: MuseumIncome.tankCount(of: kind, state: state),
                     isPicked: kind == picked, fills: $fills
                 ) { pick(kind) }
             }
             VStack(alignment: .leading, spacing: Gap.tight) {
-                Text(Words.MuseumHall.buildHint)
+                Text(Words.MuseumHall.specHint)
+                if let now = Words.MuseumHall.specNow(MuseumIncome.spec(state)) {
+                    Text(now).accessibilityIdentifier("museum-build-spec")
+                }
                 Text(Words.MuseumNeeds.fillHint)
             }
-            .font(Typo.footnote.font)
+            .font(Typo.footnote.font.monospacedDigit())
             .foregroundStyle(Theme.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Gap.tight)
@@ -78,11 +81,11 @@ struct MuseumBuildSheet: View {
     }
 }
 
-/// 一種缸。沒選到的只寫一句：夠不夠、還差幾份。
+/// 一種缸：名字、現在有幾個。沒選到的只寫一句：夠不夠、還差幾份。
 private struct MuseumBuildRow: View {
     let bill: MuseumBill
-    /// 隔壁讓人氣加減百分之幾。
-    let percent: Int
+    /// 全館現在有幾個這一種的缸。
+    let count: Int
     let isPicked: Bool
     @Binding var fills: Bool
     let onPick: () -> Void
@@ -99,9 +102,7 @@ private struct MuseumBuildRow: View {
                     MuseumTankImage(bill.kind, size: Theme.Part.hallTank)
                         .clipShape(.rect(cornerRadius: Theme.Part.hallTankRadius))
                 } badge: {
-                    if percent != 0 {
-                        MuseumTag(Words.MuseumHall.popularityChange(percent), percent < 0 ? .warn : .good)
-                    }
+                    MuseumTag(Words.MuseumHall.tankCount(count), .plain)
                 } trailing: {
                     MuseumPickMark(isOn: isPicked)
                 }
@@ -121,9 +122,7 @@ private struct MuseumBuildRow: View {
     }
 
     private var spoken: String {
-        var parts = [Words.Museum.tank(bill.kind), line]
-        if percent != 0 { parts.append(Words.MuseumHall.spokenNeighbor(percent)) }
-        return parts.joined(separator: "，")
+        [Words.Museum.tank(bill.kind), Words.MuseumHall.tankCount(count), line].joined(separator: "，")
     }
 }
 

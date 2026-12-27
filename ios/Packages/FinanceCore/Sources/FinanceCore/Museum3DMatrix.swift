@@ -95,6 +95,8 @@ public struct Museum3DItem: Sendable {
     public var inTank = false
     /// 高過這裡（世界座標）的先不畫：注水時造景跟著水面露出來。nil 是整個都畫。
     public var cut: Float?
+    /// 多破舊，0…1。壞掉的缸是 1，修到一半的在中間，其他都是 0。框和缸底照這個變灰，玻璃照這個畫裂痕。
+    public var worn: Float = 0
 
     init(_ part: Museum3DModel.Part, at place: Museum3DMatrix) {
         self.part = part
@@ -133,7 +135,7 @@ func museum3DSmooth(_ k: Float) -> Float {
     return k * k * (3 - 2 * k)
 }
 
-/// 一個缸位的位置和大小（世界座標）。沒蓋的是地上那塊藍圖。
+/// 一個缸位的位置和大小（世界座標）。還沒修的是一個壞掉的小缸，一樣點得到。
 public struct Museum3DSpot: Equatable, Sendable {
     public let x: Float
     public let z: Float
@@ -166,7 +168,7 @@ public enum Museum3DPlan {
         return Museum3DSpot(
             x: Float((column < 3 ? column : 5 - column) - 1) * 4.75 - 0.75,
             z: z(ofHall: site / perHall) + (column < 3 ? -3.75 : 3.75),
-            w: size.x, d: size.z, h: tank == nil ? 0.1 : size.y, hasTank: tank != nil, isBack: column < 3
+            w: size.x, d: size.z, h: size.y, hasTank: tank != nil, isBack: column < 3
         )
     }
 

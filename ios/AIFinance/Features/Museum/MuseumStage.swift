@@ -127,7 +127,6 @@ struct MuseumStage: View {
     let spots: [MuseumSpot]
     let aim: MuseumAim
     let tags: [MuseumSiteTag]
-    let links: [MuseumLinkTag]
     let burst: MuseumBurst?
     let isMoving: Bool
     /// 點到立體的館：哪個缸位，nil 是空地。
@@ -189,13 +188,6 @@ struct MuseumStage: View {
 
     private var labels: some View {
         MuseumPinned {
-            ForEach(isCrowded ? [] : links) { link in
-                MuseumLinkPill(percent: link.percent)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .layoutValue(key: MuseumPinnedPoint.self, value: linkPoint(link.id))
-                    .layoutValue(key: MuseumPinnedInside.self, value: false)
-            }
             ForEach(tags) { tag in
                 Button {
                     onTag(tag.id)
@@ -219,18 +211,6 @@ struct MuseumStage: View {
         let point: SIMD3<Float> = spot.hasTank
             ? SIMD3(spot.x + spot.w * 0.22, 0, spot.z + spot.d / 2)
             : SIMD3(spot.x, 0.05, spot.z)
-        return camera.place(point, in: aim.size)
-    }
-
-    private func linkPoint(_ site: Int) -> CGPoint {
-        guard spots.indices.contains(site + 1) else { return .zero }
-        let spot = spots[site]
-        let next = spots[site + 1]
-        // 第三缸和第四缸中間隔著走道，寫在旁邊的地上；其他的寫在兩缸中間的上面。
-        let turns = site % MuseumParams.standard.sitesPerHall == 2
-        let point: SIMD3<Float> = turns
-            ? SIMD3(spot.x + 1.9, 0.1, (spot.z + next.z) / 2)
-            : SIMD3((spot.x + next.x) / 2, 1.95, spot.z)
         return camera.place(point, in: aim.size)
     }
 
@@ -425,11 +405,6 @@ private struct MuseumPinnedPoint: LayoutValueKey {
     static let defaultValue = CGPoint.zero
 }
 
-/// 靠近畫面邊時要不要推進來。
-private struct MuseumPinnedInside: LayoutValueKey {
-    static let defaultValue = true
-}
-
 private struct MuseumPinned: Layout {
     private static let margin: CGFloat = 8
     static let reach: CGFloat = 40
@@ -446,7 +421,7 @@ private struct MuseumPinned: Layout {
             var point = view[MuseumPinnedPoint.self]
             let size = view.sizeThatFits(.unspecified)
             let half = size.width / 2 + Self.margin
-            if view[MuseumPinnedInside.self], point.x > -Self.reach, point.x < bounds.width + Self.reach {
+            if point.x > -Self.reach, point.x < bounds.width + Self.reach {
                 point.x = max(half, min(bounds.width - half, point.x))
             }
             point.y = max(top + size.height / 2, point.y)

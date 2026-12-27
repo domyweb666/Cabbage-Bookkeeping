@@ -1,6 +1,6 @@
 import XCTest
 
-/// 新介面收尾（2026-12-25）：深色和字放大（accessibility3）。截圖 680 到 692。
+/// 新介面收尾（2026-12-25）：深色和字放大（accessibility3）。截圖 680 到 696。
 /// 深色的今天卡、帳本、記一筆在 618、637、659，這裡補沒拍到的，和要量位置的。
 final class MuseumFinishTests: MuseumUITestCase {
     private let dark = ["-forceDark"]
@@ -30,11 +30,14 @@ final class MuseumFinishTests: MuseumUITestCase {
     }
 
     func testDarkSheets() {
-        launch("start", extra: dark)
+        launch("start", extra: dark, pastIntro: true)
         shot("683-深色-第一次打開")
-        openSite(site("空的"), "museum-build-go")
-        shot("684-深色-蓋缸")
+        openSite(brokenSite(), "museum-build-go")
+        shot("684-深色-修缸")
         tapAway("museum-build-close")
+        openSwap()
+        shot("695-深色-換材料")
+        tapAway("museum-swap-close")
         openEntry()
         pickCategory("購物")
         shot("685-深色-記一筆-捲到貝殼")
@@ -44,7 +47,7 @@ final class MuseumFinishTests: MuseumUITestCase {
 
     /// 資源列兩排、三格在第二排、主按鈕和分頁列都按得到。
     func testLargeMuseum() {
-        launch("start", extra: large)
+        launch("start", extra: large, pastIntro: true)
         XCTAssertGreaterThanOrEqual(
             any("museum-mat-fun").frame.minY, any("museum-tickets").frame.maxY, "資源列要分兩排"
         )
@@ -69,7 +72,7 @@ final class MuseumFinishTests: MuseumUITestCase {
 
     /// 一排四個或更少；「這筆拿…」折成兩行以上。
     func testLargeEntry() {
-        launch("start", extra: large)
+        launch("start", extra: large, pastIntro: true)
         openEntry()
         let cells = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "category_"))
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: patience))
@@ -80,17 +83,21 @@ final class MuseumFinishTests: MuseumUITestCase {
 
         // 點之前系統會自己捲到看得到。
         app.buttons["category_飲食"].tap()
-        XCTAssertTrue(wait("museum-entry-gain", contains: "蓋缸的材料"))
+        XCTAssertTrue(wait("museum-entry-gain", contains: "修缸的材料"))
         XCTAssertGreaterThan(any("museum-entry-gain").frame.height, 44, "兩句各自一行")
         XCTAssertTrue(app.buttons["key_1"].isHittable, "數字鍵盤還按得到")
         shot("689-大字-記一筆-選好了")
     }
 
     func testLargeSheets() {
-        launch("start", extra: large)
-        openSite(site("空的"), "museum-build-go")
-        shot("690-大字-蓋缸")
+        launch("start", extra: large, pastIntro: true)
+        openSite(brokenSite(), "museum-build-go")
+        shot("690-大字-修缸")
         tapAway("museum-build-close")
+        openSwap()
+        XCTAssertTrue(any("museum-swap-done").isHittable, "字放大，下面那顆還是按得到")
+        shot("696-大字-換材料")
+        tapAway("museum-swap-close")
         tap("museum-dex", opens: "museum-dex-total")
         shot("691-大字-收藏")
     }

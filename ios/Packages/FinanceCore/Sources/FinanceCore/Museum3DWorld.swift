@@ -17,21 +17,36 @@ public final class Museum3DWorld {
     private var time: Float = 0
     /// 上一次的缸，拿來認誰搬去哪裡。
     private var sites: [MuseumTank?] = []
-    /// 這一次新蓋、升級的缸位，客人會轉頭看。
+    /// 這一次剛修好、升級的缸位，客人會轉頭看。
     private var pouring: [Int] = []
+    /// 壞掉的缸，靠牆那排和前面那排各一份，每個還沒修的缸位擺一個。
+    private let wrecks: [Bool: [Museum3DItem]]
+    /// 館的明暗：欠款還了幾期，還一期就亮一階。
+    private var fade = Museum3DGlow.Fade()
 
     /// 搬家時提多高：要過得了最高的缸。兩缸對調時另一缸再高一個缸，才不會撞在一起。
     private static let carried: Float = 2.5
     private static let carriedOver: Float = 4.9
+    /// 搬走的缸離原來的缸位多近、提不到多高，都算還沒離開。
+    private static let close: Float = 0.1
+    private static let cleared: Float = 1.9
 
     public init(_ model: Museum3DModel) {
         self.model = model
+        wrecks = [
+            true: Museum3DTank.wreck(isBack: true, model: model),
+            false: Museum3DTank.wreck(isBack: false, model: model),
+        ]
     }
+
+    /// 館現在多亮。還款那一下會慢慢亮上去，要一直 step 才會動。
+    public var glow: Museum3DGlow { fade.glow }
 
     /// 換成這個進度。本來就在的缸和魚都接著用，只有變的地方會動；點擊用的 spots 馬上是新的。
     /// grows：要不要演過場。停住的時候給 false，直接是結果。
     public func show(_ state: MuseumState, guest: MuseumGuest, grows: Bool) {
         let moves = grows && !tanks.isEmpty
+        fade.head(to: Museum3DGlow(paid: state.paid, count: MuseumParams.standard.debt.count), moves: moves)
         place(state, moves: moves)
         star = tanks.indices.contains(state.star) && tanks[state.star] != nil ? state.star : nil
 
@@ -114,6 +129,7 @@ public final class Museum3DWorld {
 
     /// 停住：演到一半的直接到結果。
     public func settle() {
+        fade.settle()
         tanks.forEach { $0?.settle() }
         for hall in crowds.indices { crowds[hall].settle() }
     }
@@ -122,6 +138,7 @@ public final class Museum3DWorld {
     public func step(_ dt: Float, halls: ClosedRange<Int>) {
         let dt = min(0.05, max(0, dt))
         time += dt
+        fade.step(dt)
         for (site, tank) in tanks.enumerated() {
             // 搬去別館的，兩邊都看得到它在路上，所以不管在哪一館都要走。
             guard let tank, tank.isTravelling || halls.contains(site / Museum3DPlan.perHall) else { continue }
@@ -159,11 +176,13 @@ public final class Museum3DWorld {
             let isSeen = halls.contains(site / Museum3DPlan.perHall)
             let at = SIMD3<Float>(spot.x, 0.02, spot.z)
             if let tank = tanks[site] {
-                // 空缸還在半空中，地上的藍圖先留著。
-                if isSeen, tank.isLowering { put("plot", .move(at)) }
                 if isSeen || tank.isTravelling { frame.items += tank.items(at: .move(at + tank.offset)) }
-            } else if isSeen {
-                put("plot", .move(at))
+            } else if isSeen, !isLeaving(site) {
+                let place = Museum3DMatrix.move(at)
+                for var item in wrecks[spot.isBack] ?? [] {
+                    item.place = place * item.place
+                    frame.items.append(item)
+                }
             }
         }
         if let star, halls.contains(star / Museum3DPlan.perHall), let tank = tanks[star] {
@@ -178,6 +197,19 @@ public final class Museum3DWorld {
             frame.items += people
         }
         return frame
+    }
+
+    /// 這個缸位的缸剛被提起來要搬走，還沒離開。這時候先不擺壞掉的缸，兩個疊在同一個地方會閃。
+    private func isLeaving(_ site: Int) -> Bool {
+        let spot = spots[site]
+        for (other, tank) in tanks.enumerated() {
+            guard let tank, tank.isTravelling else { continue }
+            let offset = tank.offset
+            let x: Float = spots[other].x + offset.x - spot.x
+            let z: Float = spots[other].z + offset.z - spot.z
+            if abs(x) < Self.close, abs(z) < Self.close, offset.y < Self.cleared { return true }
+        }
+        return false
     }
 
     /// 碼頭邊的沉船，會晃。

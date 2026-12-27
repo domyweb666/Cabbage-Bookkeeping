@@ -12,6 +12,11 @@ extension MuseumView {
         #endif
     }()
 
+    /// 畫面測試的示範資料（-museumDemo）不出信和舊玩家的說明，免得每一條測試都要先按掉；要測的帶 -museumIntro。
+    static let showsIntro: Bool = {
+        AppConfig.current.museumDemo == nil || ProcessInfo.processInfo.arguments.contains("-museumIntro")
+    }()
+
     /// 退到背景、推了收藏時不用一直畫。
     var isMoving: Bool { !Self.isStill && !reduceMotion && scenePhase == .active && !showsDex }
 
@@ -34,6 +39,8 @@ extension MuseumView {
     /// 第一次進來停在招牌缸那一館。從收藏回來時不動。
     func enter() {
         model.tickMuseum()
+        // 星等跟慶祝過的對齊。升星都是在這一頁按出來的，當下就說過了，這裡不用再說。
+        model.noteMuseumStars()
         guard !hasOpened else { return }
         hasOpened = true
         hall = min(model.museum.halls - 1, MuseumRules.hall(ofSite: model.museum.star))
@@ -42,6 +49,40 @@ extension MuseumView {
     /// 讀螢幕的「返回」手勢：退掉搬家。館是分頁，沒有上一頁。
     func leave() {
         mode = nil
+    }
+
+    // MARK: 信、星等
+
+    /// 等自動彈出的記一筆和別的視窗都收了才出來。
+    func offerIntro() async {
+        guard wantsIntro, intro == nil else { return }
+        repeat {
+            try? await Task.sleep(for: Motion.hallIntroPoll)
+            if Task.isCancelled { return }
+        } while MuseumScreens.hasPresented
+        guard wantsIntro, intro == nil, let kind = MuseumTakeover.intro(model.museum) else { return }
+        mode = nil
+        intro = MuseumIntroCard(kind, state: model.museum)
+    }
+
+    /// 按了「我來接手」或「知道了」。
+    func acceptIntro(_ card: MuseumIntroCard) {
+        if model.markMuseumIntroSeen(), card.kind == .letter {
+            Haptics.museumOpened()
+            say(Words.Takeover.letterSaid)
+        }
+        intro = nil
+    }
+
+    /// 舊玩家的說明往下滑掉也算看過。
+    func introClosed() {
+        model.markMuseumIntroSeen()
+    }
+
+    func openStars() {
+        Haptics.selected()
+        mode = nil
+        afterPanel { showsStars = true }
     }
 
     // MARK: 選
@@ -172,17 +213,23 @@ extension MuseumView {
             fail()
             return
         }
-        let total = each.reduce(0, +)
+        let after = model.museum
+        // 稱號和裝修多賣的不在每一缸的清單裡，從門票多了幾張算回來。
+        let extra = max(0, after.tickets - before.tickets - each.reduce(0, +))
+        let total = each.reduce(0, +) + extra
         collected += total
         Haptics.museumCollected()
-        AccessibilityNotification.Announcement(Words.MuseumHall.collected(total)).post()
+        if extra > 0 {
+            sayExtra(total, extra: extra, state: after)
+        } else {
+            AccessibilityNotification.Announcement(Words.MuseumHall.collected(total)).post()
+        }
         guard !reduceMotion, !MuseumScreens.isStill else { return }
         serial += 1
         let id = serial
         let star = before.star
         let usual = MuseumIncome.score(at: star, state: before)?.popularity ?? 0
         let isDouble = each.indices.contains(star) && each[star] > usual
-        let after = model.museum
         let next = MuseumBurst(
             id: id, each: each, star: isDouble ? star : nil, balance: after.tickets,
             // 畫不出立體的館就沒有票在飛，數字一次加上去。
@@ -196,13 +243,35 @@ extension MuseumView {
         }
     }
 
+    /// 收到的門票裡有稱號、裝修多賣的：說一句各多幾張。兩種照現在的比例分，加起來一定是 extra。
+    private func sayExtra(_ total: Int, extra: Int, state: MuseumState) {
+        let share = MuseumIncome.popularity(state)
+        let both = share.specExtra + share.refitExtra
+        let spec = both > 0 ? extra * share.specExtra / both : 0
+        say(Words.Takeover.collected(total, kind: share.spec.kind, spec: spec, refit: both > 0 ? extra - spec : 0))
+    }
+
+    /// 還一期欠款，館外觀亮一塊。
+    func payDebt() {
+        guard let piece = model.payMuseumDebt() else { return fail() }
+        Haptics.museumBuilt()
+        tell(Words.Takeover.paid(piece))
+    }
+
+    /// 做一項裝修。
+    func refit(_ refit: MuseumRefit) {
+        guard model.refitMuseum(refit) else { return fail() }
+        Haptics.museumPlaced()
+        tell(Words.Takeover.refitSaid(refit))
+    }
+
     /// fills 是玩家自己選了用自選材料、別種材料補。沒選就只扣同一種。
     func build(_ kind: MuseumKind, at site: Int, fills: Bool) {
         guard model.updateMuseum({ MuseumRules.build(kind, at: site, state: &$0, fills: fills) }) else {
             return fail()
         }
         Haptics.museumBuilt()
-        say(Words.MuseumHall.built(kind))
+        tell(Words.MuseumHall.built(kind))
         panel = .tank(site)
     }
 
@@ -221,7 +290,7 @@ extension MuseumView {
             return fail()
         }
         Haptics.museumPlaced()
-        say(Words.MuseumHall.added(Words.Museum.fish(fish.id)))
+        tell(Words.MuseumHall.added(Words.Museum.fish(fish.id)))
     }
 
     func take(_ index: Int, from site: Int) {
@@ -262,7 +331,7 @@ extension MuseumView {
         let next = model.museum.halls
         guard model.updateMuseum({ MuseumRules.openHall(&$0) }) else { return fail() }
         Haptics.museumOpened()
-        say(Words.MuseumHall.opened(next))
+        say(Words.Takeover.hallOpened(next))
         guard !reduceMotion else { return }
         withAnimation(Motion.hallVeilIn) { isVeiled = true }
         Task { @MainActor in
@@ -276,6 +345,14 @@ extension MuseumView {
     func fail() {
         Haptics.failed()
         say(Words.MuseumHall.saveFailed)
+    }
+
+    /// 做完會讓星等變的事（修缸、放魚、還款、裝修）之後說一句。剛好升星就接在後面一起說。
+    func tell(_ text: String) {
+        guard let level = model.noteMuseumStars() else { return say(text) }
+        let state = model.museum
+        let opens = MuseumRules.nextHallStars(state) == level
+        say(text + "　" + (opens ? Words.Takeover.starsUpOpens(level, hall: state.halls) : Words.Takeover.starsUp(level)))
     }
 
     func say(_ text: String) {

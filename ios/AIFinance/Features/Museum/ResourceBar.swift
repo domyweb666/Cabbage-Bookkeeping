@@ -5,6 +5,7 @@ import UIKit
 // 全 app 同一條資源列：門票、海藻、礁石、珊瑚、貝殼、自選材料，順序固定。館和帳本的最上面都是它。
 // 記完一筆、視窗收了，剛拿到的材料先在畫面中間冒出來，再一個接一個走弧線飛進對應那一格：時間在 ResourceBar 算，
 // 圖示畫在最外層（MuseumDropLayer，掛在 smallFishHost），才不會被帳本的清單蓋到。
+// 點材料那幾格打開「換材料」（MuseumSwapSheet，2026-12-27）：視窗由這一條自己管，館和帳本都不用接。
 
 struct ResourceBar: View {
     @Environment(LedgerModel.self) private var model
@@ -28,6 +29,8 @@ struct ResourceBar: View {
     @State private var landing: Int?
     @State private var landedHits = 0
     @State private var ticketBumps = 0
+    /// 「換材料」的視窗開著。
+    @State private var showsSwap = false
 
     /// 四種材料，最後一個 nil 是自選。
     private static let kinds: [MuseumKind?] = MuseumKind.allCases.map { Optional($0) } + [nil]
@@ -52,6 +55,19 @@ struct ResourceBar: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .task(id: gainToast) { await dropGains() }
         .task(id: burst?.id) { await landTickets() }
+        .sheet(isPresented: $showsSwap) {
+            MuseumSwapSheet { showsSwap = false }
+                .presentationDetents([.fraction(Theme.Part.swapSheetShare), .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.background)
+        }
+    }
+
+    /// 館下面升起來的視窗開著時，上面這一條還點得到；一次只開一個視窗，那時候先不開。
+    private func openSwap() {
+        guard !MuseumScreens.hasPresented else { return }
+        Haptics.selected()
+        showsSwap = true
     }
 
     private var oneRow: some View {
@@ -110,31 +126,43 @@ struct ResourceBar: View {
         let held = kind.map { state.mats[$0] } ?? state.free
         let coming = arriving.reduce(0) { $0 + ($1 == kind ? 1 : 0) }
         let count = max(0, held - coming)
-        return HStack(spacing: Gap.tight) {
-            MuseumMaterialIcon(kind, size: Theme.Part.hallIcon)
-                .opacity(count == 0 ? Theme.Part.resourceEmpty : 1)
-                .onGeometryChange(for: CGPoint.self) { proxy in
-                    let frame = proxy.frame(in: .global)
-                    return CGPoint(x: frame.midX, y: frame.midY)
-                } action: { point in
-                    MuseumDrop.shared.targets[kind] = point
+        // 五格都是同一顆按鈕的樣子：點哪一格都打開換材料。格子之間只隔一點點，點擊範圍往外多算一圈，連成一整條。
+        return Button(action: openSwap) {
+            HStack(spacing: Gap.tight) {
+                MuseumMaterialIcon(kind, size: Theme.Part.hallIcon)
+                    .opacity(count == 0 ? Theme.Part.resourceEmpty : 1)
+                    .onGeometryChange(for: CGPoint.self) { proxy in
+                        let frame = proxy.frame(in: .global)
+                        return CGPoint(x: frame.midX, y: frame.midY)
+                    } action: { point in
+                        MuseumDrop.shared.targets[kind] = point
+                    }
+                Text(Money.grouped(count))
+                    .font(Typo.headline.font.weight(count == 0 ? .medium : .semibold).monospacedDigit())
+                    .foregroundStyle(count == 0 ? Theme.secondaryText : Theme.primaryText)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .contentTransition(reduceMotion ? .opacity : .identity)
+                // 最後一格（自選材料）後面一個小記號：這一條可以換。
+                if kind == nil {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(Typo.caption.font.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
                 }
-            Text(Money.grouped(count))
-                .font(Typo.headline.font.weight(count == 0 ? .medium : .semibold).monospacedDigit())
-                .foregroundStyle(count == 0 ? Theme.secondaryText : Theme.primaryText)
-                .lineLimit(1)
-                .fixedSize()
-                .contentTransition(reduceMotion ? .opacity : .identity)
+            }
+            .frame(minHeight: Metric.buttonCompact)
+            .contentShape(Rectangle().inset(by: -Gap.tight))
         }
-        .frame(minHeight: Metric.buttonCompact)
+        .buttonStyle(.row)
         .phaseAnimator([false, true], trigger: hits[kind, default: 0]) { cell, isUp in
             cell.scaleEffect(isUp ? Motion.museumBumpScale : 1)
         } animation: { isUp in
             isUp ? Motion.museumBump : Motion.change
         }
-        .accessibilityElement(children: .ignore)
         // 讀屏念真的份數，不等動畫。
         .accessibilityLabel(Words.MuseumHall.amount(Words.Museum.material(kind), held))
+        .accessibilityHint(Words.MuseumSwap.hint)
         .accessibilityIdentifier("museum-mat-\(kind?.rawValue ?? "any")")
     }
 
@@ -241,6 +269,8 @@ struct ResourceBar: View {
 extension Theme.Part {
     /// 手上沒有的那種材料淡一點。深色卡片上再淡就認不出是哪一種（這個值最低 3.0）。
     static let resourceEmpty: Double = 0.65
+    /// 換材料的視窗平常佔畫面多少：四種材料和下面的按鈕一次看得完。
+    static let swapSheetShare: CGFloat = 0.75
 }
 
 /// 門票張數。收門票時到一張加一次，直接換成新的；花掉時馬上換；減少動態時直接到位。

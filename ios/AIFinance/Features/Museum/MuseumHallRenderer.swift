@@ -52,7 +52,7 @@ extension MuseumRenderer {
 
     func drawHall(
         _ scene: Museum3DWorld.Frame, camera: MuseumCamera, size: CGSize, isNight: Bool, time: Float,
-        skin: MuseumSkin? = nil, pass: MTLRenderPassDescriptor, buffer: MTLCommandBuffer
+        glow: Museum3DGlow = .bright, skin: MuseumSkin? = nil, pass: MTLRenderPassDescriptor, buffer: MTLCommandBuffer
     ) {
         let look = isNight ? model.night : model.day
         var frame = MuseumFrame(
@@ -66,6 +66,8 @@ extension MuseumRenderer {
         frame.ground = look.ground
         frame.sea = look.sea
         frame.foam = look.foam
+        // 欠款還沒還完，整個館暗一點、灰一點。
+        frame.glow = SIMD4(glow.light(isNight: isNight), glow.color, 0, 0)
 
         let bones = self.bones(scene.bones)
         let balls = scene.items.map { ball($0) }
@@ -75,7 +77,13 @@ extension MuseumRenderer {
         let shown = zip(scene.items, balls).filter { Self.sees(frame.view, $0.1) }
         let make: (Museum3DItem) -> MuseumItem = { item in
             let made = self.fill(item, color: item.bones >= 0 ? look.people : isNight ? item.part.night : item.part.day)
-            return self.dressed(made, item, skin)
+            var done = self.dressed(made, item, skin)
+            if item.worn > 0 {
+                // 壞掉的、剛修到一半的缸：顏色壓成灰灰的。
+                let tint = Museum3DGlow.tint(worn: item.worn, isNight: isNight)
+                done.color *= SIMD4(tint, tint, tint, 1)
+            }
+            return done
         }
         let choose: (Museum3DItem) -> Pipe = { Self.pipe($0, self.vertexName($0, isShadow: false)) }
         // 地上的光只有晚上才有。

@@ -6,12 +6,15 @@ enum MuseumSpace {
     static let page = "museum-page"
 }
 
-/// 館最上面兩排：資源列；下面一排是換館和收藏。
+/// 館最上面兩排：資源列；下面一排是幾星、換館和收藏。
 struct MuseumHUD: View {
     let state: MuseumState
     let hall: Int
     /// 剛收的門票：票飛到了數字才加。
     let burst: MuseumBurst?
+    /// 現在可以還一期欠款，星等那顆掛小紅點。
+    let canPay: Bool
+    let onStars: () -> Void
     let onDex: () -> Void
     let onHall: (Int) -> Void
     let onTicketPoint: (CGPoint) -> Void
@@ -20,11 +23,40 @@ struct MuseumHUD: View {
         VStack(spacing: Gap.item) {
             ResourceBar(state: state, burst: burst, onTicketPoint: onTicketPoint)
             HStack(spacing: Gap.item) {
+                MuseumStarsButton(stars: MuseumTakeover.stars(state), canPay: canPay, action: onStars)
                 MuseumHallTabs(opened: state.halls, hall: hall, onHall: onHall)
                 MuseumDexButton(action: onDex)
             }
         }
         .padding(.horizontal, Theme.Part.hallEdge)
+    }
+}
+
+/// 左上的「3 星」：按下去看欠款、升下一顆星還差什麼、裝修。
+private struct MuseumStarsButton: View {
+    let stars: Int
+    let canPay: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(Words.Takeover.starsShort(stars), systemImage: "star.fill")
+                .font(Typo.subheadline.font.weight(.semibold).monospacedDigit())
+                .foregroundStyle(Theme.accent)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, Gap.cardPad)
+                .frame(minHeight: Metric.touch)
+                .modifier(MuseumLifted(fill: Theme.card, shape: .capsule))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.press)
+        .overlay(alignment: .topTrailing) {
+            if canPay { AchievementDot().allowsHitTesting(false) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel(Words.Takeover.starsSpoken(stars, canPay: canPay))
+        .accessibilityIdentifier("museum-stars")
     }
 }
 

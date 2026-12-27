@@ -86,7 +86,7 @@ struct MuseumSampleView: View {
     private static let tags: [Tag] = {
         let each = MuseumIncome.popularities(state)
         return state.sites.enumerated().map { site, tank in
-            guard let tank else { return Tag(text: "蓋一缸") }
+            guard let tank else { return Tag(text: Words.MuseumHall.emptySite) }
             return Tag(text: Words.Museum.tank(tank.kind), popularity: each[site], isStar: site == state.star)
         }
     }()
@@ -105,24 +105,6 @@ struct MuseumSampleView: View {
                             : SIMD3(site.x, 0.05, site.z),
                         in: size
                     ))
-                if index < 5, site.hasTank, sites[first + index + 1].hasTank {
-                    let next = sites[first + index + 1]
-                    Text("+10%")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color(domyLight: 0x24785C, domyDark: 0x4CC29B))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                        .modifier(Lifted(
-                            fill: Color(domyLight: 0xE3F1EB, domyDark: 0x163228), shape: .rect(cornerRadius: 8)
-                        ))
-                        .layoutValue(key: PinnedPoint.self, value: camera.place(
-                            index == 2
-                                ? SIMD3(site.x + 1.9, 0.1, (site.z + next.z) / 2)
-                                : SIMD3((site.x + next.x) / 2, 1.95, site.z),
-                            in: size
-                        ))
-                        .layoutValue(key: PinnedInside.self, value: false)
-                }
             }
         }
         .allowsHitTesting(false)
@@ -290,11 +272,6 @@ private struct PinnedPoint: LayoutValueKey {
     static let defaultValue = CGPoint.zero
 }
 
-/// 靠近畫面邊時要不要推進來。
-private struct PinnedInside: LayoutValueKey {
-    static let defaultValue = true
-}
-
 private struct PinnedLayout: Layout {
     private static let margin: CGFloat = 8
     private static let reach: CGFloat = 40
@@ -307,7 +284,7 @@ private struct PinnedLayout: Layout {
         for view in subviews {
             var point = view[PinnedPoint.self]
             let half = view.sizeThatFits(.unspecified).width / 2 + Self.margin
-            if view[PinnedInside.self], point.x > -Self.reach, point.x < bounds.width + Self.reach {
+            if point.x > -Self.reach, point.x < bounds.width + Self.reach {
                 point.x = max(half, min(bounds.width - half, point.x))
             }
             view.place(

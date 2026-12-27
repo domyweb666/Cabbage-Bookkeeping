@@ -320,7 +320,7 @@ final class Museum3DMotionTests: XCTestCase {
 
     private func isScenery(_ item: Museum3DItem) -> Bool { item.part.kind == .lit && item.part.role != .trim }
 
-    /// 新蓋：空缸放下來，水一路加到滿，造景跟著露出來，魚在滿了以後才進來。
+    /// 修缸：壞掉的缸在原地亮回來，水一路加到滿，造景跟著露出來，魚在滿了以後才進來。
     func testNewTankFillsUp() throws {
         var (world, state) = try opened(tank(["D01"]))
         let wanted = tank(["D01", "D02", "F01"], decor: ["G08"])
@@ -329,7 +329,8 @@ final class Museum3DMotionTests: XCTestCase {
         let made = try XCTUnwrap(world.tanks[1])
         let still = Museum3DTank(wanted, site: 1, model: made.model)
         XCTAssertEqual(made.fill, 0)
-        XCTAssertGreaterThan(made.offset.y, 0.5)
+        XCTAssertEqual(made.offset, SIMD3(0, 0, 0), "在原地修，不從上面放下來")
+        XCTAssertEqual(made.worn, 1)
         XCTAssertTrue(made.fishItems(at: .identity).isEmpty)
         XCTAssertFalse(made.parts.contains { $0.part.kind == .water })
         XCTAssertEqual(
@@ -338,14 +339,13 @@ final class Museum3DMotionTests: XCTestCase {
         )
         // 爬的要慢慢沉到底，所以走久一點。
         for _ in 0..<160 {
-            let level = made.level, high = made.offset.y, cut = made.cut
+            let level = made.level, worn = made.worn, cut = made.cut
             world.step(dt, halls: 0...0)
             XCTAssertGreaterThanOrEqual(made.level, level)
             XCTAssertLessThan(made.level - level, 0.2)
-            XCTAssertLessThanOrEqual(made.offset.y, high)
+            XCTAssertLessThanOrEqual(made.worn, worn)
             XCTAssertLessThanOrEqual(made.level, made.waterline)
             if let cut, let now = made.cut { XCTAssertGreaterThanOrEqual(now, cut) }
-            if made.isLowering { XCTAssertEqual(made.fill, 0) }
             let isIn = made.swimmers.contains { $0.wait <= 0 && $0.at.y <= made.level }
             if isIn { XCTAssertGreaterThan(made.fill, 0.95, "水快滿了魚才進來") }
             assertUnderWater(made)
@@ -356,6 +356,8 @@ final class Museum3DMotionTests: XCTestCase {
                 XCTAssertTrue(sum.isFinite)
             }
         }
+        XCTAssertEqual(made.worn, 0)
+        XCTAssertTrue(made.parts.allSatisfy { $0.worn == 0 })
         assertDone(made, wanted, site: 1)
     }
 

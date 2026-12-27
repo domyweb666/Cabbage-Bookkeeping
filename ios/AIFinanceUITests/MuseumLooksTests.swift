@@ -46,8 +46,8 @@ final class MuseumLooksTests: MuseumUITestCase {
         launch("mid")
         enterMuseum()
         let tank = site("人氣")
-        openSite(site("可以蓋一缸"), "museum-build-food")
-        shot("417-蓋缸")
+        openSite(site("可以修了"), "museum-build-food")
+        shot("417-修缸")
         tapAway("museum-build-close")
         openSite(tank, "museum-tank-close")
         shot("418-缸內-上面")
@@ -62,7 +62,7 @@ final class MuseumLooksTests: MuseumUITestCase {
         tap("museum-hall-2", opens: "museum-open")
         shot("420-開新館-可以開")
         tapAway("museum-open")
-        _ = site("空的")
+        _ = brokenSite()
         shot("421-開新館-開好了")
     }
 
@@ -156,8 +156,63 @@ final class MuseumLooksTests: MuseumUITestCase {
     }
 
     func testWelcome() {
-        launch("upgrade", landmark: "museum-welcome-title")
+        launch("upgrade", extra: ["-museumIntro"], landmark: "museum-welcome-title")
         shot("431-改版說明")
+        tapAway("museum-welcome-go")
+        XCTAssertTrue(any("museum-letter-title").waitForExistence(timeout: patience), "說明關掉後出前館長的信")
+        shot("432-改版說明後的信")
+    }
+
+    // MARK: - 接手水族館：信、舊玩家說明、星等、欠款、裝修
+
+    func testLetterAndVeteranNote() {
+        launch("start", extra: ["-museumIntro"], landmark: "museum-letter-title")
+        shot("470-前館長的信")
+        launch("start", extra: ["-museumIntro", "-forceDark"], landmark: "museum-letter-title")
+        shot("471-深色-前館長的信")
+        launch("veteran", extra: ["-museumIntro"], landmark: "museum-veteran-title")
+        shot("472-舊玩家說明")
+    }
+
+    func testStarsSheet() {
+        launch("start")
+        enterMuseum()
+        tap("museum-stars", opens: "museum-stars-close")
+        shot("473-星等-剛接手")
+        launch("mid")
+        enterMuseum()
+        collectIfDue()
+        tap("museum-stars", opens: "museum-stars-close")
+        shot("474-星等-還了幾期")
+        reach("museum-need-paid")
+        shot("475-星等-還差什麼")
+        launch("rich")
+        enterMuseum()
+        tap("museum-stars", opens: "museum-stars-close")
+        reach("museum-refit-screen")
+        shot("476-星等-裝修")
+    }
+
+    func testStarsSheetDarkAndLarge() {
+        launch("rich", extra: ["-forceDark"])
+        enterMuseum()
+        tap("museum-stars", opens: "museum-stars-close")
+        shot("477-深色-星等")
+        reach("museum-refit-screen")
+        shot("478-深色-裝修")
+        launch("mid", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        enterMuseum()
+        tap("museum-stars", opens: "museum-stars-close")
+        shot("479-大字-星等")
+        reach("museum-need-paid")
+        shot("480-大字-還差什麼")
+    }
+
+    func testOpenHallNeedsStars() {
+        launch("start")
+        enterMuseum()
+        tap("museum-hall-1", opens: "museum-open")
+        shot("481-開新館-星等不夠")
     }
 
     // MARK: - 深色、大字

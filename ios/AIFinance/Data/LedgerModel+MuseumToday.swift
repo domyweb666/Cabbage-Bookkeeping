@@ -9,7 +9,7 @@ enum MuseumTodayStep: Equatable {
     case collect(Int)
     /// 今天還沒記。
     case entry
-    /// 材料和門票都夠了：蓋缸或開館。
+    /// 材料和門票都夠了（修缸時用自選材料補得起也算）：修缸或開館。
     case goal(MuseumGoal)
     /// 今天的事都做完了，去看第幾個缸位的魚。
     case look(Int)
@@ -39,7 +39,7 @@ extension LedgerModel {
         // 目標把還沒收的門票也算進去，所以一定要先收，後面才付得起。
         if state.due > 0 { return .collect(state.due) }
         if !hasRecorded { return .entry }
-        if goal.isReady { return .goal(goal) }
+        if goal.isReady || museumGoalFills(goal, state) { return .goal(goal) }
         if MuseumScene.isAvailable, let site = firstFishSite(state) { return .look(site) }
         return .entryAgain
     }
@@ -65,7 +65,15 @@ extension LedgerModel {
 
     // MARK: - 下一個目標的兩句話
 
-    /// 上面一句還差什麼，下面一句怎麼拿。全部都開了、都蓋滿了就沒有下面那句。
+    /// 修缸的目標：同一種材料還不夠，可是手上的自選材料補得起，門票也夠。
+    /// 這時主按鈕就帶去修缸的視窗，要不要補在那裡自己選（剛接手時手上只有自選材料）。
+    func museumGoalFills(_ goal: MuseumGoal, _ state: MuseumState) -> Bool {
+        guard case let .build(kind, site, materials, tickets) = goal, materials > 0, tickets == 0,
+              let price = MuseumRules.buildPrice(at: site, state: state) else { return false }
+        return MuseumRules.payment(price.materials, of: kind, from: state, fills: true).short == 0
+    }
+
+    /// 上面一句還差什麼，下面一句怎麼拿。全部都開了、都修好了就沒有下面那句。
     func museumGoalLines(_ goal: MuseumGoal, _ state: MuseumState) -> (title: String, how: String?) {
         switch goal {
         case let .build(kind, site, materials, tickets):
@@ -75,14 +83,21 @@ extension LedgerModel {
             }
             let title = Words.MuseumToday.buildNeeds(kind, materials: materials, tickets: tickets)
             guard materials > 0 else { return (title, Words.MuseumToday.howTickets) }
+            if museumGoalFills(goal, state) { return (title, Words.MuseumToday.howFill) }
             return (title, Words.MuseumToday.howMaterials(kind, entries: museumEntriesNeeded(materials)))
-        case let .openHall(hall, _, tickets):
-            // 開新館看星等和門票，不收材料。星等還差多少由畫面那一包接上（MuseumTakeover.starNeeds）。
+        case let .openHall(hall, stars, tickets):
+            // 開新館看星等和門票，不收材料。
             guard !goal.isReady else {
                 return (Words.MuseumToday.canOpen(hall), Words.MuseumHall.openNote)
             }
-            let title = Words.MuseumToday.openNeeds(hall, materials: 0, tickets: tickets)
-            return (title, Words.MuseumToday.howTickets)
+            // 星等還沒到：先講要幾星，下面一句是升下一星還差什麼。星等到了才講門票。
+            if stars > 0, let need = MuseumRules.nextHallStars(state) {
+                return (
+                    Words.MuseumToday.openStars(hall, stars: need),
+                    Words.MuseumToday.starNeeds(MuseumTakeover.starNeeds(state))
+                )
+            }
+            return (Words.MuseumToday.openNeeds(hall, tickets: tickets), Words.MuseumToday.howTickets)
         case .done:
             return (Words.MuseumToday.allDone, nil)
         }

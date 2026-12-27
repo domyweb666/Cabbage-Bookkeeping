@@ -12,7 +12,7 @@ struct MuseumTodayActions {
     let month: (String) -> Void
 }
 
-/// 館下面那張今天卡：今天的材料、門票、客人、這週對帳、月結、下一個目標、一顆主按鈕。
+/// 館下面那張今天卡：今天的材料、門票、客人、這週對帳、月結、下一個目標（修缸、開館）、一顆主按鈕。
 /// 每天 30 秒的事都在上面，做完的那一列就不出現。
 /// 高度有上限（hallDockShare），放不下先收合次要的，再不行上面用捲的；主按鈕固定在下面，一定看得到。
 /// 在眼前做完一件：那一列先打勾、停一下，再一次換成新的樣子，高度只變這一次（館的鏡頭跟著卡片高度對位）。
@@ -223,7 +223,8 @@ struct MuseumTodayCard: View {
         if page.isFirstStep, case let .build(kind, site, short, _) = page.goal, short > 0,
            let price = MuseumRules.buildPrice(at: site, state: page.state) {
             MuseumTodayFirstStep(
-                state: page.state, kind: kind, price: price, short: short, how: page.goalHow, density: density
+                state: page.state, kind: kind, price: price, short: short, how: page.goalHow, density: density,
+                fill: MuseumRules.payment(price.materials, of: kind, from: page.state, fills: true)
             )
         } else {
             MuseumTodayGoal(
@@ -292,7 +293,7 @@ struct MuseumTodayCard: View {
         switch goal {
         case let .build(kind, _, _, _): Words.MuseumHall.spokenBuild(kind)
         case let .openHall(hall, _, _): Words.MuseumHall.open(hall)
-        // 都蓋滿了不會走到這裡。
+        // 都修好了不會走到這裡。
         case .done: Words.MuseumHall.look
         }
     }

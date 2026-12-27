@@ -12,10 +12,10 @@ extension Words {
             "這筆拿 \(count) 份\(Museum.material(kind))。"
         }
 
-        /// 「蓋缸的材料還差 1 份。」「開洄游館的材料就夠了。」
+        /// 「修缸的材料還差 1 份。」「修缸的材料就夠了。」開館不收材料，那一種現在不會出現。
         static func goal(_ goal: MuseumEntryGoal) -> String {
             switch goal {
-            case .build(let left): return needs("蓋缸", left)
+            case .build(let left): return needs(MuseumHall.buildTitle, left)
             case .openHall(let hall, let left): return needs("開\(Museum.hall(hall))", left)
             }
         }

@@ -81,8 +81,8 @@ public final class Museum3DTank {
     var leavers: [Swimmer] = []
     var ripples: [Ripple] = []
     private var hatched = 0
-    /// 新蓋的：空缸放下來過了幾秒。
-    var age = Museum3DTank.lowering
+    /// 剛修好的：從壞掉的樣子亮起來過了幾秒。
+    var mended = Museum3DTank.mending
     /// 注水：過了幾秒、從幾成滿開始、先退到幾成、第幾秒開始往上加。
     var poured = Museum3DTank.calming
     var pourFrom: Float = 1
@@ -147,6 +147,7 @@ public final class Museum3DTank {
         let extra = (props + lifts).flatMap(\.shown)
         guard isPouring || swell != SIMD3<Float>(1, 1, 1) else { return base + extra }
         let cut = self.cut
+        let worn = self.worn
         // 框和玻璃跟著尺寸走；石頭、水草整個一起變大，不壓扁拉長。
         let box = Museum3DMatrix.grow(swell)
         let even = min(swell.x, min(swell.y, swell.z))
@@ -167,6 +168,7 @@ public final class Museum3DTank {
                     item.part.day.w *= shine
                     item.part.night.w *= shine
                 }
+                if worn > 0 { Self.wear(&item, worn) }
             }
             made.append(item)
         }
@@ -178,6 +180,80 @@ public final class Museum3DTank {
             made.append(item)
         }
         return made
+    }
+
+    // MARK: 壞掉的缸
+
+    /// 壞掉的缸借哪一種缸的框。沒有水草石頭，所以哪一種都長一樣。
+    private static let wreckKind = MuseumKind.food
+    // 壞掉的缸：燈不亮剩多少顏色，前面、後面的玻璃蒙多厚的灰。
+    private static let unlit: Float = 0.05
+    private static let dusty: Float = 0.16
+    private static let dustyBehind: Float = 0.09
+
+    /// 還沒修的缸位擺的東西：最小的缸只剩框、缸底、蒙灰裂掉的玻璃和不亮的燈，沒有水、魚、石頭水草。
+    /// 座標從缸底中間算，跟 parts 一樣。
+    static func wreck(isBack: Bool, model: Museum3DModel) -> [Museum3DItem] {
+        let key = "tank/\(wreckKind.rawValue)/0/\(isBack ? "back" : "front")"
+        return (model.groups[key] ?? []).compactMap { part -> Museum3DItem? in
+            var part = part
+            var worn: Float = 1
+            switch part.kind {
+            case .lit:
+                // 石頭、背板、水草每種缸不一樣，修的時候才知道是哪一種，先不擺。
+                guard part.role == .trim else { return nil }
+            case .bed:
+                part.a = gray(part.a)
+                part.b = gray(part.b)
+            case .flat:
+                if part.role == .trim {
+                    part.day = SIMD4(unlit, unlit, unlit, part.day.w)
+                    part.night = SIMD4(unlit, unlit, unlit, part.night.w)
+                    worn = 0
+                } else if part.role == .glass {
+                    // 靠鏡頭的兩片才畫裂痕，後面的只蒙灰，不然四片疊在一起太亂。
+                    let isNear = part.order > 0
+                    part.day.w = isNear ? dusty : dustyBehind
+                    part.night.w = part.day.w
+                    worn = isNear ? 1 : 0
+                } else {
+                    return nil
+                }
+            case .water, .glare, .pool, .tile, .sea:
+                return nil
+            }
+            var item = Museum3DItem(part, at: .identity)
+            item.worn = worn
+            return item
+        }
+    }
+
+    /// 顏色退成灰的，w 不動。
+    private static func gray(_ color: SIMD4<Float>) -> SIMD4<Float> {
+        let light: Float = color.x * 0.2126 + color.y * 0.7152 + color.z * 0.0722
+        return SIMD4(light, light, light, color.w)
+    }
+
+    /// 修到一半的缸：框、缸底、前面的玻璃照破舊多少變灰，燈和地上的光慢慢亮起來。
+    private static func wear(_ item: inout Museum3DItem, _ worn: Float) {
+        let part = item.part
+        let lit: Float = 1 - worn
+        switch part.kind {
+        case .lit, .bed:
+            item.worn = worn
+        case .flat:
+            if part.role == .trim {
+                let dim: Float = unlit + (1 - unlit) * lit
+                item.part.day = SIMD4(part.day.x * dim, part.day.y * dim, part.day.z * dim, part.day.w)
+                item.part.night = SIMD4(part.night.x * dim, part.night.y * dim, part.night.z * dim, part.night.w)
+            } else if part.role == .glass, part.order > 0 {
+                item.worn = worn
+            }
+        case .pool:
+            item.part.a = SIMD4(part.a.x * lit, part.a.y * lit, part.a.z * lit, part.a.w)
+        case .water, .glare, .tile, .sea:
+            break
+        }
     }
 
     /// 0 到 1，中間會超過一點再回來。

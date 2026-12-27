@@ -35,7 +35,8 @@ extension Words {
         // B 今天卡。
 
         static func due(_ count: Int) -> String { "\(Money.grouped(count)) 張門票可以收" }
-        static let missed = "昨天沒記帳，沒有門票"
+        /// 休館：沒有門票，也不扣任何東西。
+        static let missed = "昨天沒記帳，休館一天。沒有扣任何東西。"
 
         // 今天沒花錢。
 
@@ -48,7 +49,7 @@ extension Words {
         static func gainSpoken(_ label: String, _ count: Int) -> String {
             "\(label)\(Museum.material(nil)) \(count) 份"
         }
-        static let freeNote = "蓋缸的時候，當海藻、礁石、珊瑚、貝殼都行。"
+        static let freeNote = "修缸的時候，當海藻、礁石、珊瑚、貝殼都行。"
 
         // 月結（草稿沒有，照原本的改）。
 
@@ -69,7 +70,7 @@ extension Words {
         // I 更新後第一次打開。
 
         static let welcomeTitle = "水族館改版了"
-        static let welcomeIntro = "記帳拿材料，蓋魚缸賣門票。"
+        static let welcomeIntro = "記帳拿材料，修魚缸賣門票。"
         static func welcomeFish(_ count: Int) -> String { "\(count) 種魚都還在" }
         static let welcomeFishNote = "放進缸裡不用門票。"
         static func welcomePearls(_ pearls: Int, _ tickets: Int) -> String {

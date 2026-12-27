@@ -1,6 +1,6 @@
 import FinanceCore
 
-// 館下面那張今天卡的字（多米 2026-12-25 介面重新規劃，還是草稿）。
+// 館下面那張今天卡的字（多米 2026-12-25 介面重新規劃，還是草稿）。目標改成修缸、開館看星等（2026-12-27）。
 // 材料、缸、館的名字在 Words.Museum，客人那兩句在 Words.MuseumStar，換招牌、收門票、看魚這些按鈕沿用 Words.MuseumHall。
 
 extension Words {
@@ -36,13 +36,33 @@ extension Words {
         // 下一個目標。
 
         static func buildNeeds(_ kind: MuseumKind, materials: Int, tickets: Int) -> String {
-            needs("蓋\(Museum.tank(kind))", materials, Museum.material(kind), tickets)
+            needs(MuseumHall.spokenBuild(kind), materials, Museum.material(kind), tickets)
         }
-        static func openNeeds(_ hall: Int, materials: Int, tickets: Int) -> String {
-            needs("開\(Museum.hall(hall))", materials, "材料", tickets)
+        /// 開館看星等和門票，不收材料。星等到了才講門票。
+        static func openNeeds(_ hall: Int, tickets: Int) -> String {
+            needs(MuseumHall.open(hall), 0, "", tickets)
         }
 
-        /// 「蓋海藻林，還差 4 份海藻、6 張門票。」
+        /// 「升到 3 星才能開珊瑚館。」
+        static func openStars(_ hall: Int, stars: Int) -> String {
+            "升到 \(stars) 星才能開\(Museum.hall(hall))。"
+        }
+
+        /// 「升 3 星還差：再修好 2 個缸、欠款再還 1 期。」夠了的不寫；5 星了、都夠了是 nil。
+        static func starNeeds(_ needs: MuseumStarNeeds?) -> String? {
+            guard let needs else { return nil }
+            let parts = needs.items.filter { !$0.isMet }.map { item -> String in
+                switch item.key {
+                case .tanks: return "再修好 \(item.short) 個缸"
+                case .popularity: return "人氣再多 \(Money.grouped(item.short))"
+                case .paid: return "欠款再還 \(item.short) 期"
+                case .refits: return "裝修再做 \(item.short) 項"
+                }
+            }
+            return parts.isEmpty ? nil : "升 \(needs.next) 星還差：" + parts.joined(separator: "、") + "。"
+        }
+
+        /// 「修成海藻林，還差 4 份海藻、6 張門票。」
         private static func needs(_ what: String, _ materials: Int, _ name: String, _ tickets: Int) -> String {
             var parts: [String] = []
             if materials > 0 { parts.append("\(materials) 份\(name)") }
@@ -50,12 +70,14 @@ extension Words {
             return "\(what)，還差 " + parts.joined(separator: "、") + "。"
         }
 
-        static func canBuild(_ kind: MuseumKind) -> String { "蓋\(Museum.tank(kind))的材料夠了。" }
+        static func canBuild(_ kind: MuseumKind) -> String { "\(MuseumHall.spokenBuild(kind))的材料夠了。" }
         static func buildPrice(_ price: MuseumPrice, _ kind: MuseumKind) -> String {
-            "\(price.materials) 份\(Museum.material(kind))加 \(Money.grouped(price.tickets)) 張門票，蓋在館裡空的缸位。"
+            "\(price.materials) 份\(Museum.material(kind))加 \(Money.grouped(price.tickets)) 張門票，修館裡一個\(MuseumHall.emptySite)。"
         }
-        static func canOpen(_ hall: Int) -> String { "開\(Museum.hall(hall))的材料夠了。" }
-        static let allDone = "五個館都蓋滿了。"
+        /// 同一種不夠，可是手上的自選材料補得起。要不要補，到修缸的視窗自己選。
+        static var howFill: String { "用\(Museum.material(nil))補就夠了。" }
+        static func canOpen(_ hall: Int) -> String { "可以開\(Museum.hall(hall))了。" }
+        static let allDone = "五個館的缸都修好了。"
 
         /// entries 是今天再記幾筆就夠；今天湊不滿是 nil。
         static func howMaterials(_ kind: MuseumKind, entries: Int?) -> String {
@@ -80,7 +102,12 @@ extension Words {
 
         // 第一次打開。
 
-        static func firstStep(_ kind: MuseumKind) -> String { "第一步：蓋\(Museum.tank(kind))" }
+        static func firstStep(_ kind: MuseumKind) -> String { "第一步：\(MuseumHall.spokenBuild(kind))" }
+        /// 剛接手：倉庫那箱自選材料就夠修一個缸。
+        static var firstStepFree: String { "第一步：修好一個\(MuseumHall.emptySite)" }
+        static func firstStepFreeNote(_ count: Int) -> String {
+            "你有 \(count) 份\(Museum.material(nil))，夠修一個缸。先記今天的第一筆。"
+        }
         static func firstStepNeeds(_ price: MuseumPrice, _ kind: MuseumKind, short: Int) -> String {
             let name = Museum.material(kind)
             return "要 \(price.materials) 份\(name)和 \(Money.grouped(price.tickets)) 張門票。\(name)還差 \(short) 份。"

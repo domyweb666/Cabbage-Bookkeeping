@@ -135,26 +135,89 @@ final class Museum3DWorldTests: XCTestCase {
         XCTAssertLessThan(counts[1], counts[2])
     }
 
-    /// 新蓋的缸從上面放下來落定，全程不壓扁、不拉長。
-    func testNewTankIsLowered() throws {
+    /// 剛修好的缸在原地從灰的亮回來，全程不動、不壓扁、不拉長。
+    func testNewTankIsMended() throws {
         let world = Museum3DWorld(try Museum3DTests.model())
         var state = MuseumState()
         world.show(state, guest: .school, grows: true)
         state.sites[1] = tank(.ride, 0, [])
         world.show(state, guest: .school, grows: true)
-        func frame() throws -> Museum3DMatrix {
+        func frame() throws -> Museum3DItem {
             let x = world.spots[1].x
             let items = world.frame(halls: 0...0).items
-            return try XCTUnwrap(items.first { $0.part.role == .trim && corner($0).x == x }).place
+            return try XCTUnwrap(items.first { $0.inTank && $0.part.role == .trim && $0.part.kind == .lit && corner($0).x == x })
         }
-        let start = try frame().w.y
-        for _ in 0..<20 {
-            XCTAssertEqual(try frame().y.y, 1)
+        XCTAssertEqual(try frame().worn, 1, "一開始跟壞掉的缸一樣灰")
+        var worn: Float = 1
+        for _ in 0..<40 {
+            let now = try frame()
+            XCTAssertEqual(now.place.y.y, 1)
+            XCTAssertEqual(now.place.w.y, 0.02, accuracy: 1e-4)
+            XCTAssertLessThanOrEqual(now.worn, worn)
+            worn = now.worn
             world.step(1 / 30, halls: 0...0)
         }
-        XCTAssertEqual(try frame().y.y, 1)
-        XCTAssertLessThan(try frame().w.y, start - 0.3)
-        XCTAssertEqual(try frame().w.y, 0.02, accuracy: 1e-4)
+        XCTAssertEqual(try frame().worn, 0, "一秒多就亮回來了")
+    }
+
+    /// 還沒修的缸位擺壞掉的缸：有框、有玻璃，沒有水、沒有魚，整個是灰的，而且點得到。
+    func testEmptySitesShowWrecks() throws {
+        let world = Museum3DWorld(try Museum3DTests.model())
+        var state = MuseumState()
+        world.show(state, guest: .school, grows: false)
+        let first = world.frame(halls: 0...0).items
+        let wrecks = first.filter { $0.worn == 1 }
+        XCTAssertEqual(wrecks.filter { $0.part.kind == .lit && $0.part.role == .trim }.count, 5, "五個壞掉的缸各一個框")
+        XCTAssertEqual(wrecks.filter { $0.part.kind == .bed }.count, 5)
+        XCTAssertEqual(wrecks.filter { $0.part.role == .glass }.count, 10, "靠鏡頭的兩片玻璃有裂痕")
+        XCTAssertTrue(wrecks.allSatisfy { !$0.inTank && $0.wave == SIMD4(0, 0, 0, 0) })
+        XCTAssertEqual(first.filter { $0.part.kind == .water }.count, 1, "只有修好的那一缸有水")
+        XCTAssertFalse(first.contains { $0.part.mesh == world.model.groups["plot"]?.first?.mesh }, "地上的藍圖不用了")
+        for spot in world.spots {
+            XCTAssertEqual(spot.h, Museum3DPlan.sizes[0].y, "壞掉的缸跟最小的缸一樣高，才點得到")
+        }
+        // 修好就不是壞掉的缸了；停住時直接是修好的樣子。
+        state.sites[1] = tank(.ride, 0, [])
+        world.show(state, guest: .school, grows: false)
+        let second = world.frame(halls: 0...0).items
+        XCTAssertEqual(second.filter { $0.worn > 0 && $0.part.kind == .bed }.count, 4)
+        XCTAssertEqual(second.filter { $0.part.kind == .water }.count, 2)
+    }
+
+    /// 搬走的缸還沒提起來的時候，原來的缸位先不擺壞掉的缸，不然兩個框疊在一起。
+    func testWreckWaitsForTheTankToLeave() throws {
+        let world = Museum3DWorld(try Museum3DTests.model())
+        var state = MuseumState()
+        world.show(state, guest: .school, grows: true)
+        XCTAssertTrue(MuseumRules.move(from: 0, to: 4, state: &state))
+        world.show(state, guest: .school, grows: true)
+        func wrecks() -> Int {
+            world.frame(halls: 0...0).items.filter { $0.worn == 1 && $0.part.kind == .bed }.count
+        }
+        XCTAssertEqual(wrecks(), 4, "剛提起來，原來的位置還空著")
+        for _ in 0..<60 { world.step(1 / 30, halls: 0...0) }
+        XCTAssertEqual(wrecks(), 5, "搬走以後原來的位置是壞掉的缸")
+    }
+
+    /// 欠款還一期，館慢慢亮一階；停住的時候直接到。
+    func testGlowFollowsTheDebt() throws {
+        let world = Museum3DWorld(try Museum3DTests.model())
+        var state = MuseumState()
+        world.show(state, guest: .school, grows: true)
+        XCTAssertEqual(world.glow, Museum3DGlow(paid: 0, count: 6), "第一次不演，直接是現在的樣子")
+        state.paid = 1
+        world.show(state, guest: .school, grows: true)
+        XCTAssertEqual(world.glow, Museum3DGlow(paid: 0, count: 6), "還沒開始亮")
+        var share = world.glow.share
+        for _ in 0..<30 {
+            world.step(1 / 30, halls: 0...0)
+            XCTAssertGreaterThanOrEqual(world.glow.share, share)
+            share = world.glow.share
+        }
+        XCTAssertEqual(world.glow, Museum3DGlow(paid: 1, count: 6))
+        state.paid = 6
+        world.show(state, guest: .school, grows: false)
+        XCTAssertEqual(world.glow, .bright)
     }
 
     func testGuestsWalkInTheLane() throws {

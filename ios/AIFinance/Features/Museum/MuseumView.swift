@@ -32,6 +32,8 @@ struct MuseumView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openReconcile) private var openReconcile
     @Environment(\.closeMonth) private var closeMonth
+    /// 從舊水族館換過來、「水族館改版了」那一頁還沒看。看完才輪到前館長的信。
+    @AppStorage(MuseumLayer.welcomeKey) private var isWelcomeWaiting = false
 
     private let onTab: (RootTab) -> Void
     private let onEntry: () -> Void
@@ -56,6 +58,10 @@ struct MuseumView: View {
     @State var note: Note?
     @State var serial = 0
     @State var isVeiled = false
+    /// 星等、欠款、裝修那個視窗。
+    @State var showsStars = false
+    /// 一打開先看的信（或舊玩家的說明）。
+    @State var intro: MuseumIntroCard?
     @State private var hudBottom: CGFloat = 0
     @State private var dockHeight: CGFloat = 0
     @State private var ticketPoint = CGPoint.zero
@@ -85,6 +91,11 @@ struct MuseumView: View {
         .onChange(of: showsPanel) { _, isUp in
             if isUp { isPanelUp = true }
         }
+        .sheet(isPresented: $showsStars) { starsSheet(state) }
+        .sheet(item: $intro, onDismiss: introClosed) { card in
+            MuseumLetterSheet(card: card) { acceptIntro(card) }
+        }
+        .task(id: wantsIntro) { await offerIntro() }
         .onAppear { enter() }
         .onChange(of: model.today) {
             collected = 0
@@ -94,6 +105,11 @@ struct MuseumView: View {
     }
 
     // MARK: - 畫面
+
+    /// 還沒看過信、別的說明也都看完了。MuseumView+Actions.swift 也要問，所以不是 private。
+    var wantsIntro: Bool {
+        Self.showsIntro && !isWelcomeWaiting && !model.loadFailed && MuseumTakeover.intro(model.museum) != nil
+    }
 
     private var dockShare: CGFloat {
         typeSize.isAccessibilitySize ? Theme.Part.hallDockShareLarge : Theme.Part.hallDockShare
@@ -169,8 +185,7 @@ struct MuseumView: View {
         if MuseumScene.isAvailable {
             MuseumStage(
                 state: state, spots: MuseumScene.spots(state), aim: aim(size, safe), tags: tags,
-                links: mode == nil ? MuseumLinkTag.all(in: hall, state: state) : [], burst: burst,
-                isMoving: isMoving,
+                burst: burst, isMoving: isMoving,
                 onTap: { site in tapCanvas(site, state) }, onTag: { site in tapSite(site, state) }
             )
         } else {
@@ -205,6 +220,7 @@ struct MuseumView: View {
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
             state: state, hall: hall, burst: burst,
+            canPay: MuseumTakeover.debt(state, today: model.today, days: model.days).canPay, onStars: openStars,
             onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
     }
@@ -346,6 +362,17 @@ struct MuseumView: View {
                 onClose: closePanel
             )
         }
+    }
+
+    /// 星等、欠款、裝修。開到最高，三張卡用捲的。
+    private func starsSheet(_ state: MuseumState) -> some View {
+        MuseumStarsSheet(
+            state: state, debt: MuseumTakeover.debt(state, today: model.today, days: model.days), said: note?.text,
+            onPay: payDebt, onRefit: refit, onClose: { showsStars = false }
+        )
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.background)
     }
 
     private func actions(_ site: Int) -> MuseumTankActions {
