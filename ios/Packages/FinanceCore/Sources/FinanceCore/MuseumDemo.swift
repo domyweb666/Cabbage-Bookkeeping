@@ -261,6 +261,8 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         MuseumRules.setStar(6, state: &state)
         state.mats = MuseumMats(food: 6, ride: 3, fun: 1, shop: 0)
         state.free = 0
+        // 還了四期以後手上常常剩 0 張。留 60 張：看得到「可以修了」，修一缸（珊瑚館 50 張）之後又不夠。
+        state.tickets = max(state.tickets, 60)
     }
 
     /// 第 60 天的樣子：珊瑚館第二缸最大，放了沉船和兩個造景，也是招牌；另外幾缸各放一個。

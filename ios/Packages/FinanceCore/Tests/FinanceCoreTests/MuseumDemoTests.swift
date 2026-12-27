@@ -22,6 +22,7 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(museum.paid, 4, "開了珊瑚館，至少還了 4 期")
         XCTAssertTrue(museum.sites.contains { $0 == nil }, "還有壞掉的缸可以修")
         XCTAssertGreaterThan(museum.due, 0, "有門票可以收")
+        XCTAssertGreaterThanOrEqual(museum.tickets, 50, "手上的門票夠在珊瑚館修一缸")
         let guest = MuseumIncome.guest(on: today, state: museum, days: days)
         XCTAssertEqual(guest, .date)
         XCTAssertEqual(museum.tank(at: 7)?.hasShip, true, "沉船一定要放成")

@@ -12,9 +12,14 @@ on:
         type: choice
         options: [macos-26, macos-15-intel]
         default: macos-26
+      tests:
+        description: 只跑這幾個畫面測試（逗號分開，可以寫到哪一條，例如 MuseumTakeoverUITests,MuseumFlowTests/testOpenThirdHall）。留空跑全部。蘋果機器難排時，用來單獨重驗紅的那幾條。
+        type: string
+        default: ""
 
+# 指定測試的那種跟跑全部的分開排，互不擠掉；同一種的新的還是會擠掉舊的。
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.tests && 'some' || 'all' }}
   cancel-in-progress: true
 
 jobs:
@@ -40,6 +45,8 @@ jobs:
   # 開關與說明在 ios/BaicaiWatch/watch.yml。
   watch:
     name: 手錶 app 編得過
+    # 只跑指定的幾條測試時不編手錶，少排一台機器。
+    if: ${{ !inputs.tests }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 90
     env:
@@ -114,59 +121,58 @@ jobs:
           path: ios/watch-*.log
           retention-days: 14
 
+  # 畫面測試分成哪幾份。平常四份同時跑；手動觸發時填了 tests，就只開一份跑那幾條。
+  plan:
+    name: 畫面測試怎麼分
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.make.outputs.matrix }}
+    steps:
+      - name: 排出每一份要跑的測試
+        id: make
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+
+          # 前三份點名，「其他」跑沒點名的全部，新增的測試檔不會漏掉。
+          groups = [
+              ("記帳", "entry", ["AIFinanceUITests", "WeeklyBidUITests"]),
+              ("水族館", "aquarium", [
+                  "AquariumDexTests", "AquariumFeelTests", "AquariumNightTests", "AquariumPlayedTests", "AquariumTests",
+              ]),
+              ("新館", "museum", [
+                  "EntryMaterialTests", "LedgerDayTests", "MuseumFinishTests", "MuseumFlowTests", "MuseumLooksTests",
+                  "MuseumNeedsTests", "MuseumTodayTests", "RootTabsTests", "TankThemeTests",
+              ]),
+          ]
+          only = [t.strip() for t in os.environ.get("TESTS", "").split(",") if t.strip()]
+          legs = []
+          if only:
+              pick = " ".join("-only-testing:AIFinanceUITests/" + t for t in only)
+              legs.append({"part": "指定的幾條", "slug": "some", "pick": pick})
+          else:
+              named = []
+              for part, slug, classes in groups:
+                  named += classes
+                  pick = " ".join("-only-testing:AIFinanceUITests/" + c for c in classes)
+                  legs.append({"part": part, "slug": slug, "pick": pick})
+              pick = " ".join("-skip-testing:AIFinanceUITests/" + c for c in named)
+              legs.append({"part": "其他", "slug": "rest", "pick": pick})
+          print("matrix=" + json.dumps({"include": legs}, ensure_ascii=False))
+          PY
+
   ios:
-    # 畫面測試一輪要 75 分鐘以上，拆四份同時跑。「其他」跑前三份沒點名的全部，新增的測試檔不會漏掉。
+    # 畫面測試一輪要 75 分鐘以上，拆四份同時跑，怎麼分看上面的 plan。
     name: iOS（${{ matrix.part }}）
+    needs: plan
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 240
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - part: 記帳
-            slug: entry
-            pick: >-
-              -only-testing:AIFinanceUITests/AIFinanceUITests
-              -only-testing:AIFinanceUITests/WeeklyBidUITests
-          - part: 水族館
-            slug: aquarium
-            pick: >-
-              -only-testing:AIFinanceUITests/AquariumDexTests
-              -only-testing:AIFinanceUITests/AquariumFeelTests
-              -only-testing:AIFinanceUITests/AquariumNightTests
-              -only-testing:AIFinanceUITests/AquariumPlayedTests
-              -only-testing:AIFinanceUITests/AquariumTests
-          - part: 新館
-            slug: museum
-            pick: >-
-              -only-testing:AIFinanceUITests/EntryMaterialTests
-              -only-testing:AIFinanceUITests/LedgerDayTests
-              -only-testing:AIFinanceUITests/MuseumFinishTests
-              -only-testing:AIFinanceUITests/MuseumFlowTests
-              -only-testing:AIFinanceUITests/MuseumLooksTests
-              -only-testing:AIFinanceUITests/MuseumNeedsTests
-              -only-testing:AIFinanceUITests/MuseumTodayTests
-              -only-testing:AIFinanceUITests/RootTabsTests
-              -only-testing:AIFinanceUITests/TankThemeTests
-          - part: 其他
-            slug: rest
-            pick: >-
-              -skip-testing:AIFinanceUITests/AIFinanceUITests
-              -skip-testing:AIFinanceUITests/WeeklyBidUITests
-              -skip-testing:AIFinanceUITests/AquariumDexTests
-              -skip-testing:AIFinanceUITests/AquariumFeelTests
-              -skip-testing:AIFinanceUITests/AquariumNightTests
-              -skip-testing:AIFinanceUITests/AquariumPlayedTests
-              -skip-testing:AIFinanceUITests/AquariumTests
-              -skip-testing:AIFinanceUITests/EntryMaterialTests
-              -skip-testing:AIFinanceUITests/LedgerDayTests
-              -skip-testing:AIFinanceUITests/MuseumFinishTests
-              -skip-testing:AIFinanceUITests/MuseumFlowTests
-              -skip-testing:AIFinanceUITests/MuseumLooksTests
-              -skip-testing:AIFinanceUITests/MuseumNeedsTests
-              -skip-testing:AIFinanceUITests/MuseumTodayTests
-              -skip-testing:AIFinanceUITests/RootTabsTests
-              -skip-testing:AIFinanceUITests/TankThemeTests
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
 
