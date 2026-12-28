@@ -213,7 +213,7 @@ public struct MuseumParams: Hashable, Sendable {
 
     // 開館布置、星等、裝修
     /// 開館布置六樣各要幾張門票，照裝的先後。沒有期限。
-    public var setup = [30, 50, 80, 110, 150, 180]
+    public var pieceTickets = [30, 50, 80, 110, 150, 180]
     /// 升到 2、3、4、5 星各要什麼。
     public var stars = [
         MuseumStarRule(tanks: 3, popularity: 20, paid: 2, refits: 0),
