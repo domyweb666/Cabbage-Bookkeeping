@@ -34,26 +34,90 @@ struct PickedCategory: View {
 
 /// 「分類」和右邊的「編輯」那一排。固定在格子上面，分類捲到哪裡都按得到「編輯」。
 struct CategoryHeader: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// 這一筆的小提示。都沒有就只有標題。
+    var hint = EntryHint()
     let onEdit: () -> Void
 
     var body: some View {
-        HStack {
-            Text(Words.Entry.category)
-                .foregroundStyle(Theme.secondaryText)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: Gap.item)
-            Button(action: onEdit) {
-                Text(Words.Entry.editCategories)
-                    .foregroundStyle(Theme.accent)
-                    .frame(minWidth: Metric.touch, minHeight: Metric.touch, alignment: .trailing)
-                    .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Gap.item) {
+                Text(Words.Entry.category)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize()
+                    .accessibilityAddTraits(.isHeader)
+                // 提示夾在標題和「編輯」中間，本來就空著的地方，出不出現都不會推動版面。
+                if !typeSize.isAccessibilitySize {
+                    EntryHintLine(hint: hint)
+                }
+                Spacer(minLength: 0)
+                Button(action: onEdit) {
+                    Text(Words.Entry.editCategories)
+                        .foregroundStyle(Theme.accent)
+                        .fixedSize()
+                        .frame(minWidth: Metric.touch, minHeight: Metric.touch, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(Words.Entry.editCategoriesSpoken)
+                .accessibilityIdentifier("editCategories")
             }
-            .buttonStyle(.press)
-            .accessibilityLabel(Words.Entry.editCategoriesSpoken)
-            .accessibilityIdentifier("editCategories")
+            // 字放到無障礙大小時一排放不下，自己一行。
+            if typeSize.isAccessibilitySize {
+                EntryHintLine(hint: hint)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .padding(.bottom, Gap.item)
+            }
         }
         .font(Typo.subheadline.font)
         .padding(.horizontal, Gap.screenMargin + Gap.tight)
+    }
+}
+
+/// 記一筆要順便說的一句：喊價那一組還剩多少、這筆拿什麼材料、今天的材料拿滿了。一次只說一件。
+struct EntryHint {
+    var category: TxCategory?
+    var amount = 0
+    /// 喊價那一組這週還剩多少（LedgerModel.bidLeft）。nil 不說。
+    var bidLeft: Int?
+    /// 這一筆記下會拿到幾份水族館材料（LedgerModel.nextMuseumGain）。0 不說。
+    var materials = 0
+    /// 記下這一筆之後離下一個目標還差多少，接在材料那一句後面。nil 不說。
+    var goal: MuseumEntryGoal?
+    /// 今天的材料拿滿了。
+    var isFull = false
+}
+
+/// 上面那一句的樣子：小字、不加底色，不跟備註欄搶（多米 2026-12-28）。
+struct EntryHintLine: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    let hint: EntryHint
+
+    var body: some View {
+        if let left = hint.bidLeft {
+            bidLine(left, amount: hint.amount)
+                .transition(.opacity)
+        } else if hint.materials > 0 {
+            MuseumEntryLine(count: hint.materials, category: hint.category, goal: hint.goal)
+                .transition(.opacity)
+        } else if hint.isFull {
+            MuseumEntryFullLine()
+                .transition(.opacity)
+        }
+    }
+
+    /// 花錢之前先看到這週還能花多少（多米 2026-12-23）。超過是淡橘，不用紅。
+    /// 讀屏念得到完整的一句。
+    private func bidLine(_ left: Int) -> some View {
+        Text(Words.Bid.entryLine(left: left, amount: amount))
+            .font(Typo.footnote.font.weight(.medium).monospacedDigit())
+            .foregroundStyle(left < 0 ? Theme.crowdText : Theme.secondaryText)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
+            .accessibilityLabel(Words.Bid.entrySpoken(left: left, amount: amount))
+            .accessibilityIdentifier("entryBidLine")
     }
 }
 

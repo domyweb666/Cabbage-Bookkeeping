@@ -2,12 +2,11 @@ import FinanceCore
 import SwiftUI
 
 // 記帳這邊拿到材料時看到的東西（草稿 A、H）：
-// 記一筆白卡裡「這筆拿 2 份海藻」那一行（拿滿了換一句）、對帳和月結共用的「自選材料 +N」那張卡。
+// 記一筆分類標題旁邊「這筆拿 2 份海藻」那一句（拿滿了換一句）、對帳和月結共用的「自選材料 +N」那張卡。
 
 extension Theme.Part {
-    /// 記一筆那一行的材料圖示，高度不夠時縮小。
-    static let museumEntryIcon: CGFloat = 26
-    static let museumEntryIconTight: CGFloat = 20
+    /// 記一筆那一句前面的材料圖示。
+    static let museumEntryIcon: CGFloat = 20
     /// 對帳、月結拿到的材料，一份一個圖示，一排五個。
     static let museumGainIcon: CGFloat = 48
     static let museumGainColumns = 5
@@ -29,8 +28,8 @@ extension Motion {
 
 // MARK: - 記一筆
 
-/// 記一筆白卡裡那一行：這一筆記下會拿到什麼、離下一個目標還差多少。還沒選分類只說幾份。
-/// 平常固定一排：再高就會吃掉下面的分類和數字鍵盤（跟喊價那一行一樣）。
+/// 記一筆分類標題旁邊那一句：這一筆記下會拿到什麼、離下一個目標還差多少。還沒選分類只說幾份。
+/// 平常固定一排、用短的說法；讀屏念完整的兩句。
 /// 字放到無障礙大小時分類是用捲的，讓得出位置，兩句各自換行。
 struct MuseumEntryLine: View {
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -39,8 +38,6 @@ struct MuseumEntryLine: View {
     let category: TxCategory?
     /// 記下之後離下一個目標還差多少。nil 只說拿什麼。
     var goal: MuseumEntryGoal?
-    /// 高度不夠，擠一點。
-    var isTight = false
 
     private var kind: MuseumKind? { category.flatMap { MuseumKind(category: $0) } }
 
@@ -49,20 +46,19 @@ struct MuseumEntryLine: View {
     }
 
     /// 兩句連在一起。沒有目標可說時就是第一句。
-    private var full: String { gain + (goal.map { Words.EntryMaterials.goal($0) } ?? "") }
+    private var full: String { gain + (goal.map { "。" + Words.EntryMaterials.goal($0) } ?? "") }
 
     var body: some View {
         HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: Gap.tight) {
-            MuseumMaterialIcon(kind, size: isTight ? Theme.Part.museumEntryIconTight : Theme.Part.museumEntryIcon)
+            MuseumMaterialIcon(kind, size: Theme.Part.museumEntryIcon)
             if typeSize.isAccessibilitySize {
                 sentences
             } else {
                 words
-                    .foregroundStyle(Theme.onAccentSoft)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
             }
         }
-        .museumEntryBand(isTight: isTight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(full)
         .accessibilityIdentifier("museum-entry-gain")
@@ -74,52 +70,38 @@ struct MuseumEntryLine: View {
             Text(gain)
             if let goal { Text(Words.EntryMaterials.goal(goal)) }
         }
-        .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
-        .foregroundStyle(Theme.onAccentSoft)
+        .font(Typo.subheadline.font.monospacedDigit())
+        .foregroundStyle(Theme.secondaryText)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 兩句放得下就都寫；放不下先換小一號，再不行只留第一句。
+    /// 兩句放得下就都寫，放不下只留第一句。
     private var words: some View {
         ViewThatFits(in: .horizontal) {
-            Text(full)
-                .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
-            Text(full)
-                .font(Typo.footnote.font.weight(.medium).monospacedDigit())
+            Text(short)
             Text(gain)
-                .font(Typo.subheadline.font.weight(.medium).monospacedDigit())
-                .minimumScaleFactor(0.6)
         }
+        .minimumScaleFactor(0.7)
+        .font(Typo.footnote.font.monospacedDigit())
+    }
+
+    /// 「這筆拿 2 份海藻，修缸還差 4 份」
+    private var short: String {
+        gain + (goal.map { Words.EntryMaterials.goalShort($0) } ?? "")
     }
 }
 
-/// 今天的材料拿滿了：跟上面那一行同一個位置、一樣高。
+/// 今天的材料拿滿了：跟上面那一句同一個位置。
 struct MuseumEntryFullLine: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var isTight = false
-
     var body: some View {
         Text(Words.EntryMaterials.full)
-            .font(Typo.subheadline.font.weight(.medium))
-            .foregroundStyle(Theme.onAccentSoft)
+            .font(Typo.footnote.font)
+            .foregroundStyle(Theme.secondaryText)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)
-            .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
-            .frame(minHeight: isTight ? Theme.Part.museumEntryIconTight : Theme.Part.museumEntryIcon)
-            .museumEntryBand(isTight: isTight)
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
             .accessibilityIdentifier("museum-entry-full")
-    }
-}
-
-private extension View {
-    /// 白卡裡那一行的底：淡色帶，左右跟卡片對齊。
-    func museumEntryBand(isTight: Bool) -> some View {
-        dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Gap.cardPad)
-            .padding(.vertical, isTight ? 0 : Gap.tight)
-            .background(Theme.accentSoft)
     }
 }
 

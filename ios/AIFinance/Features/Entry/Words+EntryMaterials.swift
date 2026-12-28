@@ -5,11 +5,11 @@ import FinanceCore
 
 extension Words {
     enum EntryMaterials {
-        // 金額下面那一行。
+        // 分類標題旁邊那一句。
 
-        /// 「這筆拿 2 份海藻。」
+        /// 「這筆拿 2 份海藻」
         static func gain(_ count: Int, _ kind: MuseumKind?) -> String {
-            "這筆拿 \(count) 份\(Museum.material(kind))。"
+            "這筆拿 \(count) 份\(Museum.material(kind))"
         }
 
         /// 「修缸的材料還差 1 份。」「修缸的材料就夠了。」開館不收材料，那一種現在不會出現。
@@ -20,12 +20,21 @@ extension Words {
             }
         }
 
+        /// 畫面上接在「這筆拿 2 份海藻」後面的短句：「，修缸還差 4 份」。
+        static func goalShort(_ goal: MuseumEntryGoal) -> String {
+            switch goal {
+            case .build(let left): return left > 0 ? "，\(MuseumHall.buildTitle)還差 \(left) 份" : "，\(MuseumHall.buildTitle)夠了"
+            case .openHall(let hall, let left):
+                return left > 0 ? "，開\(Museum.hall(hall))還差 \(left) 份" : "，開\(Museum.hall(hall))夠了"
+            }
+        }
+
         private static func needs(_ what: String, _ left: Int) -> String {
             left > 0 ? "\(what)的材料還差 \(left) 份。" : "\(what)的材料就夠了。"
         }
 
         /// 今天第四筆起、按過「今天沒花錢」。
-        static let full = "今天的材料拿滿了，這筆照樣記進帳本。"
+        static let full = "今天的材料拿滿了"
 
         // 材料對到哪一組分類。
 

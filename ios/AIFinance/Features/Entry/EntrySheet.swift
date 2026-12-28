@@ -207,8 +207,7 @@ struct EntrySheet: View {
         return VStack(spacing: 0) {
             EntryTopCard(
                 category: model.book.find(categoryId), amount: pad.value, note: $note,
-                noteFocused: $noteFocused, justSaved: justSaved, onUndo: { model.undo($0) },
-                bidLeft: bidLeft, materials: materials, goal: goal, isFull: isFull, isSnug: isSnug
+                noteFocused: $noteFocused, justSaved: justSaved, onUndo: { model.undo($0) }
             )
             .padding(.horizontal, Gap.screenMargin)
             .padding(.top, Gap.item)
@@ -217,7 +216,12 @@ struct EntrySheet: View {
                     .padding(.top, Gap.item)
                     .transition(.opacity)
             }
-            CategoryHeader {
+            CategoryHeader(
+                hint: EntryHint(
+                    category: model.book.find(categoryId), amount: pad.value,
+                    bidLeft: bidLeft, materials: materials, goal: goal, isFull: isFull
+                )
+            ) {
                 noteFocused = false
                 showCategories = true
             }
@@ -246,7 +250,7 @@ struct EntrySheet: View {
             }
             Keypad(pad: $pad, canSave: canSave, onSave: save)
                 .padding(.horizontal, Gap.screenMargin)
-                .padding(.vertical, isSnug && (bidLeft != nil || materials > 0 || isFull) ? Gap.item : Gap.group)
+                .padding(.vertical, isSnug ? Gap.item : Gap.group)
                 // 先分給數字鍵盤（最高一鍵 60），剩下的才給中間的空白。
                 .layoutPriority(1)
         }
@@ -460,7 +464,7 @@ extension EntrySheet {
         return layoutHeight < Theme.Part.entryShort
     }
 
-    /// 高度不夠多放一行。改一筆多一排收據照片，一律算不夠；字放大一號以上也是。
+    /// 高度比較緊。改一筆多一排收據照片，一律算不夠；字放大一號以上也是。
     private var isSnug: Bool {
         original != nil || typeSize > .large || (layoutHeight ?? 0) < Theme.Part.entrySnug
     }
