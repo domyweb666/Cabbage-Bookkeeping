@@ -2,7 +2,7 @@
 import XCTest
 
 // 經營水族館：目錄、拿材料、換日收門票、客人、買魚、存檔容錯、舊玩家轉換。
-// 修缸、升級、換材料、欠款、星等的數字由 MuseumGoldenTests 跟試玩版逐步比對；舊存檔怎麼接上在 MuseumTakeoverTests。
+// 修缸、升級、換材料、開館布置、星等的數字由 MuseumGoldenTests 跟試玩版逐步比對；舊存檔怎麼接上在 MuseumTakeoverTests。
 
 private let days = Days.taipei
 private let firstDay = "2026-12-23"
@@ -83,9 +83,9 @@ final class MuseumCatalogTests: XCTestCase {
         let params = MuseumParams.standard
         XCTAssertEqual(params.halls.map(\.stars), [1, 3, 4, 5, 5], "開館看星等，不收材料")
         XCTAssertEqual(params.halls.map(\.tickets), [0, 300, 1000, 4000, 9000])
-        XCTAssertEqual(params.debt, [30, 50, 80, 110, 150, 180])
-        XCTAssertEqual(params.debt.reduce(0, +), 600)
-        XCTAssertEqual(params.debt.count, MuseumPiece.allCases.count, "還一期亮一塊，要一樣多")
+        XCTAssertEqual(params.pieceTickets, [30, 50, 80, 110, 150, 180])
+        XCTAssertEqual(params.pieceTickets.reduce(0, +), 600)
+        XCTAssertEqual(params.pieceTickets.count, MuseumPiece.allCases.count, "還一期亮一塊，要一樣多")
         XCTAssertEqual(params.stars.count, 4, "2 到 5 星")
         XCTAssertEqual(MuseumRefit.allCases.map { MuseumTakeover.refitPrice($0) }, [200, 400, 800])
         XCTAssertEqual(params.swap, 3)

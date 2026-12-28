@@ -1,32 +1,27 @@
 import Foundation
 
-// 接手水族館（多米 2026-12-27）：欠款分期、還一期亮一塊、星等、還完之後的裝修、開場的信、舊玩家怎麼接上。
-// 數值照 design/takeover-proto-1227/index.html，都在 MuseumParams。
-// 「星等」在程式裡叫 stars；MuseumState.star 是招牌缸在第幾個缸位，兩個不一樣。
+// 開館布置（多米 2026-12-28「這不是遊戲，不要負債，可以說新開始」）：用門票裝招牌、燈這六樣，裝一樣亮一塊，沒有期限；
+// 還有星等、裝完之後的加碼布置、開場的那張卡、舊玩家怎麼接上。
+// 26 版叫開館布置、分六期、每週開放一期，拿掉了。存檔欄位 paid 沿用：付過幾期就是裝好幾樣。
+// 數值在 MuseumParams。「星等」在程式裡叫 stars；MuseumState.star 是招牌缸在第幾個缸位，兩個不一樣。
 
-/// 欠款現在的樣子。
-public struct MuseumDebt: Hashable, Sendable {
-    /// 還了幾期。
+/// 開館布置現在的樣子。
+public struct MuseumSetup: Hashable, Sendable {
+    /// 裝好幾樣。
     public let paid: Int
-    /// 一共幾期。
+    /// 一共幾樣。
     public let count: Int
-    /// 還欠幾張門票。
-    public let left: Int
-    /// 接手後第幾週，從 1 開始。
-    public let week: Int
-    /// 現在可以還幾期：開放了還沒還的。0 是這週的還過了，等下週。
-    public let open: Int
-    /// 下一期要幾張。還完了是 nil。
+    /// 下一樣要幾張門票。都裝好了是 nil。
     public let next: Int?
-    /// 還下一期還差幾張門票。只看手上的，等著收的不算。
+    /// 裝下一樣還差幾張門票。只看手上的，等著收的不算。
     public let shortTickets: Int
-    /// 還了下一期會亮哪一塊。還完了是 nil。
+    /// 下一樣是哪一塊。都裝好了是 nil。
     public let nextPiece: MuseumPiece?
 
-    /// 六期都還完了，館是你的了。
+    /// 六樣都裝好了，正式開幕。
     public var isCleared: Bool { paid >= count }
     /// 現在按得下去。
-    public var canPay: Bool { open > 0 && shortTickets == 0 }
+    public var canInstall: Bool { next != nil && shortTickets == 0 }
 }
 
 /// 升下一顆星還差什麼。
@@ -36,7 +31,7 @@ public struct MuseumStarNeeds: Hashable, Sendable {
         case tanks
         /// 全館人氣。
         case popularity
-        /// 欠款還了幾期。
+        /// 開館布置裝好幾樣。
         case paid
         /// 裝修做了幾項。
         case refits
@@ -55,13 +50,13 @@ public struct MuseumStarNeeds: Hashable, Sendable {
 
     /// 要升到幾星。
     public let next: Int
-    /// 照畫面上的順序：缸、人氣、還款，5 星多一條裝修。夠了的也在裡面。
+    /// 照畫面上的順序：缸、人氣、開館布置，5 星多一條裝修。夠了的也在裡面。
     public let items: [Item]
 }
 
 /// 一打開要先給人看的東西。
 public enum MuseumIntro: Hashable, Sendable {
-    /// 新玩家：前館長的信。
+    /// 新玩家：「你的水族館，今天開始」。
     case letter
     /// 更新前就在玩的人：一則簡短說明，缸、魚、材料、門票都還在。
     case veteranNote
@@ -70,8 +65,8 @@ public enum MuseumIntro: Hashable, Sendable {
 public enum MuseumTakeover {
     // MARK: - 舊玩家接上
 
-    /// 第 1 版的存檔補上接手那一天。缸、魚、材料、門票一樣都不動，蓋過的缸就是修好的缸，開過的館照樣開著。
-    /// 欠款從這一天起算第一週。星等照現在的樣子算：欠款一期都還沒還，所以先是 1 星，還了就升。
+    /// 第 1 版的存檔補上接手那一天。缸、魚、材料、門票一樣都不動，蓋過的缸就是布置好的缸，開過的館照樣開著。
+    /// 星等照現在的樣子算：布置一樣都還沒裝，所以先是 1 星，裝了就升。
     /// 補過就不再動，每次讀存檔都可以叫。
     public static func adopt(_ state: inout MuseumState, on day: String) {
         guard state.takeoverOn == nil else { return }
@@ -86,7 +81,7 @@ public enum MuseumTakeover {
         return state.isVeteran ? .veteranNote : .letter
     }
 
-    /// 看過了（按了「我來接手」）。已經看過回 false。
+    /// 看過了（按了「開始布置」）。已經看過回 false。
     @discardableResult
     public static func markIntroSeen(_ state: inout MuseumState) -> Bool {
         guard !state.introSeen else { return false }
@@ -94,39 +89,23 @@ public enum MuseumTakeover {
         return true
     }
 
-    // MARK: - 欠款
+    // MARK: - 開館布置
 
-    /// 接手後第幾週，從 1 開始，七天一週。還沒補上接手日、時鐘倒退都算第 1 週。
-    public static func week(_ state: MuseumState, today: String, days: Days) -> Int {
-        guard let first = state.takeoverOn, let start = days.date(of: first), let now = days.date(of: today) else {
-            return 1
-        }
-        // 兩邊都是當天中午，日光節約那天差一小時，四捨五入就對了。
-        let gap = Int((now.timeIntervalSince(start) / 86_400).rounded())
-        return max(0, gap) / 7 + 1
-    }
-
-    public static func debt(
-        _ state: MuseumState, today: String, days: Days, params: MuseumParams = .standard
-    ) -> MuseumDebt {
-        let count = params.debt.count
+    public static func setup(_ state: MuseumState, params: MuseumParams = .standard) -> MuseumSetup {
+        let count = params.pieceTickets.count
         let paid = min(state.paid, count)
-        let week = Self.week(state, today: today, days: days)
-        let next = paid < count ? params.debt[paid] : nil
-        return MuseumDebt(
-            paid: paid, count: count, left: params.debt.dropFirst(paid).reduce(0, +), week: week,
-            open: max(0, min(count, week) - paid), next: next,
+        let next = paid < count ? params.pieceTickets[paid] : nil
+        return MuseumSetup(
+            paid: paid, count: count, next: next,
             shortTickets: max(0, (next ?? 0) - state.tickets), nextPiece: MuseumPiece(rawValue: paid)
         )
     }
 
-    /// 還一期。這週的還過了、門票不夠、已經還完都不動。晚還不罰，前面沒還的之後可以一期一期補。
+    /// 裝下一樣。門票不夠、都裝好了都不動。沒有期限，門票夠就能一直裝。
     @discardableResult
-    public static func payDebt(
-        _ state: inout MuseumState, today: String, days: Days, params: MuseumParams = .standard
-    ) -> Bool {
-        let now = debt(state, today: today, days: days, params: params)
-        guard now.canPay, let amount = now.next else { return false }
+    public static func installPiece(_ state: inout MuseumState, params: MuseumParams = .standard) -> Bool {
+        let now = setup(state, params: params)
+        guard now.canInstall, let amount = now.next else { return false }
         state.tickets -= amount
         state.paid = now.paid + 1
         return true
@@ -139,9 +118,9 @@ public enum MuseumTakeover {
 
     // MARK: - 裝修
 
-    /// 欠款還完才有裝修。
+    /// 六樣都裝好才有加碼布置。
     public static func refitsOpen(_ state: MuseumState, params: MuseumParams = .standard) -> Bool {
-        state.paid >= params.debt.count
+        state.paid >= params.pieceTickets.count
     }
 
     public static func refitPrice(_ refit: MuseumRefit, params: MuseumParams = .standard) -> Int {
@@ -153,7 +132,7 @@ public enum MuseumTakeover {
             && state.tickets >= refitPrice(refit, params: params)
     }
 
-    /// 做一項裝修，全館門票多 5%。欠款沒還完、做過了、門票不夠都不動。
+    /// 做一項裝修，全館門票多 5%。六樣還沒裝完、做過了、門票不夠都不動。
     @discardableResult
     public static func refit(
         _ refit: MuseumRefit, state: inout MuseumState, params: MuseumParams = .standard

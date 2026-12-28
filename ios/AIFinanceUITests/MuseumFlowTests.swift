@@ -1,7 +1,7 @@
 import XCTest
 
-/// 經營水族館玩一輪：記帳拿材料、收門票、修缸、放魚、搬家、換招牌、開館、對帳、月結、改版說明。
-/// 欠款、星等、裝修、前館長的信在 MuseumTakeoverUITests.swift。
+/// 經營水族館玩一輪：記帳拿材料、收門票、布置、放魚、搬家、換招牌、開館、對帳、月結、改版說明。
+/// 開館布置、星等、裝修、開場的卡在 MuseumTakeoverUITests.swift。
 /// 共用的小工具在 MuseumUITestCase.swift。
 /// 門票和材料都是從畫面上讀前後兩次來比；只有規則寫死的「對帳 5 份、月結 10 份」寫在這裡。
 final class MuseumFlowTests: MuseumUITestCase {
@@ -84,9 +84,9 @@ final class MuseumFlowTests: MuseumUITestCase {
         expect("monthTotal", spent + 120, "本月支出要加上這一筆")
     }
 
-    // MARK: - 修缸、魚、升級
+    // MARK: - 布置、魚、升級
 
-    /// 修一缸扣門票；海藻用完了，下一個壞掉的缸修不成海藻林，要說還差什麼。
+    /// 修一缸扣門票；海藻用完了，下一個空的缸修不成海藻林，要說還差什麼。
     func testBuildThenCannotAfford() throws {
         launch("mid")
         enterMuseum()
@@ -95,10 +95,10 @@ final class MuseumFlowTests: MuseumUITestCase {
         openSite(broken, "museum-build-food")
         let price = try XCTUnwrap(numbers(in: text("修一個要").label).last, "上面要寫修一個多少")
         pickTank("food")
-        XCTAssertTrue(any("museum-build-go").isEnabled, "海藻夠修成海藻林")
+        XCTAssertTrue(any("museum-build-go").isEnabled, "海藻夠布置成海藻林")
         build("food")
         closeTank()
-        expect("museum-tickets", before - price, "修缸要扣門票")
+        expect("museum-tickets", before - price, "布置要扣門票")
         XCTAssertTrue(wait(broken, contains: "海藻林"), "那個缸位要變成海藻林")
 
         openSite(brokenSite(), "museum-build-food")
@@ -211,7 +211,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         launch("mid")
         enterMuseum()
         let tickets = try readNumber("museum-tickets")
-        // 進來停在招牌那一館（珊瑚館），有缸也有壞掉的缸。
+        // 進來停在招牌那一館（珊瑚館），有缸也有空的缸。
         let old = site("人氣")
         let new = brokenSite()
         openSite(old, "museum-tank-close")
@@ -220,7 +220,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         XCTAssertTrue(wait(old, contains: "這一缸"), "要搬的那一缸要標出來")
         XCTAssertTrue(wait(new, contains: "搬到這裡"))
         tap(new) { label(new).contains("人氣") }
-        XCTAssertTrue(wait(old, contains: "壞掉的缸"), "原來的缸位空出來")
+        XCTAssertTrue(wait(old, contains: "空的缸"), "原來的缸位空出來")
         XCTAssertFalse(any("museum-cancel").exists, "搬完就結束")
         expect("museum-tickets", tickets, "搬家不用門票")
     }
@@ -289,7 +289,7 @@ final class MuseumFlowTests: MuseumUITestCase {
 
     // MARK: - 更新後第一次打開
 
-    /// 先看到改版說明，關掉後才是前館長的信；門票對得上，以前的魚放進缸不用門票。兩張看過都不再出現。
+    /// 先看到改版說明，關掉後才是開場的卡；門票對得上，以前的魚放進缸不用門票。兩張看過都不再出現。
     func testWelcomeShowsOnce() throws {
         launch("upgrade", extra: ["-museumIntro"], landmark: "museum-welcome-title")
         XCTAssertFalse(any("museum-letter-title").exists, "改版說明還沒關，信先不出來")

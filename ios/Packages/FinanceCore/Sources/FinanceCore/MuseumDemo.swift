@@ -1,21 +1,21 @@
 import Foundation
 
 /// 畫面測試用：經營水族館玩到一半的樣子（啟動參數 -museumDemo）。
-/// 照規則一天一天玩出來（記帳、還欠款、修缸、買魚），紀錄和每天的門票對得上。
+/// 照規則一天一天玩出來（記帳、裝開館布置、修缸、買魚），紀錄和每天的門票對得上。
 /// 畫面測試要看得到的樣子（開了珊瑚館、能開洄游館）不靠運氣：玩到那天還沒有的，最後直接補上（ensure）。
 public enum MuseumDemo: String, CaseIterable, Sendable {
     /// 剛開始：一筆紀錄都沒有，只有開館送的。
     case start
-    /// 第 33 天：欠款還了 4 期、3 星，開了珊瑚館，有門票可以收，招牌缸沒對上今天的客人。
+    /// 第 33 天：開館布置裝了 4 樣、3 星，開了珊瑚館，有門票可以收，招牌缸沒對上今天的客人。
     /// 手上的材料另外調過，修缸清單才看得到夠、不夠兩種。
     case mid
-    /// 第 60 天：欠款還完、4 星，收完門票就能開洄游館。上個月還沒月結。
+    /// 第 60 天：開館布置裝完、4 星，收完門票就能開洄游館。上個月還沒月結。
     /// 八種造景都放了出來，大缸、裡面的大魚和造景是另外擺的，沒有從門票扣。
     case rich
     /// 剛從舊水族館更新上來：有紀錄、珍珠和來過的魚，館還沒換。
     case upgrade
-    /// 接手水族館之前就在玩的人：館跟 mid 一樣，但存檔是舊的，欠款一期都還沒還。
-    /// 打開 app 會補上接手日，看到的是舊玩家的說明，不是前館長的信。
+    /// 接手水族館之前就在玩的人：館跟 mid 一樣，但存檔是舊的，開館布置一樣都還沒裝。
+    /// 打開 app 會補上接手日，看到的是舊玩家的說明，不是開場的卡。
     case veteran
 
     /// 沒指定今天時用這一天（週三，這一週還沒對帳）。
@@ -109,7 +109,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
                 checks.append(Self.check(on: day, transactions: transactions, days: days))
                 MuseumRules.creditReconcile(&museum, day: day, days: days)
             }
-            Self.play(&museum, day: day, days: days, saves: number >= savesFrom, holds: number > length - 3)
+            Self.play(&museum, number: number, saves: number >= savesFrom, holds: number > length - 3)
             Self.pickStar(&museum, day: day, days: days)
         }
         MuseumIncome.settle(&museum, today: today, days: days)
@@ -173,10 +173,11 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
 
     // MARK: - 會排缸的人怎麼玩
 
-    /// 先還欠款，再修缸，再補小魚，再開館，剩下的買中魚、大魚。saves：存著開下一館。holds：材料先留著。
-    private static func play(_ state: inout MuseumState, day: String, days: Days, saves: Bool, holds: Bool) {
+    /// 先裝開館布置，再修缸，再補小魚，再開館，剩下的買中魚、大魚。saves：存著開下一館。holds：材料先留著。
+    private static func play(_ state: inout MuseumState, number: Int, saves: Bool, holds: Bool) {
         for _ in 0..<40 {
-            if MuseumTakeover.payDebt(&state, today: day, days: days) { continue }
+            // 一週最多裝一樣，示範資料的星等和門票才跟以前一樣。
+            if state.paid <= (number - 1) / 7, MuseumTakeover.installPiece(&state) { continue }
             if build(&state, saves: saves, holds: holds) { continue }
             if buy(upTo: .small, state: &state) { continue }
             let isFull = !state.sites.contains { $0 == nil }
@@ -233,7 +234,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         if let best { MuseumRules.setStar(best, state: &state) }
     }
 
-    /// 前 tanks 個缸位都要有缸、有魚，欠款至少還了 paid 期，珊瑚館要開著。照規則玩出來已經有的不動。
+    /// 前 tanks 個缸位都要有缸、有魚，開館布置至少裝了 paid 樣，珊瑚館要開著。照規則玩出來已經有的不動。
     private static func ensure(_ state: inout MuseumState, tanks: Int, paid: Int) {
         let size = MuseumParams.standard.sitesPerHall
         if state.halls < 2 {
@@ -261,7 +262,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         MuseumRules.setStar(6, state: &state)
         state.mats = MuseumMats(food: 6, ride: 3, fun: 1, shop: 0)
         state.free = 0
-        // 還了四期以後手上常常剩 0 張。留 60 張：看得到「可以修了」，修一缸（珊瑚館 50 張）之後又不夠。
+        // 裝了四樣以後手上常常剩 0 張。留 60 張：看得到「可以修了」，修一缸（珊瑚館 50 張）之後又不夠。
         state.tickets = max(state.tickets, 60)
     }
 

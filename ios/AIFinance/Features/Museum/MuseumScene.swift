@@ -1,7 +1,7 @@
 import CoreGraphics
 import FinanceCore
 
-/// 每個缸位的位置和大小（世界座標），標籤照這個貼。還沒修的是壞掉的小缸，跟最小的缸一樣大、一樣點得到。
+/// 每個缸位的位置和大小（世界座標），標籤照這個貼。還沒修的是空的小缸，跟最小的缸一樣大、一樣點得到。
 struct MuseumSpot {
     let x: Float
     let z: Float

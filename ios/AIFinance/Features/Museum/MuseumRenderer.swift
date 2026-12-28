@@ -40,7 +40,7 @@ struct MuseumItem {
     /// 魚缸主題才會填，看 MuseumSkin.swift。
     var glow = SIMD4<Float>.zero
     /// x 是高過哪裡就不畫（世界座標）。只有注水中的造景會填，其他的高到碰不到。
-    /// y 是多破舊（0…1），壞掉的缸的玻璃照這個畫裂痕，其他都是 0。
+    /// y 沒有用。
     var cut = SIMD4<Float>(MuseumItem.uncut, 0, 0, 0)
 
     static let uncut: Float = 1_000_000
@@ -231,7 +231,6 @@ final class MuseumRenderer {
         made.fin = SIMD4(item.fin.x, item.fin.y, item.fin.z, 0)
         made.tip = SIMD4(item.tip.x, item.tip.y, item.tip.z, 0)
         made.cut.x = item.cut ?? MuseumItem.uncut
-        made.cut.y = item.worn
         return made
     }
 

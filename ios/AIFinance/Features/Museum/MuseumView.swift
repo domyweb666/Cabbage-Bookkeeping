@@ -32,7 +32,7 @@ struct MuseumView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openReconcile) private var openReconcile
     @Environment(\.closeMonth) private var closeMonth
-    /// 從舊水族館換過來、「水族館改版了」那一頁還沒看。看完才輪到前館長的信。
+    /// 從舊水族館換過來、「水族館改版了」那一頁還沒看。看完才輪到開場的卡。
     @AppStorage(MuseumLayer.welcomeKey) private var isWelcomeWaiting = false
 
     private let onTab: (RootTab) -> Void
@@ -58,7 +58,7 @@ struct MuseumView: View {
     @State var note: Note?
     @State var serial = 0
     @State var isVeiled = false
-    /// 星等、欠款、裝修那個視窗。
+    /// 星等、開館布置、裝修那個視窗。
     @State var showsStars = false
     /// 一打開先看的信（或舊玩家的說明）。
     @State var intro: MuseumIntroCard?
@@ -220,7 +220,7 @@ struct MuseumView: View {
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
             state: state, hall: hall, burst: burst,
-            canPay: MuseumTakeover.debt(state, today: model.today, days: model.days).canPay, onStars: openStars,
+            canInstall: MuseumTakeover.setup(state, today: model.today, days: model.days).canInstall, onStars: openStars,
             onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
     }
@@ -364,11 +364,11 @@ struct MuseumView: View {
         }
     }
 
-    /// 星等、欠款、裝修。開到最高，三張卡用捲的。
+    /// 星等、開館布置、裝修。開到最高，三張卡用捲的。
     private func starsSheet(_ state: MuseumState) -> some View {
         MuseumStarsSheet(
-            state: state, debt: MuseumTakeover.debt(state, today: model.today, days: model.days), said: note?.text,
-            onPay: payDebt, onRefit: refit, onClose: { showsStars = false }
+            state: state, setup: MuseumTakeover.setup(state, today: model.today, days: model.days), said: note?.text,
+            onInstall: installPiece, onRefit: refit, onClose: { showsStars = false }
         )
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

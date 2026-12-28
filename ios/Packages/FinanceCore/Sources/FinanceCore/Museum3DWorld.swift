@@ -19,9 +19,9 @@ public final class Museum3DWorld {
     private var sites: [MuseumTank?] = []
     /// 這一次剛修好、升級的缸位，客人會轉頭看。
     private var pouring: [Int] = []
-    /// 壞掉的缸，靠牆那排和前面那排各一份，每個還沒修的缸位擺一個。
+    /// 空的缸，靠牆那排和前面那排各一份，每個還沒修的缸位擺一個。
     private let wrecks: [Bool: [Museum3DItem]]
-    /// 館的明暗：欠款還了幾期，還一期就亮一階。
+    /// 館的明暗：開館布置裝好幾樣，裝一樣就亮一階。
     private var fade = Museum3DGlow.Fade()
 
     /// 搬家時提多高：要過得了最高的缸。兩缸對調時另一缸再高一個缸，才不會撞在一起。
@@ -46,7 +46,7 @@ public final class Museum3DWorld {
     /// grows：要不要演過場。停住的時候給 false，直接是結果。
     public func show(_ state: MuseumState, guest: MuseumGuest, grows: Bool) {
         let moves = grows && !tanks.isEmpty
-        fade.head(to: Museum3DGlow(paid: state.paid, count: MuseumParams.standard.debt.count), moves: moves)
+        fade.head(to: Museum3DGlow(paid: state.paid, count: MuseumParams.standard.pieceTickets.count), moves: moves)
         place(state, moves: moves)
         star = tanks.indices.contains(state.star) && tanks[state.star] != nil ? state.star : nil
 
@@ -199,7 +199,7 @@ public final class Museum3DWorld {
         return frame
     }
 
-    /// 這個缸位的缸剛被提起來要搬走，還沒離開。這時候先不擺壞掉的缸，兩個疊在同一個地方會閃。
+    /// 這個缸位的缸剛被提起來要搬走，還沒離開。這時候先不擺空的缸，兩個疊在同一個地方會閃。
     private func isLeaving(_ site: Int) -> Bool {
         let spot = spots[site]
         for (other, tank) in tanks.enumerated() {

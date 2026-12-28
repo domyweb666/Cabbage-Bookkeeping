@@ -160,7 +160,7 @@ final class Museum3DWorldTests: XCTestCase {
         XCTAssertEqual(try frame().worn, 0, "一秒多就亮回來了")
     }
 
-    /// 還沒修的缸位擺壞掉的缸：有框、有玻璃，沒有水、沒有魚，整個是灰的，而且點得到。
+    /// 還沒修的缸位擺空的缸：有框、有玻璃，沒有水、沒有魚，整個是灰的，而且點得到。
     func testEmptySitesShowWrecks() throws {
         let world = Museum3DWorld(try Museum3DTests.model())
         var state = MuseumState()
@@ -176,7 +176,7 @@ final class Museum3DWorldTests: XCTestCase {
         for spot in world.spots {
             XCTAssertEqual(spot.h, Museum3DPlan.sizes[0].y, "壞掉的缸跟最小的缸一樣高，才點得到")
         }
-        // 修好就不是壞掉的缸了；停住時直接是修好的樣子。
+        // 修好就不是空的缸了；停住時直接是修好的樣子。
         state.sites[1] = tank(.ride, 0, [])
         world.show(state, guest: .school, grows: false)
         let second = world.frame(halls: 0...0).items
@@ -184,7 +184,7 @@ final class Museum3DWorldTests: XCTestCase {
         XCTAssertEqual(second.filter { $0.part.kind == .water }.count, 2)
     }
 
-    /// 搬走的缸還沒提起來的時候，原來的缸位先不擺壞掉的缸，不然兩個框疊在一起。
+    /// 搬走的缸還沒提起來的時候，原來的缸位先不擺空的缸，不然兩個框疊在一起。
     func testWreckWaitsForTheTankToLeave() throws {
         let world = Museum3DWorld(try Museum3DTests.model())
         var state = MuseumState()
@@ -199,8 +199,8 @@ final class Museum3DWorldTests: XCTestCase {
         XCTAssertEqual(wrecks(), 5, "搬走以後原來的位置是壞掉的缸")
     }
 
-    /// 欠款還一期，館慢慢亮一階；停住的時候直接到。
-    func testGlowFollowsTheDebt() throws {
+    /// 裝一樣開館布置，館慢慢亮一階；停住的時候直接到。
+    func testGlowFollowsTheSetup() throws {
         let world = Museum3DWorld(try Museum3DTests.model())
         var state = MuseumState()
         world.show(state, guest: .school, grows: true)

@@ -1,11 +1,11 @@
 import Foundation
 
 // 經營水族館的存檔（docs/經營水族館規劃-2026-12-23.md、docs/接手水族館-實作計畫-2026-12-27.md）。
-// 接手一間快倒的水族館：記帳拿材料，材料修缸，客人買票，門票買魚、還欠款、開新館。
+// 從一間空的水族館開始：記帳拿材料，材料布置缸，客人買票，門票買魚、裝開館布置、開新館。
 // 花了多少錢沒有任何一條規則會用到。
 // Museum 開頭的檔不碰存檔的讀寫和畫面：
 //   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換、
-//   MuseumTakeover 欠款、星等、裝修、開場信，MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標。
+//   MuseumTakeover 開館布置、星等、裝修、開場信，MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標。
 // 欄位在套件外只能讀，要改一律走規則，缸位的數目才不會跟館數對不上。
 
 /// 四種材料各有幾份。
@@ -137,7 +137,7 @@ public struct MuseumDay: Codable, Hashable, Sendable {
 
 /// 經營水族館的進度，全 app 一份。
 public struct MuseumState: Codable, Hashable, Sendable {
-    /// 2：接手水族館（欠款、星等、裝修）。第 1 版的存檔由 MuseumTakeover.adopt 補上。
+    /// 2：接手水族館（開館布置、星等、裝修）。第 1 版的存檔由 MuseumTakeover.adopt 補上。
     public static let currentSchema = 2
 
     /// 開館那天（舊玩家是轉換那天）。頭兩天固定來校外教學。
@@ -172,15 +172,15 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var gifted: [String]
     /// 每天拿到什麼，日子早的在前，一天最多一筆。有這一欄之前的日子沒有，見 MuseumDayLog.swift。
     public internal(set) var log: [MuseumDayLog]
-    /// 接手那天，欠款從這天起算第一週。舊玩家是更新後第一次打開的那天。nil 是還沒補上（MuseumTakeover.adopt）。
+    /// 開始那天。舊玩家是更新後第一次打開的那天。nil 是還沒補上（MuseumTakeover.adopt）。
     public internal(set) var takeoverOn: String?
-    /// 欠款還了幾期。
+    /// 開館布置裝好幾樣。
     public internal(set) var paid: Int
     /// 做好的裝修，照做的先後。
     public internal(set) var refits: [MuseumRefit]
     /// 稱號和裝修多賣的門票，還沒收的。跟缸裡的一起收。
     public internal(set) var extraDue: Int
-    /// 更新前就在玩的人：不看前館長的信，看一則簡短說明。
+    /// 更新前就在玩的人：不看開場的卡，看一則簡短說明。
     public internal(set) var isVeteran: Bool
     /// 開場的信（或舊玩家的說明）看過了。
     public internal(set) var introSeen: Bool
@@ -188,7 +188,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var starsSeen: Int
     public internal(set) var schemaVersion: Int
 
-    /// 剛接手：一缸海藻林和兩條小魚，其他缸位都是壞的。
+    /// 剛開始：一缸海藻林和兩條小魚，其他缸位都是壞的。
     public init(openedOn day: String? = nil, params: MuseumParams = .standard) {
         openedOn = day
         takeoverOn = day
@@ -266,7 +266,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         schemaVersion = box.value(.schemaVersion) ?? Self.currentSchema
 
         takeoverOn = Self.validDay(box.value(.takeoverOn))
-        paid = min(box.amount(.paid), params.debt.count)
+        paid = min(box.amount(.paid), params.pieceTickets.count)
         var done: [MuseumRefit] = []
         for name in box.list(.refits) ?? [] {
             guard let refit = MuseumRefit(rawValue: name), !done.contains(refit) else { continue }

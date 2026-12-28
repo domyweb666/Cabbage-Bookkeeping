@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-// 星等：館上面那顆「3 星」按下去的視窗，裡面三張卡：欠款（MuseumDebtCard）、星等（這裡）、裝修（MuseumRefitCard）。
+// 星等：館上面那顆「3 星」按下去的視窗，裡面三張卡：開館布置（MuseumSetupCard）、星等（這裡）、裝修（MuseumRefitCard）。
 // 注意：state.star 是招牌缸在第幾個缸位，跟星等無關。星等一律叫 stars。
 
 extension Theme.Part {
@@ -137,13 +137,13 @@ struct MuseumStarsCard: View {
 
 // MARK: - 視窗
 
-/// 按上面那顆「3 星」開的視窗：欠款、星等，欠款還完多一張裝修。
+/// 按上面那顆「3 星」開的視窗：開館布置、星等，六樣裝完多一張裝修。
 /// said 是剛做完的事那一句（還了一期、做好了、升星），館上面那一句被視窗蓋住，所以這裡自己再寫一次。
 struct MuseumStarsSheet: View {
     let state: MuseumState
-    let debt: MuseumDebt
+    let setup: MuseumSetup
     let said: String?
-    let onPay: () -> Void
+    let onInstall: () -> Void
     let onRefit: (MuseumRefit) -> Void
     let onClose: () -> Void
 
@@ -155,7 +155,7 @@ struct MuseumStarsSheet: View {
             )
             ScrollView {
                 VStack(spacing: Gap.section) {
-                    MuseumDebtCard(state: state, debt: debt, onPay: onPay)
+                    MuseumSetupCard(state: state, setup: setup, onInstall: onInstall)
                     MuseumStarsCard(state: state)
                     if MuseumTakeover.refitsOpen(state) {
                         MuseumRefitCard(state: state, onRefit: onRefit)

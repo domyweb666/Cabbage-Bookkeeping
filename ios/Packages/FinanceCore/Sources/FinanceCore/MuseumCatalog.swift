@@ -129,18 +129,18 @@ public struct MuseumStarRule: Hashable, Sendable {
     public var tanks: Int
     /// 全館人氣（含稱號和裝修的加成，不含招牌缸對上客人多賣的）。
     public var popularity: Int
-    /// 欠款還了幾期。
+    /// 開館布置裝好幾樣。
     public var paid: Int
     /// 裝修做了幾項。
     public var refits: Int
 }
 
-/// 還完欠款才能做的三項裝修：新地毯、水母燈、海底大螢幕。順序就是畫面上的順序。
+/// 六樣都裝好才能做的三項加碼布置：新地毯、水母燈、海底大螢幕。順序就是畫面上的順序。
 public enum MuseumRefit: String, Codable, CaseIterable, Sendable {
     case carpet, lamp, screen
 }
 
-/// 館的六塊，還一期亮一塊，照這個順序：招牌、門口的燈、售票口、大廳的窗、外牆、屋頂。
+/// 館的六塊，裝一樣亮一塊，照這個順序：招牌、門口的燈、售票口、大廳的窗、外牆、屋頂。
 public enum MuseumPiece: Int, CaseIterable, Sendable {
     case sign, lamps, booth, windows, wall, roof
 }
@@ -211,9 +211,9 @@ public struct MuseumParams: Hashable, Sendable {
     /// 校外教學要看到幾種魚。
     public var schoolSpecies = 3
 
-    // 欠款、星等、裝修
-    /// 欠款每一期幾張門票。每過一週多開放一期，晚還不罰。
-    public var debt = [30, 50, 80, 110, 150, 180]
+    // 開館布置、星等、裝修
+    /// 開館布置六樣各要幾張門票，照裝的先後。沒有期限。
+    public var setup = [30, 50, 80, 110, 150, 180]
     /// 升到 2、3、4、5 星各要什麼。
     public var stars = [
         MuseumStarRule(tanks: 3, popularity: 20, paid: 2, refits: 0),

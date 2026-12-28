@@ -38,7 +38,7 @@ struct MuseumSiteTag: Identifiable, Equatable {
         return (hall * size..<(hall + 1) * size).filter { state.sites.indices.contains($0) }
     }
 
-    /// 這個壞掉的缸現在修不修得起，哪一種缸都算。自選材料補得起也算：剛接手時手上只有自選材料。
+    /// 這個空的缸現在修不修得起，哪一種缸都算。自選材料補得起也算：剛接手時手上只有自選材料。
     /// 要不要用自選材料補，還是到修缸的視窗自己選。
     static func canBuild(at site: Int, state: MuseumState) -> Bool {
         guard let price = MuseumRules.buildPrice(at: site, state: state), state.tickets >= price.tickets else {

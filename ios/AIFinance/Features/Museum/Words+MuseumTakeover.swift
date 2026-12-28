@@ -1,7 +1,7 @@
 import FinanceCore
 
-// 接手水族館的字（多米 2026-12-27）：前館長的信、舊玩家的說明、欠款、六塊、星等、稱號、裝修、開館。
-// 照試玩版 design/takeover-proto-1227/index.html 和 docs/接手水族館-實作計畫-2026-12-27.md 的字表。
+// 開場的卡、舊玩家的說明、開館布置、六塊、星等、稱號、加碼布置、開館的字。
+// 照 docs/新開始-規劃-2026-12-28.md：不說負債、還錢、快倒閉。
 // 材料、缸、館的名字在 Words.Museum。數字一律從規則來，這裡不寫死。
 // 這個 enum 叫 Takeover 不叫 MuseumTakeover：在 extension Words 裡面寫 MuseumTakeover 要指到 FinanceCore 的規則。
 
@@ -9,32 +9,27 @@ extension Words {
     enum Takeover {
         // MARK: 一打開
 
-        static let letterTitle = "桌上有一封信"
-        static let letterHello = "新館長你好："
+        static let letterTitle = "你的水族館，今天開始"
 
-        /// 信的內文，一段一句。broken 是壞掉的缸、fish 是剩下的魚、owed 是欠幾張門票、mends 是材料夠修幾個缸。
-        static func letterLines(broken: Int, fish: Int, owed: Int, mends: Int) -> [String] {
+        /// 開場那張卡，一段一句。tanks 是現在有幾個缸、fish 是幾條魚。
+        static func letterLines(tanks: Int, fish: Int) -> [String] {
             [
-                "這間水族館快開不下去了。缸壞了\(spoken(broken))個，魚只剩\(spoken(fish))條，"
-                    + "還欠 \(Money.grouped(owed)) 張門票的錢。",
-                mends > 0
-                    ? "我老了，顧不動了。倉庫還有一箱材料，夠你修\(spoken(mends))個缸。"
-                    : "我老了，顧不動了。",
-                "館就交給你了，慢慢來，它不會倒。",
+                "館是空的，先有\(spoken(tanks))個缸、\(spoken(fish))條魚。",
+                "記一筆帳就有材料，拿來布置下一個缸。",
+                "慢慢來，想到再記就好。",
             ]
         }
 
-        static let letterSign = "前館長 留"
-        static let letterGo = "我來接手"
-        static let letterSaid = "館交給你了，先記一筆吧"
+        static let letterGo = "開始布置"
+        static let letterSaid = "館是你的了，先記一筆吧"
 
         static let noteTitle = "水族館改規則了"
 
-        /// 舊玩家的說明。owed 是欠幾張、count 是分幾期、tanks 是同一種缸幾個才有稱號。
-        static func noteLines(owed: Int, count: Int, tanks: Int) -> [String] {
+        /// 舊玩家的說明。count 是開館布置幾樣、tanks 是同一種缸幾個才有稱號。
+        static func noteLines(count: Int, tanks: Int) -> [String] {
             [
                 "你的缸、魚、材料、門票都還在，開過的館也照樣開著。",
-                "多了一筆 \(Money.grouped(owed)) 張門票的欠款，分 \(count) 期慢慢還，晚還不會被罰。每還一期，館會亮一塊。",
+                "多了開館布置：招牌、門口的燈、售票口這些，一共 \(count) 樣，用門票裝上，每裝一樣館會亮一塊。沒有期限。",
                 "隔壁缸不再互相加減人氣。同一種缸有 \(tanks) 個，館會有稱號，門票多賣。",
             ]
         }
@@ -64,41 +59,36 @@ extension Words {
         static func pictureSpoken(_ lit: Int) -> String { "水族館的樣子，亮了 \(lit) 塊" }
         /// 畫在圖上的字。
         static let signText = "水 族 館"
-        static let signBroken = "水 　 館"
         static let boothText = "售票"
 
-        // MARK: 欠款
+        // MARK: 開館布置
 
-        static let debtTitle = "欠款"
-        static func debtProgress(_ paid: Int, _ count: Int) -> String { "還了 \(paid)／\(count) 期" }
-        static func debtLeft(_ tickets: Int) -> String { "還欠 \(Money.grouped(tickets)) 張門票" }
-        static func debtThis(_ tickets: Int, _ piece: MuseumPiece?) -> String {
-            let first = "這一期 \(Money.grouped(tickets)) 張。"
-            return piece.map { first + "還了，「\(Self.piece($0))」就會亮。" } ?? first
+        static let setupTitle = "開館布置"
+        static func setupProgress(_ done: Int, _ count: Int) -> String { "裝好 \(done)／\(count)" }
+        static func setupNext(_ tickets: Int, _ piece: MuseumPiece) -> String {
+            "下一個：\(Self.piece(piece))，\(Money.grouped(tickets)) 張門票"
         }
 
-        static func pay(_ tickets: Int) -> String { "還這一期（\(Money.grouped(tickets)) 張）" }
+        static func install(_ tickets: Int, _ piece: MuseumPiece) -> String {
+            "裝上\(Self.piece(piece))（\(Money.grouped(tickets)) 張）"
+        }
+
         static func ticketsShort(_ tickets: Int) -> String { "門票還差 \(Money.grouped(tickets)) 張" }
         /// 手上不夠，可是有門票等著收。
         static func collectFirst(_ tickets: Int) -> String {
             "還有 \(Money.grouped(tickets)) 張門票沒收，先回館裡收門票。"
         }
 
-        static let debtNoRush = "晚一點還沒關係，不會被罰。"
-        static func debtWait(_ tickets: Int) -> String {
-            "這週的還過了。下週再還下一期，要 \(Money.grouped(tickets)) 張。"
-        }
-
-        static let debtCleared = "欠款還完了，館是你的了。"
-        static func paid(_ piece: MuseumPiece) -> String { "還了一期，「\(Self.piece(piece))」亮了" }
+        static func setupDone(_ count: Int) -> String { "\(count) 樣都裝好了，正式開幕！" }
+        static func installed(_ piece: MuseumPiece) -> String { "\(Self.piece(piece))裝好了" }
 
         // MARK: 星等
 
         static func starsTitle(_ stars: Int) -> String { "\(stars) 星水族館" }
         /// 上面那顆按鈕。
         static func starsShort(_ stars: Int) -> String { "\(stars) 星" }
-        static func starsSpoken(_ stars: Int, canPay: Bool) -> String {
-            starsTitle(stars) + (canPay ? "，可以還一期欠款" : "")
+        static func starsSpoken(_ stars: Int, canInstall: Bool) -> String {
+            starsTitle(stars) + (canInstall ? "，可以裝一樣布置" : "")
         }
 
         static func needsTitle(_ next: Int) -> String { "升 \(next) 星還差" }
@@ -107,15 +97,15 @@ extension Words {
         static func need(_ item: MuseumStarNeeds.Item) -> String {
             switch item.key {
             case .tanks:
-                item.isMet ? "修好的缸有 \(item.have) 個了" : "再修好 \(item.short) 個缸"
+                item.isMet ? "布置好的缸有 \(item.have) 個了" : "再布置 \(item.short) 個缸"
             case .popularity:
                 item.isMet
                     ? "人氣到 \(Money.grouped(item.need)) 了"
                     : "人氣再多 \(Money.grouped(item.short))（現在 \(Money.grouped(item.have))）"
             case .paid:
-                item.isMet ? "欠款還了 \(item.have) 期" : "欠款再還 \(item.short) 期"
+                item.isMet ? "開館布置裝了 \(item.have) 樣" : "開館布置再裝 \(item.short) 樣"
             case .refits:
-                item.isMet ? "裝修做了 \(item.have) 項" : "裝修再做 \(item.short) 項"
+                item.isMet ? "加碼布置做了 \(item.have) 項" : "加碼布置再做 \(item.short) 項"
             }
         }
 
@@ -140,7 +130,7 @@ extension Words {
 
         // MARK: 裝修
 
-        static let refitTitle = "館的裝修"
+        static let refitTitle = "加碼布置"
         static func refit(_ refit: MuseumRefit) -> String {
             switch refit {
             case .carpet: "新地毯"
@@ -167,7 +157,7 @@ extension Words {
         }
 
         static func openInside(sites: Int, tickets: Int) -> String {
-            "裡面有 \(sites) 個壞掉的缸等你修。開館要 \(Money.grouped(tickets)) 張門票。"
+            "裡面有 \(sites) 個空的缸等你布置。開館要 \(Money.grouped(tickets)) 張門票。"
         }
 
         static let openStars = "星等"
@@ -183,15 +173,15 @@ extension Words {
 
         static func openButton(_ tickets: Int) -> String { "開館（\(Money.grouped(tickets)) 張）" }
         static func openNeedsStars(_ stars: Int) -> String { "要 \(stars) 星才能開" }
-        static func hallOpened(_ hall: Int) -> String { "\(Museum.hall(hall))開了，裡面的缸等你修" }
+        static func hallOpened(_ hall: Int) -> String { "\(Museum.hall(hall))開了，裡面的缸等你布置" }
 
         // MARK: 收門票
 
-        /// 「收到 57 張門票。「海藻林專門館」的名氣多 5 張，裝修過的館多 2 張」
+        /// 「收到 57 張門票。「海藻林專門館」的名氣多 5 張，加碼布置多 2 張」
         static func collected(_ total: Int, kind: MuseumKind, spec: Int, refit: Int) -> String {
             var parts: [String] = []
             if spec > 0 { parts.append("\(title(kind))的名氣多 \(Money.grouped(spec)) 張") }
-            if refit > 0 { parts.append("裝修過的館多 \(Money.grouped(refit)) 張") }
+            if refit > 0 { parts.append("加碼布置多 \(Money.grouped(refit)) 張") }
             let first = "收到 \(Money.grouped(total)) 張門票"
             return parts.isEmpty ? first : first + "。" + parts.joined(separator: "，")
         }

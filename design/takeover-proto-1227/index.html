@@ -230,7 +230,8 @@ var Rules = (function () {
   }
 
   // 欠款：每過一週多開放一期，沒還的可以之後補。
-  function dueCount(s) { return Math.min(P.debt.length, week(s)) - s.paid; }
+  // 2026-12-28：app 改成「開館布置」，沒有每週一期，門票夠就能裝。這頁的字還是舊的。
+  function dueCount(s) { return P.debt.length - s.paid; }
   function debtLeft(s) { return P.debt.slice(s.paid).reduce(function (a, b) { return a + b; }, 0); }
   function canPay(s) { return dueCount(s) > 0 && s.tickets >= P.debt[s.paid]; }
   function payDebt(s) { if (!canPay(s)) return false; s.tickets -= P.debt[s.paid]; s.paid++; return true; }

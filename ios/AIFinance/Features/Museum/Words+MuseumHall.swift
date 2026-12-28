@@ -17,10 +17,10 @@ extension Words {
         // MARK: 缸位上的標籤
 
         static let popularity = "人氣"
-        /// 修得起的缸位寫「修缸」，還修不起的寫「壞掉的缸」。
-        static let buildHere = "修缸"
-        static let emptySite = "壞掉的缸"
-        static let brokenNote = "裂了，水也漏光了"
+        /// 布置得起的缸位寫「布置」，還不行的寫「空的缸」。
+        static let buildHere = "布置"
+        static let emptySite = "空的缸"
+        static let brokenNote = "還沒放水"
         static let swapHere = "跟這缸對調"
         static let moveHere = "搬到這裡"
         static let moving = "這一缸"
@@ -37,7 +37,7 @@ extension Words {
 
         static func spokenPopularity(_ count: Int) -> String { "人氣 \(count)" }
         static let spokenStar = "今天的招牌"
-        static var spokenCanBuild: String { "\(emptySite)，可以修了" }
+        static var spokenCanBuild: String { "\(emptySite)，可以布置了" }
         static var spokenVoid: String { "\(emptySite)，\(brokenNote)" }
 
         // MARK: 下面的卡片
@@ -77,7 +77,7 @@ extension Words {
 
         static func canOpen(_ hall: Int) -> String { "\(Museum.hall(hall))可以開了" }
         static func building(_ hall: Int) -> String { "\(Museum.hall(hall))還不能開" }
-        static var openNote: String { "裡面有 \(MuseumParams.standard.sitesPerHall) 個\(emptySite)等你修。" }
+        static var openNote: String { "裡面有 \(MuseumParams.standard.sitesPerHall) 個\(emptySite)等你布置。" }
         static func open(_ hall: Int) -> String { "開\(Museum.hall(hall))" }
         static func opened(_ hall: Int) -> String { "\(Museum.hall(hall))開了" }
         static let materials = "材料"
@@ -86,23 +86,23 @@ extension Words {
             "\(name)，現在 \(Money.grouped(now))，要 \(Money.grouped(need))"
         }
 
-        // MARK: 修缸（程式裡還是叫 build）
+        // MARK: 布置一個缸（程式裡還是叫 build）
 
-        static let buildTitle = "修缸"
-        static let buildNote = "要修成哪一種？"
+        static let buildTitle = "布置"
+        static let buildNote = "要布置成哪一種？"
         static func price(_ price: MuseumPrice) -> String {
             "\(price.materials) 份材料、\(Money.grouped(price.tickets)) 張門票"
         }
 
-        /// 「要修成哪一種？修一個要 6 份材料，加 10 張門票。」
+        /// 「要布置成哪一種？布置一個要 6 份材料，加 10 張門票。」
         static func eachTank(_ price: MuseumPrice) -> String {
-            "\(buildNote)修一個要 \(price.materials) 份材料，加 \(Money.grouped(price.tickets)) 張門票。"
+            "\(buildNote)布置一個要 \(price.materials) 份材料，加 \(Money.grouped(price.tickets)) 張門票。"
         }
 
         /// 清單上每一種旁邊：「現在有 2 個」。
         static func tankCount(_ count: Int) -> String { "現在有 \(count) 個" }
-        static func built(_ kind: MuseumKind) -> String { "修好了，是\(Museum.tank(kind))。放幾條魚進去吧" }
-        static func spokenBuild(_ kind: MuseumKind) -> String { "修成\(Museum.tank(kind))" }
+        static func built(_ kind: MuseumKind) -> String { "布置好了，是\(Museum.tank(kind))。放幾條魚進去吧" }
+        static func spokenBuild(_ kind: MuseumKind) -> String { "布置成\(Museum.tank(kind))" }
 
         // MARK: 稱號
 

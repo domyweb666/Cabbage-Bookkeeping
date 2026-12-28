@@ -1,6 +1,6 @@
 import XCTest
 
-/// 館下面那張今天卡（多米 2026-12-25）：主按鈕照狀態換、材料三格、今天沒花錢、對帳和月結的入口、修缸和開館的目標。截圖 610 到 620。
+/// 館下面那張今天卡（多米 2026-12-25）：主按鈕照狀態換、材料三格、今天沒花錢、對帳和月結的入口、布置和開館的目標。截圖 610 到 620。
 /// 收一次、拿幾份這些規則在 MuseumFlowTests 驗過，這裡只看今天卡本身。
 final class MuseumTodayTests: MuseumUITestCase {
     /// 等視窗收完、鏡頭停好再拍。
@@ -38,7 +38,7 @@ final class MuseumTodayTests: MuseumUITestCase {
         }
         XCTAssertTrue(any("museum-no-spend").exists)
         XCTAssertTrue(wait("museum-today-first", contains: "第一步"), "一筆都沒記，只講第一步")
-        XCTAssertTrue(label("museum-today-first").contains("壞掉的缸"), "第一步是修缸")
+        XCTAssertTrue(label("museum-today-first").contains("空的缸"), "第一步是布置")
         XCTAssertTrue(label("museum-today-first").contains("夠修一個缸"), "倉庫那箱自選材料夠修一個缸，要直接說")
         XCTAssertFalse(label("museum-today-first").contains("蓋"), "不再說蓋")
         XCTAssertFalse(any("museum-reconcile").exists, "第一步先不提對帳")
@@ -49,9 +49,9 @@ final class MuseumTodayTests: MuseumUITestCase {
         XCTAssertTrue(label("museum-today-1").contains("還沒拿"), "第二格還沒")
         XCTAssertTrue(disappears("museum-no-spend"), "記過帳就沒有「今天沒花錢」")
         XCTAssertTrue(any("museum-today-goal").waitForExistence(timeout: patience), "換成平常的目標")
-        XCTAssertTrue(wait("museum-today-goal", contains: "修成海藻林"), "目標是修缸")
+        XCTAssertTrue(wait("museum-today-goal", contains: "布置成海藻林"), "目標是布置")
         XCTAssertTrue(label("museum-today-goal").contains("自選材料補就夠"), "自選材料補得起要說")
-        XCTAssertEqual(mainButton(), "museum-goal", "補得起，主按鈕帶去修缸")
+        XCTAssertEqual(mainButton(), "museum-goal", "補得起，主按鈕帶去布置")
         shot("611-今天卡-記完一筆")
         tap("museum-goal", opens: "museum-build-go")
         XCTAssertTrue(any("museum-build-fill").waitForExistence(timeout: patience), "要不要補在視窗裡自己選")
@@ -68,7 +68,7 @@ final class MuseumTodayTests: MuseumUITestCase {
 
     // MARK: - 主按鈕
 
-    /// 收門票，再來記一筆。mid 的材料夠修成海藻林，記完換成修缸，按了開視窗、不直接修。
+    /// 收門票，再來記一筆。mid 的材料夠布置成海藻林，記完換成布置，按了開視窗、不直接修。
     func testMainButtonFollowsTheDay() {
         launch("mid")
         XCTAssertEqual(mainButton(), "museum-collect")
@@ -81,7 +81,7 @@ final class MuseumTodayTests: MuseumUITestCase {
         let button = mainButton()
         shot("615-今天卡-記過了")
         if button == "museum-goal" {
-            XCTAssertTrue(label("museum-goal").contains("修成海藻林"))
+            XCTAssertTrue(label("museum-goal").contains("布置成海藻林"))
             tap("museum-goal", opens: "museum-build-go")
             tapAway("museum-build-close")
         } else {
@@ -92,12 +92,12 @@ final class MuseumTodayTests: MuseumUITestCase {
 
     // MARK: - 缸都修好了
 
-    /// rich 只剩珊瑚館最後一個壞掉的缸。修好之後，目標從修缸換成開下一館（rich 是 4 星，洄游館要 4 星）。
+    /// rich 只剩珊瑚館最後一個空的缸。修好之後，目標從布置換成開下一館（rich 是 4 星，洄游館要 4 星）。
     /// 星等不夠時那兩句（升到幾星才能開、升下一星還差什麼）沒有示範資料走得到，這裡驗不到。
     func testGoalTurnsToNextHall() {
         launch("rich")
         collectIfDue()
-        XCTAssertTrue(wait("museum-today-goal", contains: "修成"), "還有壞掉的缸，目標是修缸")
+        XCTAssertTrue(wait("museum-today-goal", contains: "布置成"), "還有空的缸，目標是布置")
         goHall(1)
         openSite(brokenSite(), "museum-build-go")
         if !any("museum-build-go").isEnabled, any("museum-build-fill").exists {

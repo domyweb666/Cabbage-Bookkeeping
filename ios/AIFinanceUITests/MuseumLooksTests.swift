@@ -47,7 +47,7 @@ final class MuseumLooksTests: MuseumUITestCase {
         enterMuseum()
         let tank = site("人氣")
         openSite(site("可以修了"), "museum-build-food")
-        shot("417-修缸")
+        shot("417-布置")
         tapAway("museum-build-close")
         openSite(tank, "museum-tank-close")
         shot("418-缸內-上面")
@@ -163,7 +163,7 @@ final class MuseumLooksTests: MuseumUITestCase {
         shot("432-改版說明後的信")
     }
 
-    // MARK: - 接手水族館：信、舊玩家說明、星等、欠款、裝修
+    // MARK: - 接手水族館：信、舊玩家說明、星等、開館布置、裝修
 
     func testLetterAndVeteranNote() {
         launch("start", extra: ["-museumIntro"], landmark: "museum-letter-title")

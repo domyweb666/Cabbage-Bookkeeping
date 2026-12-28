@@ -320,7 +320,7 @@ final class Museum3DMotionTests: XCTestCase {
 
     private func isScenery(_ item: Museum3DItem) -> Bool { item.part.kind == .lit && item.part.role != .trim }
 
-    /// 修缸：壞掉的缸在原地亮回來，水一路加到滿，造景跟著露出來，魚在滿了以後才進來。
+    /// 修缸：空的缸在原地亮回來，水一路加到滿，造景跟著露出來，魚在滿了以後才進來。
     func testNewTankFillsUp() throws {
         var (world, state) = try opened(tank(["D01"]))
         let wanted = tank(["D01", "D02", "F01"], decor: ["G08"])

@@ -1,7 +1,7 @@
 import FinanceCore
 import SwiftUI
 
-/// 館的裝修：欠款還完才出現。三項各做一次，做了客人會變多。
+/// 館的裝修：六樣裝完才出現。三項各做一次，做了客人會變多。
 /// 門票不夠時那一顆不能按，價錢照樣寫著。
 struct MuseumRefitCard: View {
     let state: MuseumState

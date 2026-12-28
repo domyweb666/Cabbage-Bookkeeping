@@ -1,28 +1,26 @@
 import FinanceCore
 import Foundation
 
-// 接手水族館（多米 2026-12-27）：欠款、裝修、星等、開場的信。規則在 FinanceCore 的 MuseumTakeover，這裡只管存。
+// 接手水族館（多米 2026-12-27）：開館布置、裝修、星等、開場的信。規則在 FinanceCore 的 MuseumTakeover，這裡只管存。
 // 都走 updateMuseum：規則說不行、沒存成都當沒做，館不動。
 
 extension LedgerModel {
-    /// 欠款現在的樣子。
-    var museumDebt: MuseumDebt { MuseumTakeover.debt(museum, today: today, days: days) }
+    /// 開館布置現在的樣子。
+    var museumSetup: MuseumSetup { MuseumTakeover.setup(museum) }
 
-    /// 還一期，回傳亮了哪一塊。這週的還過了、門票不夠、已經還完、沒存成都是 nil。
-    func payMuseumDebt() -> MuseumPiece? {
-        let day = today
-        let calendar = days
+    /// 裝下一樣，回傳裝的是哪一塊。門票不夠、都裝好了、沒存成都是 nil。
+    func installMuseumPiece() -> MuseumPiece? {
         var piece: MuseumPiece?
         let saved = updateMuseum { state in
-            let next = MuseumTakeover.debt(state, today: day, days: calendar).nextPiece
-            guard MuseumTakeover.payDebt(&state, today: day, days: calendar) else { return false }
+            let next = MuseumTakeover.setup(state).nextPiece
+            guard MuseumTakeover.installPiece(&state) else { return false }
             piece = next
             return true
         }
         return saved ? piece : nil
     }
 
-    /// 做一項裝修。欠款沒還完、做過了、門票不夠、沒存成都回 false。
+    /// 做一項裝修。六樣還沒裝完、做過了、門票不夠、沒存成都回 false。
     func refitMuseum(_ refit: MuseumRefit) -> Bool {
         updateMuseum { state in MuseumTakeover.refit(refit, state: &state) }
     }

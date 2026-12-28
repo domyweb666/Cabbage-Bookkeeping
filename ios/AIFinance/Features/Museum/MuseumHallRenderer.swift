@@ -66,7 +66,7 @@ extension MuseumRenderer {
         frame.ground = look.ground
         frame.sea = look.sea
         frame.foam = look.foam
-        // 欠款還沒還完，整個館暗一點、灰一點。
+        // 六樣還沒裝完，整個館暗一點、灰一點。
         frame.glow = SIMD4(glow.light(isNight: isNight), glow.color, 0, 0)
 
         let bones = self.bones(scene.bones)

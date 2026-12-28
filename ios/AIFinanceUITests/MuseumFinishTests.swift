@@ -33,7 +33,7 @@ final class MuseumFinishTests: MuseumUITestCase {
         launch("start", extra: dark, pastIntro: true)
         shot("683-深色-第一次打開")
         openSite(brokenSite(), "museum-build-go")
-        shot("684-深色-修缸")
+        shot("684-深色-布置")
         tapAway("museum-build-close")
         openSwap()
         shot("695-深色-換材料")
@@ -83,7 +83,7 @@ final class MuseumFinishTests: MuseumUITestCase {
 
         // 點之前系統會自己捲到看得到。
         app.buttons["category_飲食"].tap()
-        XCTAssertTrue(wait("museum-entry-gain", contains: "修缸的材料"))
+        XCTAssertTrue(wait("museum-entry-gain", contains: "布置的材料"))
         XCTAssertGreaterThan(any("museum-entry-gain").frame.height, 44, "兩句各自一行")
         XCTAssertTrue(app.buttons["key_1"].isHittable, "數字鍵盤還按得到")
         shot("689-大字-記一筆-選好了")
@@ -92,7 +92,7 @@ final class MuseumFinishTests: MuseumUITestCase {
     func testLargeSheets() {
         launch("start", extra: large, pastIntro: true)
         openSite(brokenSite(), "museum-build-go")
-        shot("690-大字-修缸")
+        shot("690-大字-布置")
         tapAway("museum-build-close")
         openSwap()
         XCTAssertTrue(any("museum-swap-done").isHittable, "字放大，下面那顆還是按得到")

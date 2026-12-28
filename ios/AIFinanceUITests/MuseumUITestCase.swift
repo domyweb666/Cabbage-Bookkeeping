@@ -16,7 +16,7 @@ class MuseumUITestCase: XCTestCase {
     // MARK: 打開
 
     /// 打開 app，等 landmark 出來。一打開就在館。同一個測試可以叫好幾次，每次都從頭開始。
-    /// 前館長的信和舊玩家說明，畫面測試要帶 -museumIntro 才會出來（MuseumView.showsIntro），平常不出。
+    /// 開場的卡和舊玩家說明，畫面測試要帶 -museumIntro 才會出來（MuseumView.showsIntro），平常不出。
     /// 帶了的話它會蓋住館，底下可能讀不到，所以看到信上那顆按鈕也算打開了。
     /// pastIntro：帶了 -museumIntro 又要測館裡的東西，就把信（或說明）按掉再回來。沒帶 -museumIntro 時這個沒有作用。
     func launch(
@@ -33,9 +33,9 @@ class MuseumUITestCase: XCTestCase {
         if pastIntro, extra.contains("-museumIntro") { putLetterAway() }
     }
 
-    /// 信上的「我來接手」或舊玩家說明的「知道了」。照字找，不管它的 id 叫什麼。
+    /// 信上的「開始布置」或舊玩家說明的「知道了」。照字找，不管它的 id 叫什麼。
     var introButton: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label IN %@", ["我來接手", "知道了"])).firstMatch
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["開始布置", "知道了"])).firstMatch
     }
 
     /// 有信或舊玩家說明就按掉，等館露出來。沒有就不動。信會晚一點才升起來，所以先等 seconds 秒。
@@ -207,8 +207,8 @@ class MuseumUITestCase: XCTestCase {
         tap("museum-hall-\(index)", opens: first)
     }
 
-    /// 現在這一館裡一個壞掉的缸（還沒修的缸位），回傳它的 id。
-    func brokenSite() -> String { site("壞掉的缸") }
+    /// 現在這一館裡一個空的缸（還沒修的缸位），回傳它的 id。
+    func brokenSite() -> String { site("空的缸") }
 
     /// 點資源列上的材料，打開換材料的視窗。
     func openSwap() {

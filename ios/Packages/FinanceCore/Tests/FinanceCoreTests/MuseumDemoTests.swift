@@ -19,7 +19,7 @@ final class MuseumDemoTests: XCTestCase {
     func testMidHasTicketsAndWrongStar() throws {
         let museum = try XCTUnwrap(make(.mid).state.museum)
         XCTAssertEqual(museum.halls, 2)
-        XCTAssertGreaterThanOrEqual(museum.paid, 4, "開了珊瑚館，至少還了 4 期")
+        XCTAssertGreaterThanOrEqual(museum.paid, 4, "開了珊瑚館，至少裝了 4 樣")
         XCTAssertTrue(museum.sites.contains { $0 == nil }, "還有壞掉的缸可以修")
         XCTAssertGreaterThan(museum.due, 0, "有門票可以收")
         XCTAssertGreaterThanOrEqual(museum.tickets, 50, "手上的門票夠在珊瑚館修一缸")
@@ -46,7 +46,7 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertEqual(MuseumTakeover.intro(adopted), .veteranNote)
         XCTAssertEqual(adopted.halls, 2, "開過的珊瑚館還在")
         XCTAssertEqual(MuseumTakeover.stars(adopted), 1)
-        XCTAssertEqual(MuseumTakeover.debt(adopted, today: today, days: days).open, 1)
+        XCTAssertEqual(MuseumTakeover.setup(adopted).nextPiece, .sign)
         XCTAssertEqual(MuseumTakeover.intro(mid), .letter)
     }
 
@@ -54,7 +54,7 @@ final class MuseumDemoTests: XCTestCase {
         let content = make(.rich)
         var museum = try XCTUnwrap(content.state.museum)
         XCTAssertEqual(museum.halls, 2)
-        XCTAssertEqual(museum.paid, 6, "欠款還完了")
+        XCTAssertEqual(museum.paid, 6, "六樣都裝了")
         XCTAssertEqual(MuseumTakeover.stars(museum), 4, "洄游館要 4 星")
         MuseumIncome.collect(&museum)
         XCTAssertTrue(MuseumRules.canOpenHall(museum))

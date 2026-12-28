@@ -1,7 +1,7 @@
 import Foundation
 
 // 經營水族館的規則：拿材料、付材料、換材料、修缸、升級、開館、放魚、放造景、搬家。
-// 「修缸」在程式裡還是叫 build：壞掉的缸位就是 sites 裡的 nil，修好了才有缸。
+// 「修缸」在程式裡還是叫 build：空的缸位就是 sites 裡的 nil，修好了才有缸。
 // 都是純函式，改的只有傳進來的那份 state。不能做就什麼都不動，回傳 false 或 0。
 // 人氣和門票在 MuseumIncome.swift。
 
@@ -223,7 +223,7 @@ public enum MuseumRules {
         return MuseumPrice(materials: params.tankMaterials, tickets: tickets)
     }
 
-    /// 把這個壞掉的缸修成 kind 那一種。fills 是 false 就只付同一種材料，不夠就不修（見 payment）。
+    /// 把這個空的缸修成 kind 那一種。fills 是 false 就只付同一種材料，不夠就不修（見 payment）。
     @discardableResult
     public static func build(
         _ kind: MuseumKind, at site: Int, state: inout MuseumState, fills: Bool = true,

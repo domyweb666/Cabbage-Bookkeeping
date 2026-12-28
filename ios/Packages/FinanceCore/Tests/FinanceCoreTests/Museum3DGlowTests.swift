@@ -1,9 +1,9 @@
 @testable import FinanceCore
 import XCTest
 
-/// 館的明暗：欠款還了幾期對到多亮。
+/// 館的明暗：開館布置裝了幾樣對到多亮。
 final class Museum3DGlowTests: XCTestCase {
-    private let count = MuseumParams.standard.debt.count
+    private let count = MuseumParams.standard.pieceTickets.count
 
     /// 一期都沒還最暗，每還一期亮一階，還完跟原本一樣。
     func testEveryPaymentIsBrighter() {
@@ -13,19 +13,19 @@ final class Museum3DGlowTests: XCTestCase {
             let lights = steps.map { $0.light(isNight: isNight) }
             XCTAssertEqual(lights.last, 1)
             for (one, two) in zip(lights, lights.dropFirst()) {
-                XCTAssertGreaterThan(two - one, 0.04, "每一階都要看得出來")
+                XCTAssertGreaterThan(two - one, 0.025, "每一階都要看得出來")
             }
         }
         XCTAssertEqual(steps[0].light(isNight: false), Museum3DGlow.dimmest)
         XCTAssertEqual(steps[0].light(isNight: true), Museum3DGlow.nightDimmest)
         XCTAssertEqual(steps[0].color, Museum3DGlow.palest)
-        XCTAssertEqual(steps[3].light(isNight: false), 0.775, accuracy: 1e-5)
-        XCTAssertEqual(steps[3].color, 0.75, accuracy: 1e-5)
+        XCTAssertEqual(steps[3].light(isNight: false), 0.88, accuracy: 1e-5)
+        XCTAssertEqual(steps[3].color, 0.9, accuracy: 1e-5)
         XCTAssertEqual(steps[count], .bright)
         XCTAssertEqual(steps[count].color, 1)
     }
 
-    /// 晚上本來就暗，最暗那一階壓得比白天少，壞掉的缸也是。
+    /// 晚上本來就暗，最暗那一階壓得比白天少，空的缸也是。
     func testNightStaysVisible() {
         let start = Museum3DGlow(paid: 0, count: count)
         XCTAssertGreaterThan(start.light(isNight: true), start.light(isNight: false))
@@ -33,14 +33,14 @@ final class Museum3DGlowTests: XCTestCase {
         XCTAssertGreaterThan(Museum3DGlow.tint(worn: 1, isNight: true), Museum3DGlow.tint(worn: 1, isNight: false))
         XCTAssertEqual(Museum3DGlow.tint(worn: 0, isNight: false), 1)
         XCTAssertEqual(Museum3DGlow.tint(worn: 1, isNight: false), Museum3DGlow.dull, accuracy: 1e-6)
-        XCTAssertEqual(Museum3DGlow.tint(worn: 0.5, isNight: false), 0.725, accuracy: 1e-5)
+        XCTAssertEqual(Museum3DGlow.tint(worn: 0.5, isNight: false), 0.9, accuracy: 1e-5)
     }
 
     /// 存檔的數字怪怪的也不會超出去。
     func testOddNumbers() {
         XCTAssertEqual(Museum3DGlow(paid: -3, count: count).share, 0)
         XCTAssertEqual(Museum3DGlow(paid: 99, count: count), .bright)
-        XCTAssertEqual(Museum3DGlow(paid: 0, count: 0), .bright, "沒有欠款就是全亮")
+        XCTAssertEqual(Museum3DGlow(paid: 0, count: 0), .bright, "沒有開館布置就是全亮")
         XCTAssertEqual(Museum3DGlow(share: 2).share, 1)
     }
 

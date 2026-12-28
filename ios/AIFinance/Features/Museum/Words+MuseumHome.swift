@@ -49,7 +49,7 @@ extension Words {
         static func gainSpoken(_ label: String, _ count: Int) -> String {
             "\(label)\(Museum.material(nil)) \(count) 份"
         }
-        static let freeNote = "修缸的時候，當海藻、礁石、珊瑚、貝殼都行。"
+        static let freeNote = "布置缸的時候，當海藻、礁石、珊瑚、貝殼都行。"
 
         // 月結（草稿沒有，照原本的改）。
 

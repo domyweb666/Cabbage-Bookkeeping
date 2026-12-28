@@ -12,7 +12,7 @@ extension Words {
             "這筆拿 \(count) 份\(Museum.material(kind))"
         }
 
-        /// 「修缸的材料還差 1 份。」「修缸的材料就夠了。」開館不收材料，那一種現在不會出現。
+        /// 「布置的材料還差 1 份。」「布置的材料就夠了。」開館不收材料，那一種現在不會出現。
         static func goal(_ goal: MuseumEntryGoal) -> String {
             switch goal {
             case .build(let left): return needs(MuseumHall.buildTitle, left)
@@ -20,7 +20,7 @@ extension Words {
             }
         }
 
-        /// 畫面上接在「這筆拿 2 份海藻」後面的短句：「，修缸還差 4 份」。
+        /// 畫面上接在「這筆拿 2 份海藻」後面的短句：「，布置還差 4 份」。
         static func goalShort(_ goal: MuseumEntryGoal) -> String {
             switch goal {
             case .build(let left): return left > 0 ? "，\(MuseumHall.buildTitle)還差 \(left) 份" : "，\(MuseumHall.buildTitle)夠了"

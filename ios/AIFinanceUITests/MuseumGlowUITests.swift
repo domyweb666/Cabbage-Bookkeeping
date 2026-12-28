@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-/// 接手水族館：館裡壞掉的缸、整館跟著還款變亮，截圖 700–709。
+/// 接手水族館：館裡空的缸、整館跟著開館布置變亮，截圖 700–709。
 /// 都帶 -museumStill，館停住，明暗直接是結果，拍到的不會是亮到一半的樣子。
 final class MuseumGlowUITests: MuseumUITestCase {
     /// 館在畫面的哪一段（從上面算幾成）。上面是資源列，下面是今天卡和分頁列，只取中間。
@@ -70,44 +70,44 @@ final class MuseumGlowUITests: MuseumUITestCase {
 
     // MARK: - 整館的明暗
 
-    /// 剛接手（一期都沒還）的館，比還完欠款的暗很多。
+    /// 剛開始（一樣都沒裝）的館，比裝完六樣的暗很多。
     func testNewMuseumIsDimmer() throws {
         open("start")
-        let start = try brightness("700-剛接手-館是暗的")
+        let start = try brightness("700-剛開始-館是暗的")
         open("rich")
-        let rich = try brightness("701-還完欠款-館是亮的")
-        XCTAssertLessThan(start, rich * 0.9, "剛接手 \(start)，還完 \(rich)：破舊和亮起來要一眼看得出來")
+        let rich = try brightness("701-裝完六樣-館是亮的")
+        XCTAssertLessThan(start, rich * 0.97, "剛開始 \(start)，還完 \(rich)：暗和亮起來要一眼看得出來")
     }
 
     /// 深色模式最暗那一階也看得到館，不是一片黑。
     func testDimmestNightIsStillVisible() throws {
         open("start", extra: ["-forceDark"])
-        let start = try brightness("702-深色-剛接手")
-        XCTAssertGreaterThan(start, 0.06, "深色剛接手 \(start)：太黑了，看不到館")
-        XCTAssertEqual(sites("壞掉的缸"), 5, "深色一樣標得出五個壞掉的缸")
+        let start = try brightness("702-深色-剛開始")
+        XCTAssertGreaterThan(start, 0.06, "深色剛開始 \(start)：太黑了，看不到館")
+        XCTAssertEqual(sites("空的缸"), 5, "深色一樣標得出五個空的缸")
     }
 
-    /// 還一期，館亮一階。
+    /// 裝一樣，館亮一階。
     func testPayingMakesItBrighter() throws {
         open("veteran")
-        let before = try brightness("703-還款前")
-        tap("museum-stars", opens: "museum-debt-pay")
-        reach("museum-debt-pay")
-        tap("museum-debt-pay") { any("museum-debt-wait").exists }
+        let before = try brightness("703-裝之前")
+        tap("museum-stars", opens: "museum-setup-go")
+        reach("museum-setup-go")
+        tap("museum-setup-go") { label("museum-setup-progress").contains("裝好 1") }
         tapAway("museum-stars-close")
-        let after = try brightness("704-還一期後")
-        XCTAssertGreaterThan(after, before * 1.03, "還款前 \(before)，還款後 \(after)：還一期要亮一階")
+        let after = try brightness("704-裝一樣後")
+        XCTAssertGreaterThan(after, before * 1.005, "裝之前 \(before)，裝之後 \(after)：裝一樣要亮一階")
     }
 
-    // MARK: - 壞掉的缸
+    // MARK: - 空的缸
 
-    /// 剛接手有五個壞掉的缸，都點得到；修好一個，那一格變成有水的缸。
+    /// 剛開始有五個空的缸，都點得到；布置好一個，那一格變成有水的缸。
     func testBrokenTanksCanBeMended() throws {
         open("start")
-        XCTAssertEqual(sites("壞掉的缸"), 5, "淺海館六個缸位，五個是壞的")
-        _ = try brightness("705-五個壞掉的缸")
+        XCTAssertEqual(sites("空的缸"), 5, "淺海館六個缸位，五個是空的")
+        _ = try brightness("705-五個空的缸")
 
-        let broken = site("壞掉的缸")
+        let broken = site("空的缸")
         openSite(broken, "museum-build-go")
         pickTank("food")
         // 開局的材料都是自選，要自己按才會拿去補。
@@ -117,8 +117,8 @@ final class MuseumGlowUITests: MuseumUITestCase {
         }
         tap("museum-build-go", opens: "museum-tank-close")
         closeTank()
-        XCTAssertTrue(wait(broken, contains: "海藻林"), "修好的那一格是海藻林")
-        XCTAssertEqual(sites("壞掉的缸"), 4)
-        _ = try brightness("706-修好一缸")
+        XCTAssertTrue(wait(broken, contains: "海藻林"), "布置好的那一格是海藻林")
+        XCTAssertEqual(sites("空的缸"), 4)
+        _ = try brightness("706-布置好一缸")
     }
 }

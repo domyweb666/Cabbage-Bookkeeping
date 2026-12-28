@@ -1,6 +1,6 @@
 import XCTest
 
-/// 館裡花東西的視窗：修缸缺什麼、怎麼拿、自選材料要自己選才補、每一種現在有幾個和稱號；換招牌的清單；收藏的兩格。
+/// 館裡花東西的視窗：布置缺什麼、怎麼拿、自選材料要自己選才補、每一種現在有幾個和稱號；換招牌的清單；收藏的兩格。
 /// 截圖 670 到 694。換材料的視窗在 MuseumSwapUITests。
 final class MuseumNeedsTests: MuseumUITestCase {
     /// 等視窗升完、鏡頭停好再拍。
@@ -12,7 +12,7 @@ final class MuseumNeedsTests: MuseumUITestCase {
         add(attachment)
     }
 
-    // MARK: - 修缸
+    // MARK: - 布置
 
     /// 剛接手：手上只有 6 份自選材料，修海藻林要 6 份。沒選要補就不能修，選了才扣自選材料。
     /// 提示那一句（修好了，是海藻林…）在視窗後面，視窗開著讀不到，所以看結果：視窗換成那一缸、缸位變成海藻林。
@@ -26,19 +26,19 @@ final class MuseumNeedsTests: MuseumUITestCase {
         XCTAssertTrue(label(broken).contains("可以修了"), "自選材料補得起，缸位要說可以修")
 
         openSite(broken, "museum-build-go")
-        XCTAssertTrue(app.staticTexts["修缸"].exists, "視窗標題是修缸")
-        XCTAssertTrue(text("要修成哪一種").exists)
+        XCTAssertTrue(app.staticTexts["布置"].exists, "視窗標題是布置")
+        XCTAssertTrue(text("要布置成哪一種").exists)
         XCTAssertTrue(any("museum-build-food").isSelected, "一打開選的是缺最少的那一種")
         XCTAssertTrue(text("份海藻，記吃喝的帳會拿到").exists, "要說還差幾份、怎麼拿")
         XCTAssertFalse(any("museum-build-go").isEnabled, "沒選要補就不能修")
         XCTAssertTrue(wait("museum-build-fill", contains: "用 \(free) 份自選材料補"), "按之前就要看得到會扣幾份")
         XCTAssertFalse(label("museum-build-fill").contains("換"), "只有用自選材料補，不會拿別種去換")
-        shot("670-修缸-差幾份可以補")
+        shot("670-布置-差幾份可以補")
 
         reach("museum-build-fill")
         tap("museum-build-fill") { any("museum-build-go").isEnabled }
         XCTAssertTrue(wait("museum-pay", contains: "自選材料 \(free) 份"), "修之前寫這次付什麼")
-        shot("671-修缸-選了要補")
+        shot("671-布置-選了要補")
 
         tap("museum-build-go", opens: "museum-tank-close")
         closeTank()
@@ -58,14 +58,14 @@ final class MuseumNeedsTests: MuseumUITestCase {
         XCTAssertFalse(text("隔壁").exists, "隔壁缸不再加減，不能還寫著")
         XCTAssertTrue(any("museum-build-food").isSelected, "海藻夠，一打開選海藻林")
         XCTAssertFalse(any("museum-build-fill").exists, "夠了就不問要不要補")
-        shot("672-修缸-材料夠")
+        shot("672-布置-材料夠")
 
         pickTank("ride")
         XCTAssertFalse(any("museum-build-go").isEnabled)
         XCTAssertTrue(text("份礁石，記交通的帳會拿到").exists)
         XCTAssertFalse(any("museum-build-fill").exists, "沒有自選材料，補不起就不問；別種材料不會自動拿去換")
         XCTAssertFalse(text("份海藻換").exists, "沒有拿別種換那一句")
-        shot("673-修缸-補不起")
+        shot("673-布置-補不起")
         tapAway("museum-build-close")
     }
 
@@ -162,7 +162,7 @@ final class MuseumNeedsTests: MuseumUITestCase {
         goHall(1)
         openSite(brokenSite(), "museum-build-go")
         pickTank("ride")
-        shot("\(first)-\(name)-修缸")
+        shot("\(first)-\(name)-布置")
         tapAway("museum-build-close")
         reach("museum-star")
         tap("museum-star", opens: "museum-star-go")

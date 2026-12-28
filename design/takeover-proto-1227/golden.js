@@ -20,8 +20,8 @@ function shot(s) {
   pop.tanks.forEach((t) => { each[t.site] = t.pop; });
   const sites = s.sites.map((t, i) => (!t ? '-' : `${t.kind}${t.hall}${t.level}:${t.fish.join('+')}=${each[i]}`));
   const need = needs ? `${needs.next}:` + needs.list.map((n) => `${KEY[n.key]}${n.have}/${n.need}`).join(',') : '-';
-  return `d${s.day} w${R.week(s)} m${R.KINDS.map((k) => s.mats[k]).join(',')} f${s.free} t${s.tickets} h${s.halls}`
-    + ` p${s.paid} o${R.dueCount(s)} l${R.debtLeft(s)} r[${s.decor.join('+')}] s${R.star(s)}`
+  return `d${s.day} m${R.KINDS.map((k) => s.mats[k]).join(',')} f${s.free} t${s.tickets} h${s.halls}`
+    + ` p${s.paid} r[${s.decor.join('+')}] s${R.star(s)}`
     + ` pop${pop.total}=${pop.sum}+${pop.specExtra}+${pop.decorExtra} ${pop.spec.kind}${pop.spec.count}/${pop.spec.pct}`
     + ` n${need} | ${sites.join(' ')}`;
 }
@@ -100,7 +100,7 @@ const SCRIPTS = {
     'give 1 0', 'repair 2 food', 'mats 2 9 2 3', 'swap food', 'swap ride', 'swap ride', 'swap ride', 'swap ride', 'swap shop', 'repair 3 shop', 'repair 3 fun',
     'mats 7 0 0 0', 'up 0', 'give 1 0', 'up 0', 'mats 14 0 0 0', 'up 0', 'give 0 300', 'up 0', 'up 0', 'fish 0 D04', 'fish 0 D04', 'fish 0 V01',
   ],
-  '欠款一週開一期，晚還可以補': [
+  '開館布置，門票夠就能一直裝': [
     'give 0 29', 'pay', 'give 0 1', 'pay', 'pay', ...week('food'), 'pay', 'give 0 100', 'pay', 'pay',
     ...week('ride'), ...week('ride'), ...week('ride'), 'give 0 2000', 'pay', 'pay', 'pay', 'pay',
     ...week(), ...week('other'), 'pay', 'refit lamp', 'pay', 'pay', 'refit lamp', 'refit lamp', 'refit screen', 'refit carpet', 'refit carpet', ...day('food'),

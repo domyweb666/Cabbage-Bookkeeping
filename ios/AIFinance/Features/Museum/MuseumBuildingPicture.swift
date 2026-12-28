@@ -1,23 +1,24 @@
 import FinanceCore
 import SwiftUI
 
-// 水族館從外面看的樣子：還一期亮一塊（招牌、門口的燈、售票口、大廳的窗、外牆、屋頂）。
+// 水族館從外面看的樣子：裝一樣亮一塊（招牌、門口的燈、售票口、大廳的窗、外牆、屋頂）。
 // 照試玩版 design/takeover-proto-1227/index.html 的 buildingSvg 畫，座標是它的 340×184，畫的時候整張等比放大。
-// 放在欠款卡和前館長的信上面；立體的館只管整體明暗，哪一塊亮了靠這張圖交代。
+// 還沒裝的那幾塊是淺色加虛線框，像蓋到一半的新館，沒有破洞和裂痕（多米 2026-12-28「新開始」）。
+// 放在開館布置那張卡和開場的卡上面；立體的館只管整體明暗，哪一塊亮了靠這張圖交代。
 
 extension Theme {
     /// 館外觀那張圖的顏色，照試玩版。是圖案，不帶意思，淺色深色都一樣。
     enum Building {
         private static func paint(_ hex: UInt32) -> Color { Color(domyLight: hex, domyDark: hex) }
 
-        /// 天空，亮了幾塊就用第幾個，越還越藍。
+        /// 天空，亮了幾塊就用第幾個，越裝越藍。
         static let skies: [Color] = [
-            paint(0xAEB8BA), paint(0xB4C4C8), paint(0xB9D2D8), paint(0xBDDEE6), paint(0xBFE6EF), paint(0xC2EDF6),
+            paint(0xE3EFF1), paint(0xDFEFF2), paint(0xDAEFF4), paint(0xD5F0F5), paint(0xD0F0F7), paint(0xCBF1F8),
             paint(0xC6F2FA),
         ]
-        static let groundDull = paint(0x868F91)
+        static let groundDull = paint(0xC9DAD6)
         static let ground = paint(0x7CCBB5)
-        static let roofDull = paint(0x6A7274)
+        static let roofDull = paint(0xD5E3E6)
         static let teal = paint(0x17616D)
         static let ink = paint(0x12383F)
         static let gold = paint(0xF7BD2F)
@@ -25,21 +26,17 @@ extension Theme {
         static let goldInk = paint(0x3A2A00)
         static let glow = paint(0xFFE38A)
         static let bulb = paint(0xFFD24A)
-        static let hole = paint(0x2F3537)
-        static let wallDull = paint(0x8F9799)
+        static let wallDull = paint(0xF4F8F8)
         static let wall = paint(0xF6FCFA)
         static let wallBand = paint(0x3FA7A0)
-        static let crack = paint(0x4A5254)
-        static let doorDull = paint(0x3D4345)
-        static let glassDull = paint(0x42494B)
+        /// 還沒裝的那一塊的虛線框。
+        static let plan = paint(0x7F9DA3)
+        static let doorDull = paint(0xC3D3D6)
+        static let glassDull = paint(0xE3EEF0)
         static let glass = paint(0x8FDDEB)
-        static let bulbDull = paint(0x565E60)
-        static let boothDull = paint(0x70787A)
         static let white = paint(0xFFFFFF)
         static let coral = paint(0xE85D75)
         static let orange = paint(0xF59E42)
-        static let signDull = paint(0x7A8284)
-        static let signInkDull = paint(0x5A6264)
     }
 }
 
@@ -131,6 +128,12 @@ private struct MuseumBuildingArt {
         return Path(ellipseIn: CGRect(x: x - radiusX, y: y - tall, width: radiusX * 2, height: tall * 2))
     }
 
+    /// 還沒裝的那一塊：淺色的底，外面一圈虛線。
+    private func planned(_ context: inout GraphicsContext, _ shape: Path, fill: Color) {
+        context.fill(shape, with: .color(fill))
+        context.stroke(shape, with: .color(Ink.plan), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+    }
+
     private func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 
     // MARK: 每一塊
@@ -146,28 +149,19 @@ private struct MuseumBuildingArt {
     private func roof(_ context: inout GraphicsContext) {
         let isLit = isOn(.roof)
         let shape = line([point(46, 72), point(186, 26), point(326, 72)], closes: true)
-        context.fill(shape, with: .color(isLit ? Ink.teal : Ink.roofDull))
-        if isLit {
-            context.stroke(line([point(186, 26), point(186, 8)]), with: .color(Ink.ink), lineWidth: 2)
-            context.fill(line([point(186, 8), point(204, 13), point(186, 18)], closes: true), with: .color(Ink.gold))
-        } else {
-            context.fill(dot(96, 60, 10, 4), with: .color(Ink.hole))
-            context.fill(dot(262, 62, 12, 4), with: .color(Ink.hole))
-            context.stroke(line([point(150, 40), point(160, 52), point(152, 62)]), with: .color(Ink.hole), lineWidth: 2)
-        }
+        guard isLit else { return planned(&context, shape, fill: Ink.roofDull) }
+        context.fill(shape, with: .color(Ink.teal))
+        context.stroke(line([point(186, 26), point(186, 8)]), with: .color(Ink.ink), lineWidth: 2)
+        context.fill(line([point(186, 8), point(204, 13), point(186, 18)], closes: true), with: .color(Ink.gold))
     }
 
     private func wall(_ context: inout GraphicsContext) {
         let isLit = isOn(.wall)
-        context.fill(box(56, 72, 260, 88), with: .color(isLit ? Ink.wall : Ink.wallDull))
         if isLit {
+            context.fill(box(56, 72, 260, 88), with: .color(Ink.wall))
             context.fill(box(56, 148, 260, 12), with: .color(Ink.wallBand))
         } else {
-            let left = line([point(64, 72), point(76, 96), point(68, 118), point(82, 140)])
-            let right = line([point(310, 84), point(298, 104), point(308, 128), point(296, 150)])
-            context.stroke(left, with: .color(Ink.crack), lineWidth: 2.5)
-            context.stroke(right, with: .color(Ink.crack), lineWidth: 2.5)
-            context.stroke(line([point(150, 76), point(158, 92)]), with: .color(Ink.crack), lineWidth: 2)
+            planned(&context, box(56, 72, 260, 88), fill: Ink.wallDull)
         }
         context.fill(box(166, 112, 40, 48, round: 3), with: .color(isLit ? Ink.teal : Ink.doorDull))
     }
@@ -176,16 +170,14 @@ private struct MuseumBuildingArt {
         let isLit = isOn(.windows)
         for (index, x) in [CGFloat(76), CGFloat(236)].enumerated() {
             let frame = box(x, 90, 60, 44, round: 4)
-            context.fill(frame, with: .color(isLit ? Ink.glass : Ink.glassDull))
-            context.stroke(frame, with: .color(isLit ? Ink.teal : Ink.hole), lineWidth: 2)
-            if isLit {
-                fish(&context, x: x + 32, y: 112, color: index == 0 ? Ink.orange : Ink.coral, flips: index == 1)
-                context.fill(box(x, 90, 60, 8), with: .color(Ink.white.opacity(0.5)))
-            } else {
-                let long = line([point(x + 8, 92), point(x + 26, 112), point(x + 18, 132)])
-                context.stroke(long, with: .color(Ink.wallDull), lineWidth: 1.5)
-                context.stroke(line([point(x + 26, 112), point(x + 50, 104)]), with: .color(Ink.wallDull), lineWidth: 1.5)
+            guard isLit else {
+                planned(&context, frame, fill: Ink.glassDull)
+                continue
             }
+            context.fill(frame, with: .color(Ink.glass))
+            context.stroke(frame, with: .color(Ink.teal), lineWidth: 2)
+            fish(&context, x: x + 32, y: 112, color: index == 0 ? Ink.orange : Ink.coral, flips: index == 1)
+            context.fill(box(x, 90, 60, 8), with: .color(Ink.white.opacity(0.5)))
         }
     }
 
@@ -215,8 +207,7 @@ private struct MuseumBuildingArt {
                 context.fill(bulb, with: .color(Ink.bulb))
                 context.stroke(bulb, with: .color(Ink.goldEdge), lineWidth: 1)
             } else {
-                context.fill(bulb, with: .color(Ink.bulbDull))
-                context.stroke(bulb, with: .color(Ink.doorDull), lineWidth: 1)
+                planned(&context, bulb, fill: Ink.glassDull)
             }
         }
     }
@@ -224,9 +215,9 @@ private struct MuseumBuildingArt {
     private func booth(_ context: inout GraphicsContext) {
         let isLit = isOn(.booth)
         let frame = box(8, 112, 44, 48)
-        context.fill(frame, with: .color(isLit ? Ink.white : Ink.boothDull))
-        context.stroke(frame, with: .color(isLit ? Ink.teal : Ink.crack), lineWidth: 2)
         if isLit {
+            context.fill(frame, with: .color(Ink.white))
+            context.stroke(frame, with: .color(Ink.teal), lineWidth: 2)
             let awning = line([point(4, 112), point(56, 112), point(50, 100), point(10, 100)], closes: true)
             context.fill(awning, with: .color(Ink.coral))
             context.fill(box(16, 120, 28, 18), with: .color(Ink.glass))
@@ -235,8 +226,7 @@ private struct MuseumBuildingArt {
                 .foregroundStyle(Ink.teal)
             context.draw(words, at: point(30, 150))
         } else {
-            context.stroke(line([point(10, 116), point(50, 156)]), with: .color(Ink.doorDull), lineWidth: 4)
-            context.stroke(line([point(50, 116), point(10, 156)]), with: .color(Ink.doorDull), lineWidth: 4)
+            planned(&context, frame, fill: Ink.glassDull)
         }
     }
 
@@ -251,18 +241,7 @@ private struct MuseumBuildingArt {
                 .foregroundStyle(Ink.goldInk)
             context.draw(words, at: point(186, 55))
         } else {
-            // 沒亮的招牌歪一邊，還掉了一個字。
-            var tilted = context
-            tilted.translateBy(x: 186, y: 55)
-            tilted.rotate(by: .degrees(-7))
-            tilted.translateBy(x: -186, y: -55)
-            let board = box(126, 44, 120, 26, round: 6)
-            tilted.fill(board, with: .color(Ink.signDull))
-            tilted.stroke(board, with: .color(Ink.crack), lineWidth: 2)
-            let words = Text(Words.Takeover.signBroken)
-                .font(Typo.callout.font.weight(.heavy))
-                .foregroundStyle(Ink.signInkDull)
-            tilted.draw(words, at: point(186, 57))
+            planned(&context, box(126, 42, 120, 26, round: 6), fill: Ink.white)
         }
     }
 }

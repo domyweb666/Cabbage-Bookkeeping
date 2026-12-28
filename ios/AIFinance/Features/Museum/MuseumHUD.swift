@@ -12,8 +12,8 @@ struct MuseumHUD: View {
     let hall: Int
     /// 剛收的門票：票飛到了數字才加。
     let burst: MuseumBurst?
-    /// 現在可以還一期欠款，星等那顆掛小紅點。
-    let canPay: Bool
+    /// 現在可以裝一樣開館布置，星等那顆掛小紅點。
+    let canInstall: Bool
     let onStars: () -> Void
     let onDex: () -> Void
     let onHall: (Int) -> Void
@@ -23,7 +23,7 @@ struct MuseumHUD: View {
         VStack(spacing: Gap.item) {
             ResourceBar(state: state, burst: burst, onTicketPoint: onTicketPoint)
             HStack(spacing: Gap.item) {
-                MuseumStarsButton(stars: MuseumTakeover.stars(state), canPay: canPay, action: onStars)
+                MuseumStarsButton(stars: MuseumTakeover.stars(state), canInstall: canInstall, action: onStars)
                 MuseumHallTabs(opened: state.halls, hall: hall, onHall: onHall)
                 MuseumDexButton(action: onDex)
             }
@@ -32,10 +32,10 @@ struct MuseumHUD: View {
     }
 }
 
-/// 左上的「3 星」：按下去看欠款、升下一顆星還差什麼、裝修。
+/// 左上的「3 星」：按下去看開館布置、升下一顆星還差什麼、裝修。
 private struct MuseumStarsButton: View {
     let stars: Int
-    let canPay: Bool
+    let canInstall: Bool
     let action: () -> Void
 
     var body: some View {
@@ -52,10 +52,10 @@ private struct MuseumStarsButton: View {
         }
         .buttonStyle(.press)
         .overlay(alignment: .topTrailing) {
-            if canPay { AchievementDot().allowsHitTesting(false) }
+            if canInstall { AchievementDot().allowsHitTesting(false) }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel(Words.Takeover.starsSpoken(stars, canPay: canPay))
+        .accessibilityLabel(Words.Takeover.starsSpoken(stars, canInstall: canInstall))
         .accessibilityIdentifier("museum-stars")
     }
 }

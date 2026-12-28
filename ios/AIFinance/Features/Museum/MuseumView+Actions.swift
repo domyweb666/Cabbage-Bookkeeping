@@ -65,7 +65,7 @@ extension MuseumView {
         intro = MuseumIntroCard(kind, state: model.museum)
     }
 
-    /// 按了「我來接手」或「知道了」。
+    /// 按了「開始布置」或「知道了」。
     func acceptIntro(_ card: MuseumIntroCard) {
         if model.markMuseumIntroSeen(), card.kind == .letter {
             Haptics.museumOpened()
@@ -251,11 +251,11 @@ extension MuseumView {
         say(Words.Takeover.collected(total, kind: share.spec.kind, spec: spec, refit: both > 0 ? extra - spec : 0))
     }
 
-    /// 還一期欠款，館外觀亮一塊。
-    func payDebt() {
-        guard let piece = model.payMuseumDebt() else { return fail() }
+    /// 裝一樣開館布置，館外觀亮一塊。
+    func installPiece() {
+        guard let piece = model.installMuseumPiece() else { return fail() }
         Haptics.museumBuilt()
-        tell(Words.Takeover.paid(piece))
+        tell(Words.Takeover.installed(piece))
     }
 
     /// 做一項裝修。

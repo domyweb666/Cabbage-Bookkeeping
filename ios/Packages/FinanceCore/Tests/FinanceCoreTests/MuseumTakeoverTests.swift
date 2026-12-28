@@ -1,7 +1,7 @@
 @testable import FinanceCore
 import XCTest
 
-// 接手水族館：欠款、亮起來的六塊、裝修、稱號、星等、開館門檻、開場的信、舊存檔怎麼接上。
+// 接手水族館：開館布置、亮起來的六塊、裝修、稱號、星等、開館門檻、開場的信、舊存檔怎麼接上。
 // 兩個館以內的數字另外由 MuseumGoldenTests 跟試玩版逐步比對。
 
 private let days = Days.taipei
@@ -31,75 +31,55 @@ private func full(halls: Int, kind: MuseumKind = .food) -> MuseumState {
     return state
 }
 
-final class MuseumDebtTests: XCTestCase {
-    func testWeekCountsSevenDaysFromTakeover() {
-        let state = fresh()
-        XCTAssertEqual(MuseumTakeover.week(state, today: day(1), days: days), 1)
-        XCTAssertEqual(MuseumTakeover.week(state, today: day(7), days: days), 1)
-        XCTAssertEqual(MuseumTakeover.week(state, today: day(8), days: days), 2)
-        XCTAssertEqual(MuseumTakeover.week(state, today: day(43), days: days), 7)
-        XCTAssertEqual(MuseumTakeover.week(state, today: "2026-12-01", days: days), 1, "時鐘倒退算第 1 週")
-        XCTAssertEqual(MuseumTakeover.week(MuseumState(), today: day(30), days: days), 1, "還沒補上接手日")
-    }
-
-    func testFirstInstalment() {
+final class MuseumSetupTests: XCTestCase {
+    func testFirstPiece() {
         var state = fresh()
-        var debt = MuseumTakeover.debt(state, today: day(1), days: days)
-        XCTAssertEqual(debt.paid, 0)
-        XCTAssertEqual(debt.count, 6)
-        XCTAssertEqual(debt.left, 600)
-        XCTAssertEqual(debt.open, 1, "第一週就開放第一期")
-        XCTAssertEqual(debt.next, 30)
-        XCTAssertEqual(debt.shortTickets, 10, "手上 20 張，還差 10 張")
-        XCTAssertEqual(debt.nextPiece, .sign)
-        XCTAssertFalse(debt.canPay)
-        XCTAssertFalse(MuseumTakeover.payDebt(&state, today: day(1), days: days), "門票不夠")
-        XCTAssertEqual(state, fresh(), "還不成什麼都不動")
+        var setup = MuseumTakeover.setup(state)
+        XCTAssertEqual(setup.paid, 0)
+        XCTAssertEqual(setup.count, 6)
+        XCTAssertEqual(setup.next, 30)
+        XCTAssertEqual(setup.shortTickets, 10, "手上 20 張，還差 10 張")
+        XCTAssertEqual(setup.nextPiece, .sign)
+        XCTAssertFalse(setup.canInstall)
+        XCTAssertFalse(MuseumTakeover.installPiece(&state), "門票不夠")
+        XCTAssertEqual(state, fresh(), "裝不成什麼都不動")
 
         state.sites[0]?.due = 50
-        XCTAssertFalse(MuseumTakeover.debt(state, today: day(1), days: days).canPay, "等著收的門票不算，要先收")
+        XCTAssertFalse(MuseumTakeover.setup(state).canInstall, "等著收的門票不算，要先收")
         MuseumIncome.collect(&state)
-        XCTAssertTrue(MuseumTakeover.payDebt(&state, today: day(1), days: days))
+        XCTAssertTrue(MuseumTakeover.installPiece(&state))
         XCTAssertEqual(state.tickets, 40)
         XCTAssertEqual(state.paid, 1)
         XCTAssertEqual(MuseumTakeover.litPieces(state), [.sign])
-        debt = MuseumTakeover.debt(state, today: day(1), days: days)
-        XCTAssertEqual(debt.open, 0, "這週的還過了")
-        XCTAssertEqual(debt.next, 50)
-        XCTAssertEqual(debt.left, 570)
-        XCTAssertFalse(debt.canPay, "門票夠也要等下週")
-        XCTAssertFalse(MuseumTakeover.payDebt(&state, today: day(7), days: days))
-        XCTAssertTrue(MuseumTakeover.debt(state, today: day(8), days: days).open == 1)
+        setup = MuseumTakeover.setup(state)
+        XCTAssertEqual(setup.next, 50)
+        XCTAssertEqual(setup.shortTickets, 10)
+        XCTAssertEqual(setup.nextPiece, .lamps)
     }
 
-    func testLatePaymentHasNoPenaltyAndCanCatchUp() {
+    /// 沒有期限也不用等：門票夠，同一天可以六樣都裝完。
+    func testPiecesNeedNoWaiting() {
         var state = fresh()
         state.tickets = 1000
-        let late = MuseumTakeover.debt(state, today: day(40), days: days)
-        XCTAssertEqual(late.week, 6)
-        XCTAssertEqual(late.open, 6, "拖到第六週，六期都可以補")
-        XCTAssertEqual(late.left, 600, "晚還不會變多")
         for count in 1...6 {
-            XCTAssertTrue(MuseumTakeover.payDebt(&state, today: day(40), days: days), "第 \(count) 期")
+            XCTAssertTrue(MuseumTakeover.installPiece(&state), "第 \(count) 樣")
         }
         XCTAssertEqual(state.tickets, 400)
         XCTAssertEqual(MuseumTakeover.litPieces(state), [.sign, .lamps, .booth, .windows, .wall, .roof])
-        let done = MuseumTakeover.debt(state, today: day(400), days: days)
+        let done = MuseumTakeover.setup(state)
         XCTAssertTrue(done.isCleared)
         XCTAssertNil(done.next)
         XCTAssertNil(done.nextPiece)
-        XCTAssertEqual(done.left, 0)
-        XCTAssertEqual(done.open, 0)
-        XCTAssertFalse(MuseumTakeover.payDebt(&state, today: day(400), days: days), "還完就沒得還")
+        XCTAssertFalse(MuseumTakeover.installPiece(&state), "裝完就沒得裝")
         XCTAssertEqual(state.tickets, 400)
     }
 
-    func testRefitsNeedClearedDebt() {
+    func testRefitsNeedEveryPiece() {
         var state = fresh()
         state.tickets = 5000
         state.paid = 5
         XCTAssertFalse(MuseumTakeover.refitsOpen(state))
-        XCTAssertFalse(MuseumTakeover.refit(.carpet, state: &state), "欠款還完才有裝修")
+        XCTAssertFalse(MuseumTakeover.refit(.carpet, state: &state), "六樣裝完才有加碼布置")
         state.paid = 6
         XCTAssertTrue(MuseumTakeover.canRefit(.screen, state: state))
         XCTAssertTrue(MuseumTakeover.refit(.screen, state: &state))
@@ -208,7 +188,7 @@ final class MuseumStarsTests: XCTestCase {
         var state = full(halls: 1)
         // 6 缸每缸 29，稱號 +20%：174 + 35 = 209。
         XCTAssertEqual(MuseumIncome.popularity(state).total, 209)
-        XCTAssertEqual(MuseumTakeover.stars(state), 1, "欠款沒還就是 1 星")
+        XCTAssertEqual(MuseumTakeover.stars(state), 1, "布置沒裝就是 1 星")
         state.paid = 2
         XCTAssertEqual(MuseumTakeover.stars(state), 2)
         state.paid = 3
@@ -235,7 +215,7 @@ final class MuseumStarsTests: XCTestCase {
     }
 
     func testStarsGoOneAtATime() {
-        // 12 缸、人氣很高、三項裝修，但欠款只還 3 期：卡在 2 星。
+        // 12 缸、人氣很高、三項裝修，但開館布置只還 3 期：卡在 2 星。
         var state = full(halls: 2)
         state.paid = 3
         state.refits = [.carpet, .lamp, .screen]
@@ -356,7 +336,7 @@ final class MuseumAdoptTests: XCTestCase {
         XCTAssertEqual(state.log, before.log)
         XCTAssertEqual(state.openedOn, "2026-11-20")
 
-        XCTAssertEqual(state.takeoverOn, "2026-12-27", "欠款從更新後這一天起算")
+        XCTAssertEqual(state.takeoverOn, "2026-12-27", "更新後第一次打開那天")
         XCTAssertEqual(state.paid, 0)
         XCTAssertEqual(state.refits, [])
         XCTAssertTrue(state.isVeteran)
@@ -364,29 +344,27 @@ final class MuseumAdoptTests: XCTestCase {
         XCTAssertEqual(MuseumTakeover.intro(state), .veteranNote, "舊玩家看說明，不看信")
     }
 
-    func testOldPlayerStartsDebtAtWeekOne() throws {
+    func testOldPlayerStartsWithNothingInstalled() throws {
         var state = try read()
         MuseumTakeover.adopt(&state, on: "2026-12-27")
-        let debt = MuseumTakeover.debt(state, today: "2026-12-27", days: days)
-        XCTAssertEqual(debt.week, 1, "不管以前玩了多久，從第一期開始")
-        XCTAssertEqual(debt.open, 1)
-        XCTAssertEqual(debt.left, 600)
-        XCTAssertTrue(debt.canPay, "手上的門票夠就能馬上還")
-        XCTAssertEqual(MuseumTakeover.debt(state, today: "2027-01-03", days: days).open, 2)
+        let setup = MuseumTakeover.setup(state)
+        XCTAssertEqual(setup.paid, 0)
+        XCTAssertEqual(setup.nextPiece, .sign)
+        XCTAssertTrue(setup.canInstall, "手上的門票夠就能馬上裝")
     }
 
     func testOldPlayerStarsFollowCurrentStateAndHallsStayOpen() throws {
         var state = try read()
         MuseumTakeover.adopt(&state, on: "2026-12-27")
-        XCTAssertEqual(MuseumTakeover.stars(state), 1, "欠款還沒還，照規則就是 1 星")
+        XCTAssertEqual(MuseumTakeover.stars(state), 1, "布置還沒裝，照規則就是 1 星")
         XCTAssertEqual(state.starsSeen, 1)
         XCTAssertEqual(state.halls, 2, "星等不到 3 也不會把珊瑚館關掉")
         XCTAssertNotNil(MuseumRules.buildPrice(at: 7, state: state), "珊瑚館壞掉的缸照樣可以修")
         XCTAssertTrue(MuseumRules.build(.food, at: 7, state: &state))
         XCTAssertNil(MuseumTakeover.noteStars(&state))
-        // 還了兩期就升 2 星，這時才慶祝。
-        XCTAssertTrue(MuseumTakeover.payDebt(&state, today: "2026-12-27", days: days))
-        XCTAssertTrue(MuseumTakeover.payDebt(&state, today: "2027-01-03", days: days))
+        // 裝了兩樣就升 2 星，這時才慶祝。
+        XCTAssertTrue(MuseumTakeover.installPiece(&state))
+        XCTAssertTrue(MuseumTakeover.installPiece(&state))
         XCTAssertEqual(MuseumTakeover.noteStars(&state), 2)
         XCTAssertEqual(MuseumRules.nextHallStars(state), 4, "下一個要開的是洄游館")
     }

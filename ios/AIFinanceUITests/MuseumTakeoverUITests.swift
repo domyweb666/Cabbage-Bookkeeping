@@ -1,6 +1,6 @@
 import XCTest
 
-/// 接手水族館：前館長的信、舊玩家的說明、欠款和還款、星等還差什麼、裝修、開館看星等。
+/// 接手水族館：開場的卡、舊玩家的說明、開館布置、星等還差什麼、裝修、開館看星等。
 /// 示範資料平常不出信（免得每條測試都要先按掉），要看信的帶 -museumIntro。
 /// 從珍珠版換過來「先出改版說明、再出信」在 MuseumFlowTests.testWelcomeShowsOnce。
 /// 共用的小工具在 MuseumUITestCase.swift，這裡只加星等視窗的開和關。
@@ -21,13 +21,12 @@ final class MuseumTakeoverUITests: MuseumUITestCase {
 
     // MARK: - 一打開
 
-    /// 新玩家先看到信，按「我來接手」才開始；離開館再回來也不再出現。
+    /// 新玩家先看到開場的卡，按「開始布置」才開始；離開館再回來也不再出現。
     func testLetterShowsOnce() {
         launch("start", extra: intro, landmark: "museum-letter-title")
         XCTAssertTrue(any("museum-letter-title").waitForExistence(timeout: patience), "新玩家要先看到信")
-        XCTAssertTrue(text("新館長你好").exists, "信的開頭")
-        XCTAssertTrue(text("還欠 600 張門票").exists, "信裡要說欠多少")
-        XCTAssertTrue(text("前館長 留").exists, "信的署名")
+        XCTAssertTrue(text("先有一個缸、兩條魚").exists, "說現在有什麼")
+        XCTAssertFalse(text("欠").exists, "不說負債")
         XCTAssertFalse(any("museum-veteran-title").exists, "新玩家看的是信，不是舊玩家說明")
         XCTAssertTrue(any("museum-building").exists, "信上面有館的樣子")
         tapAway("museum-letter-go")
@@ -38,7 +37,7 @@ final class MuseumTakeoverUITests: MuseumUITestCase {
         XCTAssertFalse(any("museum-letter-title").waitForExistence(timeout: 10), "看過就不再出現")
     }
 
-    /// 舊玩家看到的是簡短說明；關掉後珊瑚館還在，門票沒有因為說明變少，欠款從第 1 期開始。
+    /// 舊玩家看到的是簡短說明；關掉後珊瑚館還在，門票沒有因為說明變少，開館布置從第 1 樣開始。
     func testVeteranSeesNoteAndKeepsEverything() throws {
         launch("veteran", extra: intro, landmark: "museum-veteran-title")
         XCTAssertTrue(any("museum-veteran-title").waitForExistence(timeout: patience), "舊玩家要看到說明")
@@ -55,47 +54,43 @@ final class MuseumTakeoverUITests: MuseumUITestCase {
         expect("museum-tickets", tickets, "門票數字沒變")
 
         openStars()
-        XCTAssertTrue(wait("museum-debt-progress", contains: "還了 0"), "欠款一期都還沒還")
+        XCTAssertTrue(wait("museum-setup-progress", contains: "裝好 0"), "一樣都還沒裝")
     }
 
-    // MARK: - 欠款
+    // MARK: - 開館布置
 
-    /// 第 1 期 30 張：還了門票少 30、「招牌」亮、按鈕換成等下週。
-    func testPayFirstTerm() throws {
+    /// 第 1 樣 30 張：裝了門票少 30、「招牌」亮、馬上換成下一樣，不用等。
+    func testInstallFirstPiece() throws {
         launch("veteran")
         enterMuseum()
         // 只認手上的門票，等著收的先收。
         collectIfDue()
         let before = try readNumber("museum-tickets")
         openStars()
-        XCTAssertTrue(wait("museum-debt-progress", contains: "還了 0"), "從第 1 期開始")
+        XCTAssertTrue(wait("museum-setup-progress", contains: "裝好 0"), "一樣都還沒裝")
         XCTAssertFalse(label("museum-piece-0").contains("亮了"), "招牌還沒亮")
-        XCTAssertEqual(try readNumber("museum-debt-pay"), 30, "第 1 期 30 張")
-        XCTAssertTrue(text("「招牌」就會亮").exists, "要說還了哪一塊會亮")
-        XCTAssertTrue(any("museum-debt-pay").isEnabled, "門票夠就能還")
-        tap("museum-debt-pay") { label("museum-debt-progress").contains("還了 1") }
-        XCTAssertTrue(wait("museum-piece-0", contains: "亮了"), "還了第 1 期，招牌亮")
+        XCTAssertTrue(wait("museum-setup-go", contains: "裝上招牌（30 張）"), "招牌 30 張")
+        XCTAssertTrue(any("museum-setup-go").isEnabled, "門票夠就能裝")
+        tap("museum-setup-go") { label("museum-setup-progress").contains("裝好 1") }
+        XCTAssertTrue(wait("museum-piece-0", contains: "亮了"), "招牌亮")
         XCTAssertFalse(label("museum-piece-1").contains("亮了"), "門口的燈還沒亮")
-        XCTAssertTrue(any("museum-debt-wait").waitForExistence(timeout: patience), "這週的還過了，等下週")
-        XCTAssertTrue(label("museum-debt-wait").contains("50"), "要說下一期幾張")
-        XCTAssertFalse(any("museum-debt-pay").exists, "這週不能再還")
+        XCTAssertTrue(wait("museum-setup-next", contains: "門口的燈，50 張"), "馬上看得到下一樣，沒有期限")
         closeStars()
-        expect("museum-tickets", before - 30, "還款扣 30 張門票")
+        expect("museum-tickets", before - 30, "裝招牌扣 30 張門票")
     }
 
     /// 門票不夠：按鈕不能按，寫還差幾張。
-    func testCannotPayWhenShort() throws {
+    func testCannotInstallWhenShort() throws {
         launch("start")
         enterMuseum()
         let held = try readNumber("museum-tickets")
         openStars()
-        XCTAssertLessThan(held, 30, "剛接手門票不到 30 張")
-        XCTAssertFalse(any("museum-debt-pay").isEnabled, "門票不夠不能還")
-        XCTAssertTrue(wait("museum-debt-pay", contains: "門票還差 \(30 - held) 張"), "按鈕寫還差幾張")
-        XCTAssertTrue(text("不會被罰").exists, "要說晚還沒關係")
-        XCTAssertFalse(any("museum-refit-carpet").exists, "欠款沒還完，沒有裝修")
+        XCTAssertLessThan(held, 30, "剛開始門票不到 30 張")
+        XCTAssertFalse(any("museum-setup-go").isEnabled, "門票不夠不能裝")
+        XCTAssertTrue(wait("museum-setup-go", contains: "門票還差 \(30 - held) 張"), "按鈕寫還差幾張")
+        XCTAssertFalse(any("museum-refit-carpet").exists, "六樣沒裝完，沒有加碼布置")
         closeStars()
-        expect("museum-tickets", held, "沒還成，門票不變")
+        expect("museum-tickets", held, "沒裝成，門票不變")
     }
 
     // MARK: - 星等
@@ -113,19 +108,19 @@ final class MuseumTakeoverUITests: MuseumUITestCase {
         XCTAssertTrue(label("museum-stars").contains("星水族館"), "館上面看得到幾星")
         closeStars()
 
-        // 欠款還完的人：還款那一條打勾，升 5 星多一條裝修。
+        // 六樣裝完的人：布置那一條打勾，升 5 星多一條裝修。
         launch("rich")
         openStars()
         reach("museum-need-refits")
-        XCTAssertTrue(wait("museum-need-paid", contains: "，夠了"), "欠款還完，那一條要打勾")
-        XCTAssertTrue(label("museum-need-refits").contains("裝修"), "升 5 星要做裝修")
-        XCTAssertTrue(wait("museum-debt-progress", contains: "還了 6"), "六期都還了")
+        XCTAssertTrue(wait("museum-need-paid", contains: "，夠了"), "六樣裝完，那一條要打勾")
+        XCTAssertTrue(label("museum-need-refits").contains("加碼布置"), "升 5 星要做加碼布置")
+        XCTAssertTrue(wait("museum-setup-progress", contains: "裝好 6"), "六樣都裝了")
         XCTAssertTrue(wait("museum-piece-5", contains: "亮了"), "屋頂也亮了")
     }
 
     // MARK: - 裝修
 
-    /// 欠款還完才有裝修：做新地毯門票少 200，那一項寫做好了。
+    /// 六樣裝完才有加碼布置：做新地毯門票少 200，那一項寫做好了。
     func testRefitCarpet() throws {
         launch("rich")
         enterMuseum()

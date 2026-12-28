@@ -1,8 +1,8 @@
 import XCTest
 
-/// 記一筆（2026-12-25）：這筆拿什麼、離修缸還差多少、第四筆拿滿了、第一次記某個分類跳小魚卡。
+/// 記一筆（2026-12-25）：這筆拿什麼、離布置還差多少、第四筆拿滿了、第一次記某個分類跳小魚卡。
 /// 分類是一頁兩排的格子（2026-12-27 從照材料分五區改回來）。
-/// 截圖 630 起。資料用 -museumDemo start：手上只有 6 份自選材料，四種材料都是 0，第一個目標是修成海藻林（6 份海藻）。
+/// 截圖 630 起。資料用 -museumDemo start：手上只有 6 份自選材料，四種材料都是 0，第一個目標是布置成海藻林（6 份海藻）。
 final class EntryMaterialTests: MuseumUITestCase {
     private func shot(_ name: String) {
         Thread.sleep(forTimeInterval: 2)
@@ -49,20 +49,20 @@ final class EntryMaterialTests: MuseumUITestCase {
         XCTAssertTrue(disappears("category_飲食"), "換成收入的分類")
         fillEntry("42000", category: "薪水")
         XCTAssertTrue(wait("museum-entry-gain", contains: "2 份自選材料"))
-        XCTAssertFalse(any("museum-entry-gain").label.contains("修缸"), "自選材料不算進修缸還差幾份")
+        XCTAssertFalse(any("museum-entry-gain").label.contains("布置"), "自選材料不算進布置還差幾份")
         shot("632-記一筆-收入")
     }
 
-    // MARK: - 離修缸還差多少、拿滿了
+    // MARK: - 離布置還差多少、拿滿了
 
-    /// 目標是修成海藻林（6 份海藻，手上 0 份）。記飲食拿 2 份，還差 4 份；交通拿礁石，跟海藻林無關，不多說；
+    /// 目標是布置成海藻林（6 份海藻，手上 0 份）。記飲食拿 2 份，還差 4 份；交通拿礁石，跟海藻林無關，不多說；
     /// 再記飲食拿 1 份，還差 3 份。第四筆拿滿了。
     func testSaysHowFarFromBuilding() {
         launch("start", pastIntro: true)
         openEntry()
         fillEntry("120", category: "飲食")
         XCTAssertTrue(wait("museum-entry-gain", contains: "2 份海藻"))
-        XCTAssertTrue(wait("museum-entry-gain", contains: "修缸的材料還差 4 份"))
+        XCTAssertTrue(wait("museum-entry-gain", contains: "布置的材料還差 4 份"))
         XCTAssertFalse(any("museum-entry-gain").label.contains("蓋缸"), "不再說蓋缸")
         shot("633-記一筆-還差四份")
         saveEntry()
@@ -70,12 +70,12 @@ final class EntryMaterialTests: MuseumUITestCase {
         openEntry()
         fillEntry("120", category: "交通")
         XCTAssertTrue(wait("museum-entry-gain", contains: "1 份礁石"))
-        XCTAssertFalse(any("museum-entry-gain").label.contains("修缸"), "礁石跟要修的海藻林無關，不說")
+        XCTAssertFalse(any("museum-entry-gain").label.contains("布置"), "礁石跟要修的海藻林無關，不說")
         saveEntry()
 
         openEntry()
         fillEntry("120", category: "飲食")
-        XCTAssertTrue(wait("museum-entry-gain", contains: "修缸的材料還差 3 份"))
+        XCTAssertTrue(wait("museum-entry-gain", contains: "布置的材料還差 3 份"))
         shot("634-記一筆-還差三份")
         saveEntry()
 

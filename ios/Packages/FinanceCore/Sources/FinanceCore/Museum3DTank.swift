@@ -182,16 +182,16 @@ public final class Museum3DTank {
         return made
     }
 
-    // MARK: 壞掉的缸
+    // MARK: 空的缸
 
-    /// 壞掉的缸借哪一種缸的框。沒有水草石頭，所以哪一種都長一樣。
+    /// 空的缸借哪一種缸的框。沒有水草石頭，所以哪一種都長一樣。
     private static let wreckKind = MuseumKind.food
-    // 壞掉的缸：燈不亮剩多少顏色，前面、後面的玻璃蒙多厚的灰。
+    // 空的缸：燈不亮剩多少顏色，前面、後面的玻璃蒙多厚的灰。
     private static let unlit: Float = 0.05
     private static let dusty: Float = 0.16
     private static let dustyBehind: Float = 0.09
 
-    /// 還沒修的缸位擺的東西：最小的缸只剩框、缸底、蒙灰裂掉的玻璃和不亮的燈，沒有水、魚、石頭水草。
+    /// 還沒修的缸位擺的東西：最小的缸只剩框、缸底、乾淨的玻璃和不亮的燈，沒有水、魚、石頭水草。
     /// 座標從缸底中間算，跟 parts 一樣。
     static func wreck(isBack: Bool, model: Museum3DModel) -> [Museum3DItem] {
         let key = "tank/\(wreckKind.rawValue)/0/\(isBack ? "back" : "front")"
@@ -211,7 +211,7 @@ public final class Museum3DTank {
                     part.night = SIMD4(unlit, unlit, unlit, part.night.w)
                     worn = 0
                 } else if part.role == .glass {
-                    // 靠鏡頭的兩片才畫裂痕，後面的只蒙灰，不然四片疊在一起太亂。
+                    // 靠鏡頭的兩片記著空的程度，後面的不記，不然四片疊在一起太亂。
                     let isNear = part.order > 0
                     part.day.w = isNear ? dusty : dustyBehind
                     part.night.w = part.day.w
@@ -234,7 +234,7 @@ public final class Museum3DTank {
         return SIMD4(light, light, light, color.w)
     }
 
-    /// 修到一半的缸：框、缸底、前面的玻璃照破舊多少變灰，燈和地上的光慢慢亮起來。
+    /// 修到一半的缸：框、缸底、前面的玻璃照空著多少變灰，燈和地上的光慢慢亮起來。
     private static func wear(_ item: inout Museum3DItem, _ worn: Float) {
         let part = item.part
         let lit: Float = 1 - worn
