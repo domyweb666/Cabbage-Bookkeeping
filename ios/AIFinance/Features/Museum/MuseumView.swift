@@ -220,7 +220,7 @@ struct MuseumView: View {
     private func hud(_ state: MuseumState) -> some View {
         MuseumHUD(
             state: state, hall: hall, burst: burst,
-            canInstall: MuseumTakeover.setup(state, today: model.today, days: model.days).canInstall, onStars: openStars,
+            canInstall: MuseumTakeover.setup(state).canInstall, onStars: openStars,
             onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
         )
     }
@@ -367,7 +367,7 @@ struct MuseumView: View {
     /// 星等、開館布置、裝修。開到最高，三張卡用捲的。
     private func starsSheet(_ state: MuseumState) -> some View {
         MuseumStarsSheet(
-            state: state, setup: MuseumTakeover.setup(state, today: model.today, days: model.days), said: note?.text,
+            state: state, setup: MuseumTakeover.setup(state), said: note?.text,
             onInstall: installPiece, onRefit: refit, onClose: { showsStars = false }
         )
         .presentationDetents([.large])
