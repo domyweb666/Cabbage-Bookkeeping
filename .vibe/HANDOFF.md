@@ -1,6 +1,6 @@
-# Handoff: 「新開始」甲案寫完、備註欄改完，等蘋果機器編譯和截圖，logo 已換
+# Handoff: 「新開始」、備註欄、新 logo 都編過看過，等多米決定貼紙和出版
 
-> 2026-12-29 凌晨。分支 work/fresh-start-1228（從 main 14f0679 開），已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
+> 2026-12-29 早上。分支 work/fresh-start-1228（從 main 14f0679 開），已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
 
 ## 做完的
 - 備註欄：備註有自己的框（48 高），材料和喊價的提示縮成小字放到「分類」標題旁邊，黃色色帶拿掉。
@@ -13,18 +13,23 @@
 
 - logo 定案「金色的水」（多米 2026-12-29 選「改 2」），淺色、深色、著色、手錶、設定頁小圖都換進 app。重出跑 E:\白菜記帳\.icon\08-金色的水\ship.py。
 
+## 驗到哪（都在 Intel 機器，macos-15-intel）
+- run 52367823486：編不過，EntryParts.swift 的 bidLine 漏接 hint.amount，507e3e7 修好。
+- run 52372504328（507e3e7）：指定的 36 條過 34 條。紅的兩條是測試還在找舊字（可以修了、夠修一個缸），9f19ad1 改掉，MuseumFlowTests、MuseumLooksTests 同樣的舊字一起改。
+- run 52386045245（9f19ad1）：6 條全過，含上面那兩條和開場卡、開館布置的截圖。
+- 截圖看過：記一筆、開場卡、舊玩家說明、開館布置、加碼布置、館 700 到 706，淺色深色大字都沒有字被切。空缸是乾淨的玻璃框。放在 D:\claude-tmp\ci-logs\fresh-編號\named。
+
 ## 還沒驗的
-- app 本體沒在蘋果機器上編過，畫面一張截圖都沒看過。
-- 雲端指定測試見下面「下一步」。MuseumFlowTests、MuseumLooksTests 字有跟著改，但不在這輪指定的範圍，出版前全測才會跑到。
+- 真機、手錶 app 這版沒編、全部測試沒跑（出版前跑一次）。MuseumFlowTests 改過字以後沒跑過。
+- 看到但沒改：深色時開場卡的館外觀圖還是淺色底；只裝一樣時館的明暗幾乎看不出差別。
 
 ## 等多米決定
-- 成就貼紙還是舊的金幣魚樣子，要不要跟著新 logo 換。
-- 併 main、出 TestFlight 27 都要先問。
+- 成就貼紙要不要跟著新 logo 換。
+- 要不要併 main、出 TestFlight 27。
 
 ## 下一步從哪繼續
-1. run 52338078608 第一次排不到機器被取消，2026-12-29 已補跑。`gh run list --branch work/fresh-start-1228 --limit 1` 看最新那輪。蘋果機器排約 20 分鐘排不到會顯示 cancelled、0 步驟，用 `gh run rerun 編號 --failed` 補跑。
-2. 編不過先修；過了就下載截圖看：記一筆 633、635、637、638，開場卡，開館布置那張卡，館 700 到 706（空缸有沒有像乾淨的缸、館會不會太暗）。
-3. 看完傳截圖給多米，問貼紙要不要換、要不要併 main 出版。
+1. 多米說出版：先跑一次全部測試（`gh workflow run ci.yml --ref work/fresh-start-1228 -f runner=macos-15-intel`，含手錶），綠了併 main 出 27。
+2. 多米說貼紙要換：先畫一兩張樣張給他選，選定才全做。
 
 ---
 
