@@ -46,7 +46,7 @@ final class MuseumLooksTests: MuseumUITestCase {
         launch("mid")
         enterMuseum()
         let tank = site("人氣")
-        openSite(site("可以修了"), "museum-build-food")
+        openSite(site("可以布置了"), "museum-build-food")
         shot("417-布置")
         tapAway("museum-build-close")
         openSite(tank, "museum-tank-close")
@@ -159,17 +159,17 @@ final class MuseumLooksTests: MuseumUITestCase {
         launch("upgrade", extra: ["-museumIntro"], landmark: "museum-welcome-title")
         shot("431-改版說明")
         tapAway("museum-welcome-go")
-        XCTAssertTrue(any("museum-letter-title").waitForExistence(timeout: patience), "說明關掉後出前館長的信")
-        shot("432-改版說明後的信")
+        XCTAssertTrue(any("museum-letter-title").waitForExistence(timeout: patience), "說明關掉後出開場卡")
+        shot("432-改版說明後的開場卡")
     }
 
     // MARK: - 接手水族館：信、舊玩家說明、星等、開館布置、裝修
 
     func testLetterAndVeteranNote() {
         launch("start", extra: ["-museumIntro"], landmark: "museum-letter-title")
-        shot("470-前館長的信")
+        shot("470-開場卡")
         launch("start", extra: ["-museumIntro", "-forceDark"], landmark: "museum-letter-title")
-        shot("471-深色-前館長的信")
+        shot("471-深色-開場卡")
         launch("veteran", extra: ["-museumIntro"], landmark: "museum-veteran-title")
         shot("472-舊玩家說明")
     }
@@ -178,19 +178,19 @@ final class MuseumLooksTests: MuseumUITestCase {
         launch("start")
         enterMuseum()
         tap("museum-stars", opens: "museum-stars-close")
-        shot("473-星等-剛接手")
+        shot("473-星等-剛開始")
         launch("mid")
         enterMuseum()
         collectIfDue()
         tap("museum-stars", opens: "museum-stars-close")
-        shot("474-星等-還了幾期")
+        shot("474-星等-裝了幾樣")
         reach("museum-need-paid")
         shot("475-星等-還差什麼")
         launch("rich")
         enterMuseum()
         tap("museum-stars", opens: "museum-stars-close")
         reach("museum-refit-screen")
-        shot("476-星等-裝修")
+        shot("476-星等-加碼布置")
     }
 
     func testStarsSheetDarkAndLarge() {
@@ -199,7 +199,7 @@ final class MuseumLooksTests: MuseumUITestCase {
         tap("museum-stars", opens: "museum-stars-close")
         shot("477-深色-星等")
         reach("museum-refit-screen")
-        shot("478-深色-裝修")
+        shot("478-深色-加碼布置")
         launch("mid", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         enterMuseum()
         tap("museum-stars", opens: "museum-stars-close")

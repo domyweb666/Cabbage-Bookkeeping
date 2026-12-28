@@ -91,9 +91,9 @@ final class MuseumFlowTests: MuseumUITestCase {
         launch("mid")
         enterMuseum()
         let before = try readNumber("museum-tickets")
-        let broken = site("可以修了")
+        let broken = site("可以布置了")
         openSite(broken, "museum-build-food")
-        let price = try XCTUnwrap(numbers(in: text("修一個要").label).last, "上面要寫修一個多少")
+        let price = try XCTUnwrap(numbers(in: text("布置一個要").label).last, "上面要寫布置一個多少")
         pickTank("food")
         XCTAssertTrue(any("museum-build-go").isEnabled, "海藻夠布置成海藻林")
         build("food")
@@ -296,7 +296,7 @@ final class MuseumFlowTests: MuseumUITestCase {
         let promised = try XCTUnwrap(numbers(in: text("現在有").label).last, "要說現在有幾張門票")
         // 說明後面就是館，要等它收掉才算按到。
         tapAway("museum-welcome-go")
-        XCTAssertTrue(any("museum-letter-title").waitForExistence(timeout: patience), "說明關掉後出前館長的信")
+        XCTAssertTrue(any("museum-letter-title").waitForExistence(timeout: patience), "說明關掉後出開場卡")
         tapAway("museum-letter-go")
         expect("museum-tickets", promised, "說明寫幾張，館裡就幾張")
 

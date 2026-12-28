@@ -39,7 +39,7 @@ final class MuseumTodayTests: MuseumUITestCase {
         XCTAssertTrue(any("museum-no-spend").exists)
         XCTAssertTrue(wait("museum-today-first", contains: "第一步"), "一筆都沒記，只講第一步")
         XCTAssertTrue(label("museum-today-first").contains("空的缸"), "第一步是布置")
-        XCTAssertTrue(label("museum-today-first").contains("夠修一個缸"), "倉庫那箱自選材料夠修一個缸，要直接說")
+        XCTAssertTrue(label("museum-today-first").contains("夠布置一個缸"), "送的自選材料夠布置一個缸，要直接說")
         XCTAssertFalse(label("museum-today-first").contains("蓋"), "不再說蓋")
         XCTAssertFalse(any("museum-reconcile").exists, "第一步先不提對帳")
         shot("610-今天卡-第一次打開")

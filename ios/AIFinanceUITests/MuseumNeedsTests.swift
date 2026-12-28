@@ -23,7 +23,7 @@ final class MuseumNeedsTests: MuseumUITestCase {
         XCTAssertEqual(food, 0, "剛接手沒有海藻")
         XCTAssertEqual(free, 6, "倉庫那一箱是 6 份自選材料")
         let broken = brokenSite()
-        XCTAssertTrue(label(broken).contains("可以修了"), "自選材料補得起，缸位要說可以修")
+        XCTAssertTrue(label(broken).contains("可以布置了"), "自選材料補得起，缸位要說可以修")
 
         openSite(broken, "museum-build-go")
         XCTAssertTrue(app.staticTexts["布置"].exists, "視窗標題是布置")
