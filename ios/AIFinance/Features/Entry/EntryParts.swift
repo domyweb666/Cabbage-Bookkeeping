@@ -97,7 +97,7 @@ struct EntryHintLine: View {
 
     var body: some View {
         if let left = hint.bidLeft {
-            bidLine(left, amount: hint.amount)
+            bidLine(left)
                 .transition(.opacity)
         } else if hint.materials > 0 {
             MuseumEntryLine(count: hint.materials, category: hint.category, goal: hint.goal)
@@ -111,12 +111,12 @@ struct EntryHintLine: View {
     /// 花錢之前先看到這週還能花多少（多米 2026-12-23）。超過是淡橘，不用紅。
     /// 讀屏念得到完整的一句。
     private func bidLine(_ left: Int) -> some View {
-        Text(Words.Bid.entryLine(left: left, amount: amount))
+        Text(Words.Bid.entryLine(left: left, amount: hint.amount))
             .font(Typo.footnote.font.weight(.medium).monospacedDigit())
             .foregroundStyle(left < 0 ? Theme.crowdText : Theme.secondaryText)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
-            .accessibilityLabel(Words.Bid.entrySpoken(left: left, amount: amount))
+            .accessibilityLabel(Words.Bid.entrySpoken(left: left, amount: hint.amount))
             .accessibilityIdentifier("entryBidLine")
     }
 }
