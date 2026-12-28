@@ -1,6 +1,6 @@
 # Handoff: 接手水族館畫面三包編得過、接手相關的畫面測試都綠；整輪還沒有一次全綠
 
-> 2026-12-27 晚。分支 work/takeover-1227，程式最新 c28e424（之後只有交接檔），已 push，沒併 main、沒出 TestFlight。副本在 D:\claude-tmp\baicai-ui-replan-1225。
+> 2026-12-27 晚。分支 work/takeover-1227，程式最新 c485d40（之後只有交接檔），已 push，沒併 main、沒出 TestFlight。副本在 D:\claude-tmp\baicai-ui-replan-1225。
 
 做了什麼
 - 規則核心、畫面三包（信、欠款、星等、裝修、修缸、換材料、壞缸與明暗）在蘋果機器上第一次就編過，沒有編譯錯。
@@ -13,23 +13,28 @@
 - 第 1 輪 52072786834（0b25c0d）：只排到記帳一份，編譯過，紅兩條（查某一天當掉、喊價一條）。
 - 第 2 輪 52089703177（24eceb8）：水族館全綠；新館 86 條紅 2 條（mid 沒門票）；記帳 51 條紅 1 條（喊價）；其他和手錶排不到機器被 GitHub 取消。
 - 指定測試 52106502883（0932e29）：MuseumTakeoverUITests 7 條、MuseumGlowUITests 4 條、MuseumSwapUITests 2 條、新館原本紅的 2 條都過。EntryRedesignTests.testAddFromDayLookup 不當了，但那次模擬器剛開機很慢，數字鍵沒按進去，紅在後面。
-- 第 3 輪 52110650889（c28e424）：新館 86 條全綠，手錶 app 編過。記帳、水族館、其他三份排不到機器被取消，22:20 用 `gh run rerun 52110650889 --failed` 補跑，到 23:45 還在排。結果看 `gh run view 52110650889 --json jobs`；又被取消（0 步驟）就再下一次同一個指令。
+- 第 3 輪 52110650889（c28e424）：新館 86 條全綠，手錶 app 編過。其餘三份補跑兩次都排不到機器（arm 的 macos-26 整晚沒機器）。
+- 記一筆頁數圓點往下挪（c485d40，Theme.Part.dotsGap 20）。截圖上第二排的字到圓點約 15 點，數字鍵和日期列都在畫面裡。
+- 指定測試 52143600340（Intel）：EntryMaterialTests、EntryRedesignTests（含 testAddFromDayLookup）、WeeklyBidUITests 共 30 條全過。
+- 第 4 輪 52153983217（c485d40，`-f runner=macos-15-intel`，Intel 上是 Xcode 26.3）：手錶、記帳、水族館、新館都綠（記帳和新館第一次是機器自己掛掉，補跑才綠）。
+- 還紅一條：「其他」125 條裡的 BudgetTests.testOverBudgetThenCategoryBudgets（BudgetTests.swift:203），整份跑兩次都紅在同一行：往上捲之後分類預算那一列一直按不到，三次都沒點下去。單獨跑 BudgetTests（52191260536，Intel）是綠的；基底分支 12/27 在 arm 上這條也是綠的。這個分支沒動預算和分析頁。還沒查出原因。
 
 沒驗的
-- 「其他」那一份（一百多條）在這個分支還沒完整跑過；記帳那份改完喊價測試後也還沒重跑。
+- 上面那一條為什麼整份跑才紅。接手的人先看 D:\claude-tmp\ci-logs\frames\budget_pair.png（左邊是點之前的截圖，右邊是失敗時的畫面），再決定改測試的 lift 還是畫面。之後用 `gh workflow run ci.yml --ref work/takeover-1227 -f runner=macos-15-intel -f tests="BudgetTests"` 驗，整份再跑一次要三小時。
+- 最後的程式（c485d40）沒有在 arm 的 Xcode 26.6／iOS 26.5 上整輪跑過；查某一天不再當掉是在第 2、3 輪的 arm 上驗的。
 - 真機全部沒看：明暗六階的手感、裂痕、還款那 0.8 秒補間。
-- 蘋果機器現在大約一小時才排到一台，排超過兩個多小時會被取消（cancelled、0 步驟）。被取消的用 `gh run rerun 編號 --failed` 補跑，不用整輪重來。
+- arm 機器排超過一兩個小時會被取消（cancelled、0 步驟），用 `gh run rerun 編號 --failed` 補跑。Intel 比較排得到，但一條測試要兩三倍時間，偶爾機器自己掛掉。
+- 已經跑了 4 輪全部（上限 6 輪）。
 
 截圖
 - 看過的十二張放在 E:\白菜記帳\design\takeover-proto-1227\screens\（沒進版控）。信、舊玩家說明、星等與欠款、裝修、壞缸淺色深色、還款前後、修缸、換材料、開館卡都沒有字被切或看不見的地方。
-- 記一筆分類是一排四格、一頁兩排。第二排的字和下面的頁數圓點只隔三四點，偏擠，沒改（那塊高度牽動數字鍵 60 點）。
+- 記一筆分類是一排四格、一頁兩排，圓點挪過以後不擠了（第 12 張已換新的）。
 
 替產品定的主意
 - 看 docs/接手水族館-實作計畫-2026-12-27.md 第七段「自己拿的主意」。這次多的只有上面那一條：示範狀態補 60 張門票。
 
 等多米決定
 - 查某一天當掉的修正要不要先單獨併 main 出一版（現在的 TestFlight 25 在 iOS 26.5 上可能一點就當）。
-- 記一筆頁數圓點要不要往下挪。
 
 ---
 
