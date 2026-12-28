@@ -102,8 +102,14 @@ final class BudgetTests: XCTestCase {
 
     /// 主畫面底部浮著記一筆。要點的東西壓在它附近時會點到記一筆，先捲到螢幕上面三分之二。
     private func lift(_ element: XCUIElement) {
-        let limit = app.windows.firstMatch.frame.height * 0.66
-        for _ in 0..<4 where element.frame.maxY > limit { app.swipeUp(velocity: .slow) }
+        // 整下往上滑會捲過頭，東西跑到上面標題列底下反而按不到。算好距離只拖那一段，放手前停一下不讓它滑。
+        let height = app.windows.firstMatch.frame.height
+        for _ in 0..<3 where element.exists && element.frame.maxY > height * 0.66 {
+            let distance = (element.frame.midY - height * 0.4) / height
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 - min(distance, 0.4)))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
     }
 
     private var largeText: [String] {
