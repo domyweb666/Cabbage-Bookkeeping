@@ -1,4 +1,4 @@
-"""成就貼紙定稿的共用零件。畫布 512×512。多米 2026-12-24 選甲（平面貼紙），魚照定案 logo 的造型加笑臉。
+"""成就貼紙定稿的共用零件。畫布 512×512。多米 2026-12-24 選甲（平面貼紙），2026-12-29 魚換成新 logo 的剪影。
 每張貼紙登記一次：add('R02', sil, art, t)。
   sil = 外形（一串沒有填色的 path/rect/circle），白框和灰色虛線都從它長出來，要包住整個 art
   art = 有顏色的圖；t = 整張的 transform（讓白框留在 512 裡）
@@ -21,25 +21,20 @@ def r(x, y, w, h, q, f=None): return f'<rect x="{x}" y="{y}" width="{w}" height=
 def g(s, t='', x=''): return '<g' + (f' transform="{t}"' if t else '') + f'{x}>{s}</g>'
 def line(d, col, w): return p(d, 'none', f' stroke="{col}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"')
 
-# logo 的魚，原稿是 1024 座標，中心約 (510,520)，寬 860 高 790，臉朝左
-_TAIL = 'M650 530C745 470 775 330 885 292C945 272 974 318 954 372C934 428 898 478 898 530C898 582 934 632 954 688C974 742 945 788 885 768C775 730 745 590 650 530Z'
-_DOR = 'M270 330C300 190 440 104 590 126C644 134 656 172 632 212C606 256 606 300 640 370Z'
-_BEL = 'M440 800C470 860 530 912 590 906C626 902 632 872 616 842C600 812 596 790 604 752Z'
+# 新 logo「金色的水」的魚（多米 2026-12-29 選乙：畫面照舊，只換魚）。原稿 1024 座標，中心 (521,676)，寬 698，臉朝右
+INK, GOLD = '#0F444E', '#F7BD2F'
+_TAIL = 'M400 676C346 612 288 560 214 530C186 520 164 540 172 568C194 640 194 712 172 784C164 812 186 832 214 822C288 792 346 740 400 676Z'
+_BODY = 'M336 676C392 556 482 494 592 494C716 494 812 566 862 652C872 668 872 684 862 700C812 786 716 858 592 858C482 858 392 796 336 676Z'
+LIT = (GOLD, INK)   # 深色底上用：金色的魚、深色眼睛
 def _at(s, x, y, w, rot, flip):
-    k = w/860
-    return g(s, f'translate({x} {y}) rotate({rot}) scale({-k if flip else k} {k}) translate(-510 -520)')
-def fish(x, y, w, rot=0, flip=False, slot=True, smile=True, pal=None):
-    """中心 (x,y)、寬 w 的 logo 魚。flip=True 臉朝右。小於 150 寬請 slot=False。pal 換色：(邊, 身, 鰭, 深鰭)"""
-    a, b, fin, dk = pal or (G, Y, F, D)
-    s = p(_TAIL, fin) + p('M700 545C790 552 850 548 898 530C898 582 934 632 954 688C974 742 945 788 885 768C775 730 755 610 700 545Z', dk)
-    s += p(_DOR, fin) + p(_BEL, dk) + c(410, 530, 304, a) + c(410, 530, 237, b)
-    if slot: s += r(440, 372, 132, 316, 50, a) + r(482, 414, 48, 232, 24, K)
-    s += c(286, 478, 44, K) + c(273, 463, 14, WHITE)
-    if smile: s += line('M206 588C222 626 276 634 298 606', K, 24)
-    return _at(s, x, y, w, rot, flip)
+    k = w/698
+    return g(s, f'translate({x} {y}) rotate({rot}) scale({-k if flip else k} {k}) translate(-521 -676)')
+def fish(x, y, w, rot=0, flip=False, pal=(INK, GOLD)):
+    """中心 (x,y)、寬 w 的 logo 魚。flip=True 臉朝左。pal：(身體, 眼睛)"""
+    return _at(p(_TAIL, pal[0]) + p(_BODY, pal[0]) + c(752, 630, 32, pal[1]), x, y, w, rot, flip)
 def fish_sil(x, y, w, rot=0, flip=False):
     """同一條魚的外形，給 sil 用"""
-    return _at(p(_TAIL) + p(_DOR) + p(_BEL) + c(410, 530, 304), x, y, w, rot, flip)
+    return _at(p(_TAIL) + p(_BODY), x, y, w, rot, flip)
 def coin(x, y, q, slot=True):
     return c(x, y, q, G) + c(x, y, q*.78, Y) + (r(x-q*.1, y-q*.42, q*.2, q*.84, q*.1, G) if slot else '')
 

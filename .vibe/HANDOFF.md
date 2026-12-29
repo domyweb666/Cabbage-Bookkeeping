@@ -1,3 +1,19 @@
+# Handoff: 成就貼紙換成新 logo 的魚，等多米看；TestFlight 27 等他真機
+
+> 2026-12-29。分支 work/stickers-1229（從 main a6223fd 開），已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
+
+- 多米 2026-12-29 看樣張選乙：畫面照舊，只換成新 logo 的魚。25 張連灰色版都重出，放進 app 的 Achievements。小豬公沒有魚，沒動；瓶中信只往右挪一點，原本貼邊。
+- 深色底上的魚用金色（年票、滿月、月月報到、潛到海底），其他用深藍綠。
+- 重排的五張：熟客改擺尾巴加對話泡泡，老主顧改魚在愛心前面，一片海改跳出水面，一塊錢改金幣接魚尾巴，存到了改趴在金幣上。
+- 腳本 design/stickers/（魚在 lib.py 的 fish()）。各跑一次 base、days、records、setup_plan.py，出到 final/，再複製進 app。一覽圖在 E:\白菜記帳\design\stickers-1229\定稿一覽.png。
+- 只換 png，沒跑雲端測試，app 裡的成就頁還沒看過截圖。
+
+下一步從哪繼續
+1. 貼紙跟下一版 28 一起出，出版先問。出版前全測時看成就頁截圖。
+2. 等多米對 27 的真機回饋，看下一節。
+
+---
+
 # Handoff: 「新開始」已併 main，TestFlight 0.2.0（27）已上傳，等多米真機
 
 > 2026-12-29。main 由 work/fresh-start-1228 快轉併入（程式 9f19ad1）。多米 2026-12-29 說「全測後出版」。副本在 D:\claude-tmp\baicai-ui-replan-1225。
@@ -8,7 +24,7 @@
 - 沒驗的：真機全部。清單在 docs/TESTFLIGHT_CHECKLIST.md「新開始、備註欄、新 logo」。
 
 等多米決定
-- 成就貼紙要不要跟著新 logo 換。要換先畫一兩張樣張給他選。
+- 貼紙已定，看上一節。
 
 下一步從哪繼續
 1. 等多米真機回饋。下一版 28 出版先問。
