@@ -7,7 +7,7 @@ import UIKit
 
 extension Theme.Part {
     /// 小卡升起來的高度（字放很大時改用半頁）。比記帳小魚那張多一行小字。
-    static let savingsGiftCardHeight: CGFloat = 320
+    static let savingsGiftCardHeight: CGFloat = 352
 }
 
 /// 小卡要說的：哪一條魚、另外還有幾條。
@@ -33,9 +33,8 @@ struct SavingsGiftCard: View {
 
     private var words: some View {
         VStack(spacing: Gap.group) {
-            if let fish = Fish.named(news.fish) {
-                FishArt(fish: fish, size: Theme.Part.smallFishCard)
-            }
+            // 立體魚的圖四周有留白，所以比原本的像素魚大一號。
+            MuseumFishImage(news.fish, size: Theme.Part.smallFishMuseum)
             VStack(spacing: Gap.item) {
                 Text(Words.SavingMore.giftTitle(Words.Museum.fish(news.fish)))
                     .font(Typo.title2.font)

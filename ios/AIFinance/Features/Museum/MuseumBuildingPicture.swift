@@ -7,34 +7,42 @@ import SwiftUI
 // 放在開館布置那張卡和開場的卡上面；立體的館只管整體明暗，哪一塊亮了靠這張圖交代。
 
 extension Theme {
-    /// 館外觀那張圖的顏色，照試玩版。是圖案，不帶意思，淺色深色都一樣。
+    /// 館外觀那張圖的顏色，照試玩版。是圖案，不帶意思。深色模式換成晚上，燈和窗還是亮的。
     enum Building {
-        private static func paint(_ hex: UInt32) -> Color { Color(domyLight: hex, domyDark: hex) }
+        private static func paint(_ hex: UInt32, night: UInt32? = nil) -> Color {
+            Color(domyLight: hex, domyDark: night ?? hex)
+        }
 
         /// 天空，亮了幾塊就用第幾個，越裝越藍。
         static let skies: [Color] = [
-            paint(0xE3EFF1), paint(0xDFEFF2), paint(0xDAEFF4), paint(0xD5F0F5), paint(0xD0F0F7), paint(0xCBF1F8),
-            paint(0xC6F2FA),
+            paint(0xE3EFF1, night: 0x0A2129), paint(0xDFEFF2, night: 0x0A242E), paint(0xDAEFF4, night: 0x0B2834),
+            paint(0xD5F0F5, night: 0x0B2C3A), paint(0xD0F0F7, night: 0x0C3040), paint(0xCBF1F8, night: 0x0C3447),
+            paint(0xC6F2FA, night: 0x0D384E),
         ]
-        static let groundDull = paint(0xC9DAD6)
-        static let ground = paint(0x7CCBB5)
-        static let roofDull = paint(0xD5E3E6)
+        static let groundDull = paint(0xC9DAD6, night: 0x1C3B40)
+        static let ground = paint(0x7CCBB5, night: 0x2F7566)
+        static let roofDull = paint(0xD5E3E6, night: 0x1B434D)
         static let teal = paint(0x17616D)
+        static let roof = paint(0x17616D, night: 0x2C8794)
+        static let pole = paint(0x12383F, night: 0x9AD6DE)
         static let ink = paint(0x12383F)
         static let gold = paint(0xF7BD2F)
         static let goldEdge = paint(0xB88400)
         static let goldInk = paint(0x3A2A00)
         static let glow = paint(0xFFE38A)
         static let bulb = paint(0xFFD24A)
-        static let wallDull = paint(0xF4F8F8)
-        static let wall = paint(0xF6FCFA)
-        static let wallBand = paint(0x3FA7A0)
+        static let wallDull = paint(0xF4F8F8, night: 0x17373F)
+        static let wall = paint(0xF6FCFA, night: 0xB4CFD0)
+        static let wallBand = paint(0x3FA7A0, night: 0x2F8781)
         /// 還沒裝的那一塊的虛線框。
-        static let plan = paint(0x7F9DA3)
-        static let doorDull = paint(0xC3D3D6)
-        static let glassDull = paint(0xE3EEF0)
+        static let plan = paint(0x7F9DA3, night: 0x7FA0A6)
+        static let doorDull = paint(0xC3D3D6, night: 0x2B5A65)
+        static let glassDull = paint(0xE3EEF0, night: 0x1F4A54)
         static let glass = paint(0x8FDDEB)
         static let white = paint(0xFFFFFF)
+        /// 還沒裝的招牌、裝好的售票口的底。
+        static let signDull = paint(0xFFFFFF, night: 0x1F4A54)
+        static let boothWall = paint(0xFFFFFF, night: 0xC6DCDD)
         static let coral = paint(0xE85D75)
         static let orange = paint(0xF59E42)
     }
@@ -150,8 +158,8 @@ private struct MuseumBuildingArt {
         let isLit = isOn(.roof)
         let shape = line([point(46, 72), point(186, 26), point(326, 72)], closes: true)
         guard isLit else { return planned(&context, shape, fill: Ink.roofDull) }
-        context.fill(shape, with: .color(Ink.teal))
-        context.stroke(line([point(186, 26), point(186, 8)]), with: .color(Ink.ink), lineWidth: 2)
+        context.fill(shape, with: .color(Ink.roof))
+        context.stroke(line([point(186, 26), point(186, 8)]), with: .color(Ink.pole), lineWidth: 2)
         context.fill(line([point(186, 8), point(204, 13), point(186, 18)], closes: true), with: .color(Ink.gold))
     }
 
@@ -216,7 +224,7 @@ private struct MuseumBuildingArt {
         let isLit = isOn(.booth)
         let frame = box(8, 112, 44, 48)
         if isLit {
-            context.fill(frame, with: .color(Ink.white))
+            context.fill(frame, with: .color(Ink.boothWall))
             context.stroke(frame, with: .color(Ink.teal), lineWidth: 2)
             let awning = line([point(4, 112), point(56, 112), point(50, 100), point(10, 100)], closes: true)
             context.fill(awning, with: .color(Ink.coral))
@@ -241,7 +249,7 @@ private struct MuseumBuildingArt {
                 .foregroundStyle(Ink.goldInk)
             context.draw(words, at: point(186, 55))
         } else {
-            planned(&context, box(126, 42, 120, 26, round: 6), fill: Ink.white)
+            planned(&context, box(126, 42, 120, 26, round: 6), fill: Ink.signDull)
         }
     }
 }
