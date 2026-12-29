@@ -1,3 +1,21 @@
+# Handoff: 28 版的內容備好了（新貼紙、夜間館外觀、送魚立體魚），等多米真機看 27、說要不要出 28
+
+> 2026-12-29 下午。分支 work/stickers-1229，程式 f884106，已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
+
+- 館外觀圖深色模式換成晚上的配色（MuseumBuildingPicture.swift 的 Theme.Building，night 那一欄）。顏色是我定的，多米沒看過。淺色沒動。
+- 存到了的送魚小卡從像素魚換成立體魚（MuseumFishImage，128 點），小卡高度 320 改 352。
+- 指定的 7 條全過（run 52465994353，Intel），截圖看過：成就頁新貼紙淺色深色、開場卡、星等、送魚小卡淺色深色大字都沒破。總覽在 E:\白菜記帳\design\stickers-1229\app截圖-1 到 3.png。
+
+沒驗的
+- 真機全部。這個分支的全部測試、手錶編譯沒跑，出版前跑一次。
+
+下一步從哪繼續
+1. 等多米對 27 的真機回饋。清單在 docs/TESTFLIGHT_CHECKLIST.md。
+2. 他說出 28：先跑全部測試，綠了併 main 出版。出版先問。
+3. 沒改：只裝一樣時館的明暗幾乎看不出差別，等真機看過再調。
+
+---
+
 # Handoff: 成就貼紙換成新 logo 的魚，等多米看；TestFlight 27 等他真機
 
 > 2026-12-29。分支 work/stickers-1229（從 main a6223fd 開），已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
@@ -6,7 +24,7 @@
 - 深色底上的魚用金色（年票、滿月、月月報到、潛到海底），其他用深藍綠。
 - 重排的五張：熟客改擺尾巴加對話泡泡，老主顧改魚在愛心前面，一片海改跳出水面，一塊錢改金幣接魚尾巴，存到了改趴在金幣上。
 - 腳本 design/stickers/（魚在 lib.py 的 fish()）。各跑一次 base、days、records、setup_plan.py，出到 final/，再複製進 app。一覽圖在 E:\白菜記帳\design\stickers-1229\定稿一覽.png。
-- 只換 png，沒跑雲端測試，app 裡的成就頁還沒看過截圖。
+- 只換 png。app 裡的成就頁截圖已看過，見上一節。
 
 下一步從哪繼續
 1. 貼紙跟下一版 28 一起出，出版先問。出版前全測時看成就頁截圖。
