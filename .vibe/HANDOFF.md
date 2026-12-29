@@ -1,3 +1,17 @@
+# Handoff: 多米說「出 28」，卡在圓餅圖偶爾凍住，修好才出
+
+> 2026-12-30。分支 work/stickers-1229。多米 2026-12-29 已同意：全部測試綠了就快轉併 main、跑 testflight.yml 出 28，不用再問。
+
+- 全部測試 run 52496110096（a1402f0，Intel）：手錶、規則、新館、記帳綠。水族館紅 testMoveBudget，「其他」撞 4 小時上限、WhatIfTests 三條沒輪到；補跑 52549774539 這幾條都過了。
+- 真的紅的只剩 AnalysisModesTests/testFourModes（:128），兩次都一樣：分析頁月曆點 20 號、關掉小視窗、按「圓餅」，整個 app 凍住一分鐘以上，畫面停在月曆。12/28 同樣的機器、同樣的程式是過的，所以是偶發。這個分支沒動分析頁，舊版 27 應該也有。
+- 查法：分支 work/diag-pie-1230 只改 ci.yml（重跑 6 次、CPU 高時用 sample 抓堆疊，存在 artifact 的 crashes/samples）。run 52558799206。這條分支不併，用完刪。
+
+下一步
+1. 看 samples 找卡在哪，修在 work/stickers-1229，用同一套重跑確認不凍。
+2. 併 main、出 28，補交接。
+
+---
+
 # Handoff: 28 版的內容備好了（新 logo「存錢筒」、新貼紙、立體館外觀、送魚立體魚），等多米真機看 27、說要不要出 28
 
 > 2026-12-29 下午。分支 work/stickers-1229，已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
