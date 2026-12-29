@@ -1,7 +1,8 @@
-# Handoff: 28 版的內容備好了（新貼紙、立體館外觀、送魚立體魚），等多米真機看 27、說要不要出 28
+# Handoff: 28 版的內容備好了（新 logo「存錢筒」、新貼紙、立體館外觀、送魚立體魚），等多米真機看 27、說要不要出 28
 
-> 2026-12-29 下午。分支 work/stickers-1229，程式 e0bcae2，已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
+> 2026-12-29 下午。分支 work/stickers-1229，已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。
 
+- logo 又換了：整張就是存錢筒，多米 2026-12-29 給 full 和 solid 兩版叫我選，選 solid。淺色、深色、著色、手錶（魚往內收）、設定頁小圖都換了，重出跑 E:\白菜記帳\.icon\09-存錢筒\ship.py。貼紙的魚剪影一樣，不用重畫。這次只換圖，沒跑雲端。
 - 館外觀圖（開場卡、開館布置）改成立體的：多米 2026-12-29 說手畫的很醜，要用 3D 模型。用館裡同一盒零件搭、拍成圖，0 到 6 樣各有白天晚上，共 14 張（Museum-building-0 到 6）。手畫的程式刪了。改樣子改 design/aquarium/museum-app/tools/building.js，在 E:\白菜記帳 的同一個資料夾跑 building-shoot.mjs（草稿的其他檔只在那裡），再縮成 1020×552 的 jpg。截圖在 design/stickers-1229/立體館外觀-app截圖.png，run 52474875327 指定 4 條全過。
 - 存到了的送魚小卡從像素魚換成立體魚（MuseumFishImage，128 點），小卡高度 320 改 352。
 - 指定的 7 條全過（run 52465994353，Intel），截圖看過：成就頁新貼紙淺色深色、開場卡、星等、送魚小卡淺色深色大字都沒破。總覽在 E:\白菜記帳\design\stickers-1229\app截圖-1 到 3.png。
