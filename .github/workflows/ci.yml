@@ -249,7 +249,7 @@ jobs:
           mkdir -p build/crashes/samples
           cat > build/watch.sh <<'SH'
           while true; do
-            sleep 6
+            sleep 12
             P=$(pgrep -f 'AIFinance.app/AIFinance' | head -1)
             [ -n "$P" ] || { echo "$(date +%T) none"; continue; }
             echo "$(date +%T) pid=$P cpu=$(ps -o %cpu= -p "$P")"
@@ -257,7 +257,7 @@ jobs:
           done
           SH
           bash build/watch.sh > build/crashes/samples/cpu.txt 2>&1 &
-          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO             -test-iterations 8 -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900             ${{ matrix.pick }}             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
+          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO             -test-iterations 12 -run-tests-until-failure -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900             ${{ matrix.pick }}             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
 
       - name: 小工具有包進 App
         if: always()

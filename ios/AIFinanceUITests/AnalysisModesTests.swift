@@ -98,6 +98,22 @@ final class AnalysisModesTests: XCTestCase {
 
     // MARK: - 四種看法
 
+    /// 診斷用，不併：一直切看法，看會不會凍住。
+    func testToggleModes() {
+        continueAfterFailure = false
+        launch(demo: "steady")
+        openAnalysis()
+        for turn in 0..<10 {
+            for name in ["還能花", "月曆", "圓餅", "一句話"] {
+                choose(name)
+                let start = Date()
+                let id = ["還能花": "budgetHero", "月曆": "calendarAnswer", "圓餅": "pieAnswer", "一句話": "analysisTotal"][name]!
+                XCTAssertTrue(any(id).waitForExistence(timeout: 20), "第 \(turn) 輪切到\(name)凍住")
+                XCTAssertLessThan(Date().timeIntervalSince(start), 25, "第 \(turn) 輪切到\(name)太久")
+            }
+        }
+    }
+
     func testFourModes() {
         launch(demo: "steady")
         openAnalysis()
