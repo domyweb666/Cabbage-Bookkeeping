@@ -57,9 +57,6 @@ extension Words {
 
         static func pieceLit(_ piece: MuseumPiece) -> String { "\(Self.piece(piece)) 亮了" }
         static func pictureSpoken(_ lit: Int) -> String { "水族館的樣子，亮了 \(lit) 塊" }
-        /// 畫在圖上的字。
-        static let signText = "水 族 館"
-        static let boothText = "售票"
 
         // MARK: 開館布置
 

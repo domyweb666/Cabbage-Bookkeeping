@@ -12,6 +12,8 @@ enum MuseumArt {
     static func fish(_ id: String) -> String { "Museum-fish-" + id }
     static func decor(_ id: String) -> String { "Museum-decor-" + id }
     static func tank(_ kind: MuseumKind) -> String { "Museum-tank-" + kind.rawValue }
+    /// 館外觀，裝好幾樣（0 到 6）。
+    static func building(_ lit: Int) -> String { "Museum-building-\(lit)" }
 }
 
 /// 材料的圓形圖示，深色模式會自己換。nil 是自選。
