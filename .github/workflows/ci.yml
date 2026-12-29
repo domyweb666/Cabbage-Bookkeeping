@@ -245,7 +245,12 @@ jobs:
         run: |
           set -o pipefail
           cd ios
-          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900             ${{ matrix.pick }}             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
+          # 診斷用：app 吃滿 CPU 時抓它卡在哪
+          mkdir -p build/crashes/samples
+          ( n=0; while true; do sleep 6; P=$(pgrep -x AIFinance | head -1); [ -n "$P" ] || continue
+              C=$(ps -o %cpu= -p "$P" | tr -d ' '); echo "$(date +%T) pid=$P cpu=$C" >> build/crashes/samples/cpu.txt
+              if [ "${C%.*}" -ge 60 ] && [ $n -lt 40 ]; then n=$((n+1)); sample "$P" 3 -file "build/crashes/samples/$(date +%H%M%S).txt" >/dev/null 2>&1; fi; done ) &
+          xcodebuild test             -project AIFinance.xcodeproj -scheme AIFinance             -destination "id=${{ steps.sim.outputs.udid }}"             -resultBundlePath build/ui.xcresult             -derivedDataPath build/DerivedData             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO             -test-iterations 6 -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900             ${{ matrix.pick }}             2>&1 | tee build.log | grep -E "error:|warning: unre|Test Case|Test Suite|\*\* |Testing failed|failed|passed" | grep -v "^$" | tail -600
 
       - name: 小工具有包進 App
         if: always()
