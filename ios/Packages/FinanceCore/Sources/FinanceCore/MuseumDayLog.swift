@@ -1,6 +1,6 @@
 import Foundation
 
-// 每天的營業紀錄：那天拿到哪些材料、賣了幾張門票。帳本每天的標頭要用。
+// 每天的營業紀錄：那天拿到哪些材料、賣了幾張門票、扣了多少開銷。帳本每天的標頭和結算單要用。
 // 只記不算，沒有一條規則會讀它。寫入的地方是發材料的 MuseumRules 和換日的 MuseumIncome.settle。
 
 /// 一天拿到什麼。什麼都沒拿到的日子沒有這一筆。
@@ -13,19 +13,35 @@ public struct MuseumDayLog: Codable, Hashable, Sendable {
     public internal(set) var free: Int
     /// 按過「今天沒花錢」。
     public internal(set) var noSpend: Bool
-    /// 那天賣了幾張門票。隔天換日才會有，收了沒都一樣。
+    /// 那天實收幾張門票：賣的扣掉開銷。隔天換日才會有，收了沒都一樣。
     public internal(set) var tickets: Int
+    /// 那天一共賣了幾張門票，還沒扣開銷。有開銷之前的紀錄跟 tickets 一樣。
+    public internal(set) var gross: Int
+    /// 那天扣的飼料。
+    public internal(set) var feed: Int
+    /// 那天扣的水電。
+    public internal(set) var power: Int
 
-    init(day: String, mats: MuseumMats = MuseumMats(), free: Int = 0, noSpend: Bool = false, tickets: Int = 0) {
+    /// 那天扣的開銷加起來。之後多一種開銷（薪水）就多一欄，加在這裡。
+    public var costs: Int { feed + power }
+
+    /// gross 不給就是沒有開銷的一天，跟 tickets 一樣。
+    init(
+        day: String, mats: MuseumMats = MuseumMats(), free: Int = 0, noSpend: Bool = false, tickets: Int = 0,
+        gross: Int? = nil, feed: Int = 0, power: Int = 0
+    ) {
         self.day = day
         self.mats = mats
         self.free = free
         self.noSpend = noSpend
         self.tickets = tickets
+        self.gross = gross ?? tickets
+        self.feed = feed
+        self.power = power
     }
 
     private enum CodingKeys: String, CodingKey {
-        case day, mats, free, noSpend, tickets
+        case day, mats, free, noSpend, tickets, gross, feed, power
     }
 
     /// 日子一定要有，其他的讀不懂就當沒有。
@@ -36,6 +52,10 @@ public struct MuseumDayLog: Codable, Hashable, Sendable {
         free = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .free)) ?? 0)
         noSpend = (try? box.decode(Bool.self, forKey: .noSpend)) ?? false
         tickets = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .tickets)) ?? 0)
+        // 有開銷之前存的紀錄沒有這三欄：那時候賣多少就收多少。
+        gross = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .gross)) ?? tickets)
+        feed = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .feed)) ?? 0)
+        power = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .power)) ?? 0)
     }
 }
 

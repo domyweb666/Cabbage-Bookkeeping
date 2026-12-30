@@ -145,6 +145,14 @@ public enum MuseumPiece: Int, CaseIterable, Sendable {
     case sign, lamps, booth, windows, wall, roof
 }
 
+/// 可以升級的設施，全館各一座，0 到 3 級。順序就是畫面上的順序。
+public enum MuseumFacility: String, Codable, CaseIterable, Sendable {
+    /// 售票亭：升級後門票變多。
+    case booth
+    /// 過濾機房：升級後水電變少。三級對應後場的三款過濾設備。
+    case filter
+}
+
 /// 專精的一級。
 public struct MuseumSpecStep: Hashable, Sendable {
     public var tanks: Int
@@ -226,6 +234,30 @@ public struct MuseumParams: Hashable, Sendable {
     /// 每做一項裝修，全館門票多百分之幾。
     public var refitPercent = 5
 
+    // 開銷（docs/經營成本與設施-規劃-2026-12-30.md）：開館那天才有，從那天的門票裡扣，最多扣到 0。
+    /// 修好幾個缸起才開始算開銷。頭兩個缸是新手期，不算。
+    public var costFromTanks = 3
+    /// 水電：缸每一級算幾份（4、6、8 格）。
+    public var powerUnits = [2, 3, 4]
+    /// 水電：蓋在第幾館的缸，一份是十分之幾張門票。越後面的館越耗。
+    public var powerHallTenths = [2, 12, 30, 40, 46]
+    /// 設施每一級的效果，第 0 個是還沒升級。售票亭是門票多百分之幾，過濾機房是水電少百分之幾。
+    public var facilityPercent: [MuseumFacility: [Int]] = [
+        .booth: [0, 8, 16, 25],
+        .filter: [0, 20, 35, 50],
+    ]
+    /// 設施升到下一級要多少，照 1、2、3 級。材料哪一種都收。
+    public var facilityPrice: [MuseumFacility: [MuseumPrice]] = [
+        .booth: [
+            MuseumPrice(materials: 6, tickets: 120), MuseumPrice(materials: 12, tickets: 900),
+            MuseumPrice(materials: 20, tickets: 5000),
+        ],
+        .filter: [
+            MuseumPrice(materials: 6, tickets: 60), MuseumPrice(materials: 12, tickets: 500),
+            MuseumPrice(materials: 20, tickets: 3000),
+        ],
+    ]
+
     /// 舊玩家一顆珍珠換幾張門票。
     public var ticketsPerPearl = 1
 
@@ -240,6 +272,24 @@ public struct MuseumParams: Hashable, Sendable {
         case .medium: return 5
         case .large: return 9
         }
+    }
+
+    /// 一條魚一天吃多少飼料，單位是十分之一張門票。魚越大吃越多。
+    public func feedTenths(of size: MuseumSize) -> Int {
+        switch size {
+        case .small: return 1
+        case .medium: return 8
+        case .large: return 20
+        }
+    }
+
+    /// 這樣設施最高幾級。
+    public func topLevel(of facility: MuseumFacility) -> Int { facilityPrice[facility]?.count ?? 0 }
+
+    /// 這樣設施在這一級的效果是百分之幾。級數超出範圍照最高的算。
+    public func percent(of facility: MuseumFacility, level: Int) -> Int {
+        guard let steps = facilityPercent[facility], !steps.isEmpty else { return 0 }
+        return steps[min(max(level, 0), steps.count - 1)]
     }
 
     /// 買一條要幾張門票。

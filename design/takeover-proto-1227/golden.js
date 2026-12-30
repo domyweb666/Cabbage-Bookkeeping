@@ -19,11 +19,13 @@ function shot(s) {
   const each = {};
   pop.tanks.forEach((t) => { each[t.site] = t.pop; });
   const sites = s.sites.map((t, i) => (!t ? '-' : `${t.kind}${t.hall}${t.level}:${t.fish.join('+')}=${each[i]}`));
+  // 最近一次過天的結算單：門票／飼料／水電。休館或還沒過過天是 0/0/0。
+  const bill = s.bill || { gross: 0, feed: 0, power: 0 };
   const need = needs ? `${needs.next}:` + needs.list.map((n) => `${KEY[n.key]}${n.have}/${n.need}`).join(',') : '-';
   return `d${s.day} m${R.KINDS.map((k) => s.mats[k]).join(',')} f${s.free} t${s.tickets} h${s.halls}`
     + ` p${s.paid} r[${s.decor.join('+')}] s${R.star(s)}`
     + ` pop${pop.total}=${pop.sum}+${pop.specExtra}+${pop.decorExtra} ${pop.spec.kind}${pop.spec.count}/${pop.spec.pct}`
-    + ` n${need} | ${sites.join(' ')}`;
+    + ` n${need} b${s.booth}w${s.filter} e${bill.gross}/${bill.feed}/${bill.power} | ${sites.join(' ')}`;
 }
 const bit = (x) => (x ? 1 : 0);
 const OPS = {
@@ -38,6 +40,7 @@ const OPS = {
   swap: (s, kind) => bit(R.swap(s, kind)),
   open: (s) => bit(R.openHall(s)),
   refit: (s, id) => bit(R.buyDecor(s, id)),
+  fac: (s, id) => bit(R.buyFacility(s, id)),
   // 下面兩個只有測試用：直接塞自選材料和門票、把四種材料設成指定的數字。
   give: (s, free, tickets) => { s.free += +free; s.tickets += +tickets; return 1; },
   mats: (s, ...n) => { R.KINDS.forEach((k, i) => { s.mats[k] = +n[i]; }); return 1; },
@@ -50,7 +53,10 @@ function run(s, step, out) {
 }
 function play(steps) {
   const s = R.newState(), out = [];
-  for (const step of steps) run(s, typeof step === 'function' ? step(s) : step, out);
+  for (const step of steps) {
+    // 劇本寫錯時把前幾步印出來，才看得出停在哪裡。
+    try { run(s, typeof step === 'function' ? step(s) : step, out); } catch (e) { console.error(out.slice(-4).join('\n')); throw e; }
+  }
   return out;
 }
 
@@ -65,6 +71,7 @@ function stepOf(before, after, name) {
     case 'upgrade': return `up ${grew((t, was) => was && t.level > was.level)}`;
     case 'swap': return `swap ${R.KINDS.find((k) => after.mats[k] < before.mats[k])}`;
     case 'decor': return `refit ${after.decor.slice(-1)[0]}`;
+    case 'booth': case 'filter': return `fac ${name}`;
     default: throw new Error('不認得的一步：' + name);
   }
 }
@@ -124,6 +131,24 @@ SCRIPTS['升到五星'] = ['give 400 60000', ...[1, 2, 3, 4, 5].map((i) => `repa
   .concat(...[6, 7, 8, 9, 10, 11].map((i) => fill(i, i < 9 ? 'D04' : 'D11', i < 9 ? 'V01' : 'D06')))
   .concat(...[5, 6].map(() => [...week('food'), 'pay']))
   .concat(['refit carpet', 'refit lamp', 'refit screen', ...day('food'), ...day()]);
+// 開銷和設施：兩個缸沒有開銷、第三個缸起才有、門票不夠扣就扣到 0、休館不扣、售票亭和過濾機房各升三級。
+SCRIPTS['開銷和設施'] = [
+  'give 30 1000', 'fish 0 V01', 'repair 1 food', 'fish 1 D04', 'fish 1 D01', ...day('food'), ...day(),
+  'repair 2 ride', ...day('food'), 'fish 2 V03', 'fish 2 D10', ...day('ride'), 'none', 'next', 'next',
+  'fac filter', 'fac booth', ...day('fun'), 'fac booth', 'give 0 900', 'mats 2 9 0 4', 'fac booth', 'fac booth', ...day('shop'),
+  'give 150 20000', 'repair 3 fun', 'repair 4 fun', 'repair 5 shop', 'pay', 'pay', 'pay', 'pay', 'fish 3 D11', 'fish 4 D06', 'fish 5 D07', ...day('food'),
+  'up 1', 'up 1', 'fish 1 D04', 'up 2', 'up 2', 'fish 2 V03', 'up 3', 'fish 3 V02', 'fish 3 D06', 'fish 4 D03', 'fish 4 V02', 'fish 5 F03', ...day('food'),
+  'open', 'repair 6 ride', 'repair 7 ride', 'repair 8 ride', 'repair 9 ride', 'repair 10 ride', 'repair 11 ride', ...day('food'),
+  'up 6', 'up 6', 'up 7', ...day('food'), 'fac filter', ...day('food'), 'fac filter', 'fac filter', ...day('food'), 'fac booth', 'fac booth', 'fac filter', ...day('food'),
+];
+// 兩個館的水電：珊瑚館的缸比淺海館耗得多，空缸、加大過的缸都照算。
+// 門票不夠扣的情形試玩版走不到（開珊瑚館要人氣 100），在 MuseumCostTests 裡測。
+SCRIPTS['兩個館的水電'] = [
+  'give 200 15000', ...[1, 2, 3, 4, 5].map((i) => `repair ${i} food`), 'pay', 'pay', 'pay', 'pay',
+  ...[1, 2, 3, 4, 5].map((i) => `fish ${i} D04`), ...[1, 2, 3, 4, 5].map((i) => `up ${i}`), ...[1, 2, 3, 4, 5].map((i) => `fish ${i} D04`), ...day('food'), 'open',
+  ...[6, 7, 8, 9, 10, 11].map((i) => `repair ${i} ride`), ...day('food'), ...[6, 7, 8, 9].map((i) => `up ${i}`), 'up 6', 'up 7', ...day('food'),
+  'fac filter', 'fac filter', 'fac filter', 'fac filter', ...day('food'), ...day(), 'none', 'next',
+];
 // 亂按：固定種子，按得成按不成都比。
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const dice = rng(1227);
@@ -142,7 +167,8 @@ SCRIPTS['亂按'] = Array.from({ length: 420 }, (_, n) => (s) => {
   if (x < 0.78) return `fish ${site} ${fish}`;
   if (x < 0.85) return `up ${site}`;
   if (x < 0.91) return `swap ${kind}`;
-  if (x < 0.96) return `refit ${REFITS[r(3)]}`;
+  if (x < 0.95) return `refit ${REFITS[r(3)]}`;
+  if (x < 0.98) return `fac ${R.FACILITIES[r(2)]}`;
   // 試玩版只有兩個館，app 有五個，開第三館之後的不在這裡比。
   return s.halls < 2 ? 'open' : 'pay';
 });

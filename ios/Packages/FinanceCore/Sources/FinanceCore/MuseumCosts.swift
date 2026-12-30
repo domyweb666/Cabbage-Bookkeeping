@@ -1,0 +1,79 @@
+import Foundation
+
+// 開館那天的開銷：飼料和水電（docs/經營成本與設施-規劃-2026-12-30.md 第一段）。薪水等員工做了再加。
+// 三條不能破的規則：
+//   1. 只有開館的那天（有記帳或按過「今天沒花錢」）才有開銷，休館完全不扣。
+//   2. 開銷只從那天賣的門票裡扣，最多扣到 0。存起來的、還沒收的門票都不動，不會變成負的，也不會留到隔天。
+//   3. 修好的缸不到 3 個（MuseumParams.costFromTanks）沒有開銷。
+// 數值跟試玩版（design/takeover-proto-1227/index.html）一樣，MuseumGoldenTests 會逐步比對，要調兩邊一起改。
+
+/// 一天的結算單：賣了多少門票、扣了哪些開銷、實收多少。
+public struct MuseumBill: Hashable, Sendable {
+    /// 門票是怎麼賣出來的，還沒扣開銷。
+    public let takings: MuseumTakings
+    /// 扣的飼料。
+    public let feed: Int
+    /// 扣的水電。
+    public let power: Int
+    /// 開銷比門票多的時候，沒扣到的那些。不用補，隔天也不會再算。
+    public let waived: Int
+
+    /// 一共賣了幾張門票（含售票亭多賣的）。
+    public var gross: Int { takings.total }
+    /// 開銷加起來。之後多一種開銷（薪水）就多一欄，加在這裡。
+    public var costs: Int { feed + power }
+    /// 實收：門票扣掉開銷，最少是 0。
+    public var net: Int { gross - costs }
+}
+
+public enum MuseumCosts {
+    /// 現在有沒有開銷：修好的缸到 3 個了才有。
+    public static func isCharging(_ state: MuseumState, params: MuseumParams = .standard) -> Bool {
+        state.tankCount >= params.costFromTanks
+    }
+
+    /// 開館一天要多少飼料。魚越多、越大吃越多；不滿一張的零頭不收。還沒有開銷是 0。
+    /// 這是照現在的樣子該付的，那天門票不夠就只扣到 0（看 MuseumBill）。
+    public static func feed(_ state: MuseumState, params: MuseumParams = .standard) -> Int {
+        guard isCharging(state, params: params) else { return 0 }
+        var tenths = 0
+        for tank in state.sites.compactMap({ $0 }) {
+            // 這一版不認得的魚不算，牠也不算人氣。
+            for fish in tank.fish.compactMap({ MuseumFish.named($0) }) {
+                tenths += params.feedTenths(of: fish.size)
+            }
+        }
+        return tenths / 10
+    }
+
+    /// 開館一天要多少水電，已經算進過濾機房省的。缸越多、越大耗越多，越後面的館越耗；不滿一張的零頭不收。
+    public static func power(_ state: MuseumState, params: MuseumParams = .standard) -> Int {
+        power(state, filterLevel: state.filterLevel, params: params)
+    }
+
+    /// 過濾機房是這一級的話，水電是多少。畫面要寫「升級後水電變成幾張」用這個。
+    public static func power(_ state: MuseumState, filterLevel: Int, params: MuseumParams = .standard) -> Int {
+        guard isCharging(state, params: params) else { return 0 }
+        var tenths = 0
+        for tank in state.sites.compactMap({ $0 }) {
+            let units = params.powerUnits[min(tank.level, params.powerUnits.count - 1)]
+            tenths += units * params.powerHallTenths[min(tank.hall, params.powerHallTenths.count - 1)]
+        }
+        return tenths * (100 - params.percent(of: .filter, level: filterLevel)) / 1000
+    }
+}
+
+extension MuseumIncome {
+    /// 現在這樣擺，這種客人來的那天的結算單。換日（settle）用的是同一份。
+    /// 先扣飼料再扣水電，門票扣完就停。
+    public static func bill(
+        _ state: MuseumState, guest: MuseumGuest, params: MuseumParams = .standard
+    ) -> MuseumBill {
+        let takings = Self.takings(state, guest: guest, params: params)
+        let owedFeed = MuseumCosts.feed(state, params: params)
+        let owedPower = MuseumCosts.power(state, params: params)
+        let feed = min(takings.total, owedFeed)
+        let power = min(takings.total - feed, owedPower)
+        return MuseumBill(takings: takings, feed: feed, power: power, waived: owedFeed + owedPower - feed - power)
+    }
+}

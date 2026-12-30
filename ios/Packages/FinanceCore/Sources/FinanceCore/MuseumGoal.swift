@@ -2,6 +2,7 @@ import Foundation
 
 // 下一個目標：還有空的缸就修缸，都修好了就開下一館。今天卡和記一筆那一行都問這裡。
 // 開館布置和升星不排在這裡，它們各有自己的卡（MuseumTakeover.setup、starNeeds）。
+// 售票亭、過濾機房也另外問：MuseumGoal.nextFacility（MuseumFacility.swift）。
 
 /// 下一個目標，還差多少。
 public enum MuseumGoal: Hashable, Sendable {

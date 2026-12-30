@@ -6,7 +6,7 @@ import Foundation
 extension MuseumDayLog {
     /// 那天館有沒有開：記過帳，或按過「今天沒花錢」。只對帳、只月結也會有紀錄，但那不算開。
     public var isOpen: Bool {
-        if noSpend || tickets > 0 || MuseumKind.allCases.contains(where: { mats[$0] > 0 }) { return true }
+        if noSpend || tickets > 0 || gross > 0 || MuseumKind.allCases.contains(where: { mats[$0] > 0 }) { return true }
         // 只拿到自選材料：記帳一天最多 4 份，對帳一次 5 份、月結一次 10 份，
         // 所以剛好是 5 的倍數就只是對帳或月結。
         return free % MuseumParams.standard.reconcile != 0
@@ -14,7 +14,7 @@ extension MuseumDayLog {
 
     /// 那天有沒有拿到東西。
     public var hasGains: Bool {
-        free > 0 || tickets > 0 || MuseumKind.allCases.contains { mats[$0] > 0 }
+        free > 0 || tickets > 0 || gross > 0 || MuseumKind.allCases.contains { mats[$0] > 0 }
     }
 }
 

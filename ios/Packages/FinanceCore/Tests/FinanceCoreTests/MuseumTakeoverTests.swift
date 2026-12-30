@@ -150,13 +150,15 @@ final class MuseumSpecTests: XCTestCase {
         state.star = 1
         XCTAssertEqual(MuseumIncome.takings(state, guest: .photo), MuseumTakings(base: 42, bonus: 14, extra: 8))
         MuseumRules.creditNoSpend(&state, today: day(1), days: days)
-        XCTAssertEqual(MuseumIncome.settle(&state, today: day(2), days: days, guest: .photo), 64)
+        // 三個缸開始有開銷：賣 64 張，飼料 6 張、水電 1 張，實收 57 張，每一缸照賣的多少分攤。
+        XCTAssertEqual(MuseumIncome.settle(&state, today: day(2), days: days, guest: .photo), 57)
         XCTAssertEqual(state.extraDue, 8)
-        XCTAssertEqual(state.due, 64)
-        XCTAssertEqual(state.log.last?.tickets, 64)
+        XCTAssertEqual(state.due, 57)
+        XCTAssertEqual(state.log.last?.gross, 64)
+        XCTAssertEqual(state.log.last?.tickets, 57)
         let before = state.tickets
-        XCTAssertEqual(MuseumIncome.collect(&state), [14, 28, 14, 0, 0, 0], "稱號和裝修多的不在哪一缸裡")
-        XCTAssertEqual(state.tickets, before + 64)
+        XCTAssertEqual(MuseumIncome.collect(&state), [12, 25, 12, 0, 0, 0], "稱號和裝修多的不在哪一缸裡")
+        XCTAssertEqual(state.tickets, before + 57)
         XCTAssertEqual(state.extraDue, 0)
         XCTAssertEqual(state.due, 0)
     }

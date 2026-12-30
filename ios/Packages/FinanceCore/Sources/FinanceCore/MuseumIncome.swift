@@ -1,7 +1,7 @@
 import Foundation
 
 // 經營水族館的人氣和門票：一缸的人氣、全館的稱號（專精）和裝修加成、今天來誰、換日、收門票。
-// 隔壁缸不再互相加減（2026-12-27 拿掉）。
+// 隔壁缸不再互相加減（2026-12-27 拿掉）。飼料、水電和結算單在 MuseumCosts.swift。
 
 /// 一缸的人氣是怎麼來的。
 public struct MuseumScore: Hashable, Sendable {
@@ -46,7 +46,7 @@ public struct MuseumPopularity: Hashable, Sendable {
     public var total: Int { tanks + specExtra + refitExtra }
 }
 
-/// 今天會賣幾張票。
+/// 今天會賣幾張票，還沒扣開銷。扣完剩多少看 MuseumBill。
 public struct MuseumTakings: Hashable, Sendable {
     /// 每一缸加起來。
     public let base: Int
@@ -54,8 +54,17 @@ public struct MuseumTakings: Hashable, Sendable {
     public let bonus: Int
     /// 稱號和裝修多賣的。
     public let extra: Int
+    /// 售票亭多賣的。
+    public let booth: Int
 
-    public var total: Int { base + bonus + extra }
+    init(base: Int, bonus: Int, extra: Int, booth: Int = 0) {
+        self.base = base
+        self.bonus = bonus
+        self.extra = extra
+        self.booth = booth
+    }
+
+    public var total: Int { base + bonus + extra + booth }
 }
 
 public enum MuseumIncome {
@@ -75,7 +84,7 @@ public enum MuseumIncome {
     }
 
     /// 百分之幾算完四捨五入，剛好一半往上，跟試玩版的 Math.round 一樣。
-    private static func rounded(_ hundredths: Int) -> Int { max(0, (hundredths + 50) / 100) }
+    static func rounded(_ hundredths: Int) -> Int { max(0, (hundredths + 50) / 100) }
 
     /// 每個缸位的人氣，空的是 0。
     public static func popularities(_ state: MuseumState, params: MuseumParams = .standard) -> [Int] {
@@ -168,11 +177,16 @@ public enum MuseumIncome {
         let each = popularities(state, params: params)
         let bonus = starHits(guest, state: state, params: params) ? each[state.star] : 0
         let all = popularity(state, params: params)
-        return MuseumTakings(base: all.tanks, bonus: bonus, extra: all.specExtra + all.refitExtra)
+        let extra = all.specExtra + all.refitExtra
+        // 售票亭算在全部門票上：每一缸、招牌多賣的、稱號和裝修都算。
+        let percent = params.percent(of: .booth, level: state.boothLevel)
+        return MuseumTakings(
+            base: all.tanks, bonus: bonus, extra: extra, booth: rounded((all.tanks + bonus + extra) * percent)
+        )
     }
 
-    /// 換日：手上那天過完了，每一缸把那天的門票留著等人來收，回傳一共留了幾張。
-    /// 稱號和裝修多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
+    /// 換日：手上那天過完了，每一缸把那天的門票留著等人來收，回傳一共留了幾張（扣掉開銷之後的實收）。
+    /// 稱號、裝修和售票亭多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
     /// 只有拿過材料或按過「今天沒花錢」的日子會留；沒記帳的那天休館，什麼都不扣。同一天只算一次，時鐘倒退不算。
     /// 打開 app、跨過半夜都要先叫這個。guest 不給就照日期算，測試可以指定。
     @discardableResult
@@ -180,24 +194,47 @@ public enum MuseumIncome {
         _ state: inout MuseumState, today: String, days: Days, guest: MuseumGuest? = nil,
         params: MuseumParams = .standard
     ) -> Int {
-        guard let past = state.today, past.day < today else { return 0 }
+        settleBill(&state, today: today, days: days, guest: guest, params: params)?.net ?? 0
+    }
+
+    /// 跟 settle 一樣換日，回傳那天的結算單。沒有要結算的日子、那天休館都是 nil。
+    /// 開銷只從那天賣的門票裡扣，扣到 0 為止：已經留著的、已經收進來的門票都不動。
+    /// 每一缸和全館多賣的，照賣的多少各分攤一點開銷，留下來的加起來剛好是實收。
+    @discardableResult
+    public static func settleBill(
+        _ state: inout MuseumState, today: String, days: Days, guest: MuseumGuest? = nil,
+        params: MuseumParams = .standard
+    ) -> MuseumBill? {
+        guard let past = state.today, past.day < today else { return nil }
         state.today = nil
         state.lastDay = past.day
-        guard past.isRecorded else { return 0 }
+        guard past.isRecorded else { return nil }
         let visitor = guest ?? Self.guest(on: past.day, state: state, days: days)
+        let bill = Self.bill(state, guest: visitor, params: params)
         let hit = starHits(visitor, state: state, params: params)
-        var total = 0
-        for (site, popularity) in popularities(state, params: params).enumerated() {
-            let sold = hit && site == state.star ? popularity * 2 : popularity
-            state.sites[site]?.due += sold
-            total += sold
+        // 第 n 份之前一共賣了多少，換成扣完開銷剩多少，前後相減就是這一份留下的。
+        var sold = 0
+        var kept = 0
+        func keep(_ amount: Int) -> Int {
+            sold += amount
+            let upTo = bill.gross > 0 ? sold * bill.net / bill.gross : 0
+            let share = upTo - kept
+            kept = upTo
+            return share
         }
-        let all = popularity(state, params: params)
-        let extra = all.specExtra + all.refitExtra
-        state.extraDue = MuseumLimit.clamp(state.extraDue + extra)
-        total += extra
-        if total > 0 { state.note(on: past.day) { $0.tickets += total } }
-        return total
+        for (site, popularity) in popularities(state, params: params).enumerated() {
+            state.sites[site]?.due += keep(hit && site == state.star ? popularity * 2 : popularity)
+        }
+        state.extraDue = MuseumLimit.clamp(state.extraDue + keep(bill.takings.extra + bill.takings.booth))
+        if bill.gross > 0 {
+            state.note(on: past.day) {
+                $0.gross += bill.gross
+                $0.feed += bill.feed
+                $0.power += bill.power
+                $0.tickets += bill.net
+            }
+        }
+        return bill
     }
 
     /// 收門票，回傳每個缸位各收幾張（空的是 0）。收了才算入帳，沒收的一直留著。

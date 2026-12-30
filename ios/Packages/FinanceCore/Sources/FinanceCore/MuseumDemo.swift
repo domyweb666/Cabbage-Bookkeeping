@@ -86,6 +86,14 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
 
     // MARK: - 玩到今天
 
+    /// 示範的那幾週照沒有開銷的時候算：畫面測試認的是這幾份存檔原本的門票數，加了飼料和水電也不要變。
+    /// 要看結算單的示範另外做一份。
+    private static let history: MuseumParams = {
+        var params = MuseumParams.standard
+        params.costFromTanks = .max
+        return params
+    }()
+
     public func content(today: String, days: Days) -> Content {
         let first = days.adding(days: 1 - length, to: today)
         let lastMonth = AquariumMonths.key(days.adding(months: -1, toMonthOf: today))
@@ -95,7 +103,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
 
         for number in 1..<max(1, length) {
             let day = days.adding(days: number - 1, to: first)
-            MuseumIncome.settle(&museum, today: day, days: days)
+            MuseumIncome.settle(&museum, today: day, days: days, params: Self.history)
             MuseumIncome.collect(&museum)
             // 上個月過完了，1 號月結。rich 留著沒結，看得到月結的入口。
             if self == .mid || self == .veteran, Days.number(of: day) == 1 {
@@ -104,7 +112,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
             guard isRecorded(number) else { continue }
             let written = Self.rows(number: number, day: day, days: days)
             transactions += written
-            MuseumRules.creditEntries(&museum, today: day, transactions: written, days: days)
+            MuseumRules.creditEntries(&museum, today: day, transactions: written, days: days, params: Self.history)
             if days.weekday(of: day) == 3 {
                 checks.append(Self.check(on: day, transactions: transactions, days: days))
                 MuseumRules.creditReconcile(&museum, day: day, days: days)
@@ -112,7 +120,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
             Self.play(&museum, number: number, saves: number >= savesFrom, holds: number > length - 3)
             Self.pickStar(&museum, day: day, days: days)
         }
-        MuseumIncome.settle(&museum, today: today, days: days)
+        MuseumIncome.settle(&museum, today: today, days: days, params: Self.history)
         if self == .mid || self == .veteran {
             Self.ensure(&museum, tanks: 8, paid: 4)
             Self.arrange(&museum)

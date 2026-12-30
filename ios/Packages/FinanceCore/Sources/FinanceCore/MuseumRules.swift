@@ -193,7 +193,7 @@ public enum MuseumRules {
     }
 
     /// 付得起就扣掉，付不起什麼都不動。
-    private static func pay(
+    static func pay(
         _ price: MuseumPrice, of kind: MuseumKind?, from state: inout MuseumState, fills: Bool = true,
         params: MuseumParams
     ) -> Bool {
