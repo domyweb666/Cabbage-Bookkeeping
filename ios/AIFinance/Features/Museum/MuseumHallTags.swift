@@ -84,7 +84,94 @@ struct MuseumSiteTag: Identifiable, Equatable {
     }
 }
 
+/// 後場空地的標籤：沒蓋寫「空地」，蓋了寫店名，店沒貨多一個「沒貨」。
+struct MuseumLotTag: Equatable {
+    /// can 是蓋得起的空地，void 是還蓋不起的；open 是蓋好的，out 是沒貨的店。
+    enum Look {
+        case can, void, open, out
+    }
+
+    /// 第幾館。
+    let hall: Int
+    let title: String
+    let look: Look
+    let spoken: String
+
+    /// 這一館的空地。館還沒開、空地還不能用（缸不到 3 個）是 nil。
+    static func make(hall: Int, state: MuseumState) -> MuseumLotTag? {
+        guard MuseumRules.lotsAreOpen(state), (0..<state.halls).contains(hall) else { return nil }
+        guard let lot = state.lot(at: hall) else {
+            let can = MuseumRules.canBuildLot(at: hall, state: state)
+            return MuseumLotTag(
+                hall: hall, title: Words.LotTags.empty, look: can ? .can : .void,
+                spoken: can ? Words.LotTags.spokenCanBuild : Words.LotTags.spokenEmpty
+            )
+        }
+        let isOut = lot.kind.isShop && lot.stock <= 0
+        return MuseumLotTag(
+            hall: hall, title: Words.Lots.name(lot.kind), look: isOut ? .out : .open,
+            spoken: Words.LotTags.spoken(lot.kind, level: lot.level, isOut: isOut)
+        )
+    }
+}
+
 // MARK: - 樣子
+
+/// 空地標籤的膠囊，樣子跟缸位的 MuseumPill 同一套。
+struct MuseumLotPill: View {
+    let tag: MuseumLotTag
+    /// 擠的時候只畫一個記號，名字留給讀螢幕念。
+    var isShort = false
+
+    var body: some View {
+        Group {
+            if isShort {
+                Image(systemName: symbol)
+                    .font(Typo.caption.font.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+            } else {
+                HStack(spacing: Gap.tight) {
+                    Text(tag.title).font(Typo.subheadline.font.weight(tag.look == .void ? .medium : .semibold))
+                    if tag.look == .out {
+                        Text(Words.LotTags.out)
+                            .font(Typo.footnote.font.weight(.medium))
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, isShort ? 7 : 10)
+        .padding(.vertical, isShort ? 1 : 3)
+        .modifier(MuseumLifted(fill: fill, shape: .capsule))
+        .fixedSize()
+    }
+
+    private var symbol: String {
+        switch tag.look {
+        case .can: "plus"
+        case .void: "square.dashed"
+        case .open: "bag"
+        case .out: "shippingbox"
+        }
+    }
+
+    private var ink: Color {
+        switch tag.look {
+        case .can: Theme.onAccentSoft
+        case .open: Theme.primaryText
+        case .void, .out: Theme.secondaryText
+        }
+    }
+
+    private var fill: Color {
+        switch tag.look {
+        case .can: Theme.accentSoft
+        case .open: Theme.card
+        case .void, .out: Theme.background
+        }
+    }
+}
 
 /// 缸位標籤的膠囊。招牌和要搬的那一缸用深藍綠，金黃留給今天卡的主按鈕。
 struct MuseumPill: View {

@@ -96,6 +96,9 @@ async function collect() {
   }
   // ---- 館：開了的五館、還沒開的工地（只留一種）
   for (let h = 0; h < 5; h++) groups["hall/" + h] = group(W.makeHall(h, true, h === 4), "館");
+  // ---- 後場的過濾設備（跟等級走）、每館一塊空地上的東西。每個名字是那一級多出來的，app 從最低一級疊上去
+  if (!window.HallLots) await load("lots.js");
+  for (const name of HallLots.names) groups[name] = group(HallLots.make(name), name.startsWith("filter/") ? "過濾設備" : "空地");
   groups["hall/site"] = group(W.makeHall(1, false, true), "館"); groups.plot = group(W.makePlot(), "館"); groups.sign = group(W.sign, "館");
   { const b = W.boat, g = new T.Group(); g.add(...b.children.map((m) => m.clone())); const m = g.children[0]; m.scale.setScalar(1.7); m.updateMatrixWorld(true); const d = group(g, "館"); d[0].m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; groups.boat = d; }
   const loose = W.scene.children.filter((x) => x.isMesh), sea = loose.find((x) => x.material.uniforms); groups.sea = group(sea, "館", { keep: true }); groups.shore = loose.filter((x) => x !== sea).flatMap((x) => group(x, "館", { keep: true }));

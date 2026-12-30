@@ -31,7 +31,9 @@ final class Museum3DTests: XCTestCase {
                 }
             }
         }
-        for name in ["hall/0", "hall/1", "hall/2", "hall/3", "hall/4", "hall/site", "plot", "sign", "boat", "sea", "shore"] {
+        let backstage = ["filter/0", "filter/3", "lot/shut", "lot/empty", "lot/gift/1", "lot/snack/3", "lot/lounge/2"]
+        let whole = ["hall/0", "hall/1", "hall/2", "hall/3", "hall/4", "hall/site", "plot", "sign", "boat", "sea", "shore"]
+        for name in whole + backstage {
             XCTAssertFalse(try XCTUnwrap(model.groups[name], name).isEmpty, name)
         }
         for guest in MuseumGuest.allCases { XCTAssertEqual(model.people[guest.rawValue]?.count, 12) }

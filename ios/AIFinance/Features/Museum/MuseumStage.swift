@@ -133,6 +133,8 @@ struct MuseumStage: View {
     let onTap: (Int?) -> Void
     /// 點到標籤。
     let onTag: (Int) -> Void
+    /// 點到後場的空地或它的標籤：第幾館。
+    var onLot: (Int) -> Void = { _ in }
 
     @State private var camera = MuseumCamera()
     /// 鏡頭正要滑去哪裡。怎麼滑、手碰到停下來，都在畫布那邊。
@@ -142,7 +144,8 @@ struct MuseumStage: View {
         ZStack {
             MuseumCanvas(
                 state: state, camera: $camera, fit: home.zoom, trip: trip, isNight: scheme == .dark,
-                isMoving: isMoving, theme: TankThemeChoice.shared.active, onTap: { site in onTap(site) }
+                isMoving: isMoving, theme: TankThemeChoice.shared.active, onTap: { site in onTap(site) },
+                onLot: { hall in onLot(hall) }
             )
             .accessibilityHidden(true)
             labels
@@ -201,8 +204,27 @@ struct MuseumStage: View {
                 .accessibilityIdentifier("museum-site-\(tag.id)")
                 .layoutValue(key: MuseumPinnedPoint.self, value: tagPoint(tag.id))
             }
+            if let lotTag, let point = MuseumScene.lotPoint(hall: lotTag.hall, state: state) {
+                Button {
+                    onLot(lotTag.hall)
+                } label: {
+                    MuseumLotPill(tag: lotTag, isShort: isCrowded)
+                        .frame(minWidth: Metric.touch, minHeight: Metric.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(lotTag.spoken)
+                .accessibilityIdentifier("museum-lot-\(lotTag.hall)")
+                .layoutValue(key: MuseumPinnedPoint.self, value: camera.place(point, in: aim.size))
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// 眼前這一館空地的標籤。空地還不能用、正在搬缸的時候不貼。
+    private var lotTag: MuseumLotTag? {
+        guard !tags.contains(where: { $0.look == .held || $0.look == .aim }) else { return nil }
+        return MuseumLotTag.make(hall: aim.hall, state: state)
     }
 
     private func tagPoint(_ site: Int) -> CGPoint {

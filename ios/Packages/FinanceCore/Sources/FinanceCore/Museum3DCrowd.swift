@@ -274,6 +274,10 @@ struct Museum3DCrowd {
 
     // MARK: 給人畫
 
+    /// 館員在後場來回走：只走過濾設備那一半（z 從 -4.6 到 -0.6），不進空地。
+    static let staffMiddle: Float = -2.6
+    static let staffReach: Float = 2
+
     /// 骨頭接在 bones 後面。
     func items(bones: inout [Museum3DMatrix]) -> [Museum3DItem] {
         let base = Museum3DPlan.z(ofHall: hall)
@@ -290,7 +294,7 @@ struct Museum3DCrowd {
             let going = cos(swing)
             let face: Float = abs(going) > 0.25 ? (going > 0 ? -Float.pi / 2 : Float.pi / 2) : Float.pi
             let x = Museum3DPlan.hallWidth / 2 + Museum3DPlan.staffWidth * 0.5 - 0.1
-            let at = SIMD3<Float>(x, 0.02, base + sin(swing) * 4.2)
+            let at = SIMD3<Float>(x, 0.02, base + Self.staffMiddle + sin(swing) * Self.staffReach)
             made.append(item(one, at: Museum3DMatrix.move(at).then(.turn(y: face)), isStaff: true, bones: &bones))
         }
         return made

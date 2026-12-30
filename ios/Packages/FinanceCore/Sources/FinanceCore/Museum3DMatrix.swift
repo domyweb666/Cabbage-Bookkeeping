@@ -176,30 +176,8 @@ public enum Museum3DPlan {
         state.sites.enumerated().map { spot($0.offset, tank: $0.element) }
     }
 
-    /// 從 start 往 way 看過去，最先碰到哪個缸位。都沒有是 nil。
+    /// 從 start 往 way 看過去，最先碰到哪個缸位。都沒有是 nil。空地另外算，看 Museum3DLots.swift。
     public static func hit(from start: SIMD3<Float>, toward way: SIMD3<Float>, spots: [Museum3DSpot]) -> Int? {
-        var best: Int?
-        var least = Float.infinity
-        for (site, spot) in spots.enumerated() {
-            let low = SIMD3<Float>(spot.x - spot.w / 2, 0, spot.z - spot.d / 2)
-            let high = SIMD3<Float>(spot.x + spot.w / 2, spot.h, spot.z + spot.d / 2)
-            var enter: Float = 0
-            var leave = Float.infinity
-            for axis in 0..<3 {
-                if abs(way[axis]) < 1e-6 {
-                    if start[axis] < low[axis] || start[axis] > high[axis] { leave = -1 }
-                    continue
-                }
-                let one = (low[axis] - start[axis]) / way[axis]
-                let two = (high[axis] - start[axis]) / way[axis]
-                enter = max(enter, min(one, two))
-                leave = min(leave, max(one, two))
-            }
-            if enter <= leave, enter < least {
-                least = enter
-                best = site
-            }
-        }
-        return best
+        nearest(spots.map { enter(from: start, toward: way, low: $0.low, high: $0.high) })?.index
     }
 }

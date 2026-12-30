@@ -253,6 +253,161 @@ final class Museum3DWorldTests: XCTestCase {
         XCTAssertNil(Museum3DPlan.hit(from: SIMD3(60, 0, 60) - way * 40, toward: way, spots: spots))
     }
 
+    // MARK: 後場：過濾設備和空地
+
+    /// 這一格畫了哪幾組。每一組的模型都是自己的，看模型就認得出來。
+    private func drawn(_ names: [String], in frame: Museum3DWorld.Frame, model: Museum3DModel) -> [String] {
+        let used = Set(frame.items.map(\.part.mesh))
+        return names.filter { name in
+            guard let parts = model.groups[name], !parts.isEmpty else { return false }
+            return parts.allSatisfy { used.contains($0.mesh) }
+        }
+    }
+
+    private static let filters = (0...3).map { "filter/\($0)" }
+    private static let lotNames = ["lot/shut", "lot/empty"]
+        + MuseumLotKind.allCases.flatMap { kind in (1...3).map { "lot/\(kind.rawValue)/\($0)" } }
+
+    /// 修好三個缸，空地才能用。
+    private func charging() -> MuseumState {
+        var state = MuseumState()
+        for site in 1...2 { state.sites[site] = tank(.ride, 0, []) }
+        return state
+    }
+
+    /// 後場的零件都在檔案裡，而且館自己不再帶著過濾設備。
+    func testBackstagePartsAreThere() throws {
+        let model = try Museum3DTests.model()
+        for name in Self.filters + Self.lotNames {
+            let parts = try XCTUnwrap(model.groups[name], name)
+            XCTAssertFalse(parts.isEmpty, name)
+            XCTAssertLessThan(parts.reduce(0) { $0 + model.meshes[$1.mesh].n / 3 }, 5_000, name)
+            XCTAssertTrue(parts.allSatisfy { $0.kind == .lit && !$0.isClear }, name)
+        }
+        let meshes = (Self.filters + Self.lotNames).flatMap { model.groups[$0]?.map(\.mesh) ?? [] }
+        XCTAssertEqual(Set(meshes).count, meshes.count, "每一組的模型不共用，才認得出畫了哪一組")
+        for hall in 0..<5 {
+            let tris = (model.groups["hall/\(hall)"] ?? []).reduce(0) { $0 + model.meshes[$1.mesh].n / 3 }
+            XCTAssertLessThan(tris, 12_000, "過濾設備拆出去了，館變輕")
+        }
+    }
+
+    /// 過濾設備從 0 級疊到現在這一級。
+    func testFilterFollowsTheLevel() throws {
+        let model = try Museum3DTests.model()
+        let world = Museum3DWorld(model)
+        var state = MuseumState()
+        for level in 0...3 {
+            state.filterLevel = level
+            world.show(state, guest: .school, grows: false)
+            let seen = drawn(Self.filters, in: world.frame(halls: 0...0), model: model)
+            XCTAssertEqual(seen, Array(Self.filters.prefix(level + 1)), "\(level) 級")
+        }
+        XCTAssertEqual(Museum3DPlan.backstage(hall: 0, state: state).filter { $0.hasPrefix("filter/") }.count, 4)
+    }
+
+    /// 空地四種樣子：還不能蓋、能蓋沒蓋、蓋了（店從 1 級疊上去）。一塊空地只畫一種。
+    func testLotFollowsTheState() throws {
+        let model = try Museum3DTests.model()
+        let world = Museum3DWorld(model)
+        func seen(_ state: MuseumState) -> [String] {
+            world.show(state, guest: .school, grows: false)
+            return drawn(Self.lotNames, in: world.frame(halls: 0...4), model: model)
+        }
+        XCTAssertFalse(MuseumRules.lotsAreOpen(MuseumState()))
+        XCTAssertEqual(seen(MuseumState()), ["lot/shut"], "還不能蓋：收著幾箱東西")
+        XCTAssertTrue(world.lots.isEmpty, "還不能蓋就點不到")
+
+        var state = charging()
+        XCTAssertTrue(MuseumRules.lotsAreOpen(state))
+        XCTAssertEqual(seen(state), ["lot/empty"])
+        XCTAssertEqual(world.lots.map(\.kind), [nil])
+
+        for kind in MuseumLotKind.allCases {
+            for level in 1...3 {
+                state.lots[0] = MuseumLot(kind: kind, level: level)
+                XCTAssertEqual(seen(state), (1...level).map { "lot/\(kind.rawValue)/\($0)" }, "\(kind) \(level) 級")
+                XCTAssertEqual(world.lots.map(\.kind), [kind])
+            }
+        }
+    }
+
+    /// 五館各看各的空地，還沒開的工地什麼都不擺。
+    func testEachHallHasItsOwnLot() throws {
+        let model = try Museum3DTests.model()
+        let world = Museum3DWorld(model)
+        var state = full()
+        state.filterLevel = 2
+        state.lots = [MuseumLot(kind: .gift), nil, MuseumLot(kind: .snack, level: 3), MuseumLot(kind: .lounge, level: 2), nil]
+        world.show(state, guest: .school, grows: false)
+        let wanted = [["lot/gift/1"], ["lot/empty"], ["lot/snack/1", "lot/snack/2", "lot/snack/3"],
+                      ["lot/lounge/1", "lot/lounge/2"], ["lot/empty"]]
+        for hall in 0..<5 {
+            let frame = world.frame(halls: hall...hall)
+            XCTAssertEqual(drawn(Self.lotNames, in: frame, model: model), wanted[hall], "第 \(hall) 館")
+            XCTAssertEqual(drawn(Self.filters, in: frame, model: model), ["filter/0", "filter/1", "filter/2"])
+            // 都擺在自己那一館。
+            let mine = Set((wanted[hall] + Self.filters).flatMap { model.groups[$0]?.map(\.mesh) ?? [] })
+            for item in frame.items where mine.contains(item.part.mesh) {
+                XCTAssertEqual(corner(item).z, Museum3DPlan.z(ofHall: hall), accuracy: 1e-4)
+            }
+        }
+        XCTAssertEqual(world.lots.map(\.hall), [0, 1, 2, 3, 4])
+
+        var early = charging()
+        early.lots = [MuseumLot(kind: .gift)]
+        world.show(early, guest: .school, grows: false)
+        let site = world.frame(halls: 1...1)
+        XCTAssertTrue(drawn(Self.lotNames + Self.filters, in: site, model: model).isEmpty, "工地沒有後場")
+    }
+
+    /// 從鏡頭那邊往空地中間看，點到的是那一館的空地；往缸位看還是缸位。
+    func testTapFindsTheLot() {
+        var state = full()
+        state.lots[2] = MuseumLot(kind: .snack)
+        let spots = Museum3DPlan.spots(state), lots = Museum3DPlan.lots(state)
+        XCTAssertEqual(lots.count, 5)
+        let way = SIMD3<Float>(-1, -1.12, -1)
+        for lot in lots {
+            XCTAssertEqual(lot.h, lot.kind == nil ? Museum3DPlan.lotFence : Museum3DPlan.lotRoof)
+            let aim = SIMD3<Float>(lot.x, lot.h, lot.z)
+            XCTAssertEqual(Museum3DPlan.hitLot(from: aim - way * 40, toward: way, lots: lots), lot.hall)
+            XCTAssertEqual(Museum3DPlan.tap(from: aim - way * 40, toward: way, spots: spots, lots: lots), .lot(lot.hall))
+            XCTAssertNil(Museum3DPlan.hit(from: aim - way * 40, toward: way, spots: spots), "空地不算缸位")
+            // 空地在後場靠鏡頭那一半，不壓到前場和機房。
+            XCTAssertGreaterThan(lot.x - lot.w / 2, Museum3DPlan.hallWidth / 2 + 0.17)
+            XCTAssertLessThan(lot.x + lot.w / 2, Museum3DPlan.hallWidth / 2 + Museum3DPlan.staffWidth)
+            let near = lot.z - Museum3DPlan.z(ofHall: lot.hall)
+            XCTAssertGreaterThan(near - lot.d / 2, 0.5)
+            XCTAssertLessThan(near + lot.d / 2, Museum3DPlan.hallDepth / 2)
+        }
+        for (site, spot) in spots.enumerated() {
+            let aim = SIMD3<Float>(spot.x, spot.h, spot.z)
+            XCTAssertEqual(Museum3DPlan.tap(from: aim - way * 40, toward: way, spots: spots, lots: lots), .site(site))
+        }
+        XCTAssertNil(Museum3DPlan.tap(from: SIMD3(0, 0, 0) - way * 40, toward: way, spots: spots, lots: lots))
+        XCTAssertNil(Museum3DPlan.hitLot(from: SIMD3(9.85, 0, -3) - way * 40, toward: way, lots: lots), "機房那一半")
+        XCTAssertTrue(Museum3DPlan.lots(MuseumState()).isEmpty)
+    }
+
+    /// 館員只在過濾設備那一半來回，不走進空地；照樣排在人的最後。
+    func testStaffKeepsOffTheLot() throws {
+        let world = Museum3DWorld(try Museum3DTests.model())
+        world.show(full(), guest: .school, grows: false)
+        let edge = Museum3DPlan.lotMiddle.y - Museum3DPlan.lotSize.y / 2
+        var reach: ClosedRange<Float> = 0...0
+        for step in 0..<1500 {
+            world.step(1 / 30, halls: 0...0)
+            let staff = try XCTUnwrap(world.frame(halls: 0...0).items.last { $0.bones >= 0 })
+            let at = corner(staff)
+            XCTAssertEqual(at.x, 9.7, accuracy: 1e-4)
+            XCTAssertLessThan(at.z, edge - 1, "離空地至少一步")
+            XCTAssertGreaterThan(at.z, -Museum3DPlan.hallDepth / 2 + 1)
+            reach = step == 0 ? at.z...at.z : min(reach.lowerBound, at.z)...max(reach.upperBound, at.z)
+        }
+        XCTAssertGreaterThan(reach.upperBound - reach.lowerBound, 3, "真的有來回走")
+    }
+
     func testMatrices() {
         let turned = Museum3DMatrix.turn(y: .pi / 2) * SIMD4<Float>(1, 0, 0, 1)
         XCTAssertEqual(turned.z, -1, accuracy: 1e-5)
