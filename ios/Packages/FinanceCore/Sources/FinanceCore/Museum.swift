@@ -315,6 +315,9 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var breedDays: Int
     /// 繁殖室一共生過幾隻。下一隻是哪一種魚照這個數字算，重跑幾次都一樣。
     public internal(set) var bornCount: Int
+    /// 最後一次有開館的那一週的週一。那一週的第一個開館日（特展日）已經過了，同一週不會再有第二場。
+    /// 有沒有表演池都會記。nil 是還沒記過（舊存檔也是），下一個開館日就算那一週的第一個。
+    public internal(set) var showWeek: String?
     public internal(set) var schemaVersion: Int
 
     /// 剛開始：一缸海藻林和兩條小魚，其他缸位都是壞的。
@@ -338,6 +341,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         babies = []
         breedDays = 0
         bornCount = 0
+        showWeek = nil
         mats = MuseumMats()
         free = params.startFree
         tickets = params.startTickets
@@ -363,7 +367,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         case closedMonths, decor, decorStock, freeShips, gifted, log, schemaVersion
         case takeoverOn, paid, refits, extraDue, isVeteran, introSeen, starsSeen
         case boothLevel, filterLevel, lots, staff
-        case pantryLevel, boardLevel, nurseryLevel, poolLevel, babies, breedDays, bornCount
+        case pantryLevel, boardLevel, nurseryLevel, poolLevel, babies, breedDays, bornCount, showWeek
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -436,6 +440,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         babies = nurseryLevel > 0 ? Array((box.list(.babies) ?? []).prefix(params.nurseryRoom)) : []
         breedDays = min(box.amount(.breedDays), params.nurseryDays(level: nurseryLevel))
         bornCount = box.amount(.bornCount)
+        showWeek = Self.validDay(box.value(.showWeek))
     }
 
     /// 空地的數目對齊館數：少了補還沒蓋的，多了丟掉。

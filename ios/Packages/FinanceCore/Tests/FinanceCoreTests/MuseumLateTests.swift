@@ -12,6 +12,9 @@ private let firstDay = "2026-12-30"
 private let friday = "2027-01-01"
 private let saturday = "2027-01-02"
 private let sunday = "2027-01-03"
+/// 這一週的週一、下一週的週一。
+private let monday = "2026-12-28"
+private let nextMonday = "2027-01-04"
 
 /// 6 缸海藻林（每缸一隻海龜一條孔雀魚，人氣 14）、開了 halls 個館，後面的缸都還沒修。
 /// 門票 101 張（84 加兩成稱號），飼料 12 張（126 個十分之一張）。
@@ -237,16 +240,24 @@ final class MuseumLateTests: XCTestCase {
 
     // MARK: 表演池
 
-    func testShowDayIsSaturday() {
-        XCTAssertFalse(MuseumIncome.isShowDay(friday, days: days))
-        XCTAssertTrue(MuseumIncome.isShowDay(saturday, days: days))
-        XCTAssertFalse(MuseumIncome.isShowDay(sunday, days: days))
-        XCTAssertEqual(MuseumIncome.nextShowDay(from: firstDay, days: days), saturday)
-        XCTAssertEqual(MuseumIncome.nextShowDay(from: saturday, days: days), saturday, "今天就是")
-        XCTAssertEqual(MuseumIncome.nextShowDay(from: sunday, days: days), "2027-01-09")
+    func testShowDayIsTheFirstOpenDayOfTheWeek() {
+        var state = museum(halls: 5)
+        XCTAssertNil(state.showWeek)
+        XCTAssertTrue(MuseumIncome.isShowDay(firstDay, state: state, days: days), "這週還沒開過館")
+        XCTAssertEqual(MuseumIncome.nextShowDay(from: firstDay, state: state, days: days), firstDay, "今天開館就是")
+
+        _ = closeDay(&state, on: firstDay)
+        XCTAssertEqual(state.showWeek, monday, "沒有表演池也記這一週開過館了")
+        for day in [friday, saturday, sunday] {
+            XCTAssertFalse(MuseumIncome.isShowDay(day, state: state, days: days), day)
+            XCTAssertEqual(MuseumIncome.nextShowDay(from: day, state: state, days: days), nextMonday)
+        }
+        XCTAssertTrue(MuseumIncome.isShowDay(nextMonday, state: state, days: days), "跨週重置")
+        XCTAssertTrue(MuseumIncome.isShowDay("2027-01-07", state: state, days: days), "新的一週哪一天開都算")
+        XCTAssertFalse(MuseumIncome.isShowDay("2026-12-20", state: state, days: days), "時鐘倒退不算")
     }
 
-    func testShowSellsMoreOnlyOnAnOpenSaturday() throws {
+    func testShowSellsMoreOnTheFirstOpenDayOnly() throws {
         var state = museum(halls: 5)
         XCTAssertEqual(try XCTUnwrap(closeDay(&state, on: saturday)).takings.show, 0, "沒有表演池")
 
@@ -259,27 +270,63 @@ final class MuseumLateTests: XCTestCase {
             XCTAssertEqual(copy.due, bill.net)
             XCTAssertEqual(copy.log.last?.show, show)
             XCTAssertEqual(copy.log.last?.gross, bill.gross)
+            XCTAssertEqual(copy.showWeek, monday)
         }
 
+        // 同一週第二個開館日不算。
         state = museum(halls: 5)
         state.poolLevel = 3
-        let weekday = try XCTUnwrap(closeDay(&state, on: friday))
-        XCTAssertEqual(weekday.takings.show, 0, "週五不是特展日")
-        XCTAssertEqual(state.log.last?.show, 0)
+        XCTAssertEqual(try XCTUnwrap(closeDay(&state, on: firstDay)).takings.show, 152)
+        for day in [friday, saturday, sunday] {
+            let later = try XCTUnwrap(closeDay(&state, on: day))
+            XCTAssertEqual(later.takings.show, 0, day)
+            XCTAssertEqual(later.tickets, 101)
+            XCTAssertEqual(state.log.last?.show, 0)
+        }
+        // 跨週重置。
+        XCTAssertEqual(try XCTUnwrap(closeDay(&state, on: nextMonday)).takings.show, 152)
+        XCTAssertEqual(state.showWeek, nextMonday)
     }
 
-    /// 週六沒開館就沒有特展，隔天、下週也不會補。
-    func testMissedShowIsNotMadeUp() throws {
+    /// 一週只記一、三、五的人每週拿到一場；只記週末的人也一樣。
+    func testEveryWeekWithAnOpenDayGetsOneShow() throws {
+        for offsets in [[0, 2, 4], [5, 6], [3]] {
+            var state = museum(halls: 5)
+            state.poolLevel = 2
+            for week in 0..<4 {
+                var shows: [Int] = []
+                for offset in offsets {
+                    let day = days.adding(days: week * 7 + offset, to: monday)
+                    shows.append(try XCTUnwrap(closeDay(&state, on: day)).takings.show)
+                }
+                XCTAssertEqual(shows, [101] + Array(repeating: 0, count: offsets.count - 1), "第 \(week + 1) 週 \(offsets)")
+            }
+            XCTAssertEqual(state.log.map(\.show).reduce(0, +), 404)
+        }
+    }
+
+    /// 整週沒開館就沒有特展，下一週也不會補成兩場。
+    func testMissedWeekIsNotMadeUp() throws {
         var state = museum(halls: 5)
         state.poolLevel = 3
-        state.today = MuseumDay(day: saturday)
-        XCTAssertNil(MuseumIncome.settleBill(&state, today: sunday, days: days, guest: .date), "休館")
-        XCTAssertEqual(state.due, 0)
-        let after = try XCTUnwrap(closeDay(&state, on: sunday))
-        XCTAssertEqual(after.takings.show, 0)
-        XCTAssertEqual(after.tickets, 101)
-        let next = try XCTUnwrap(closeDay(&state, on: "2027-01-09"))
-        XCTAssertEqual(next.takings.show, 152, "下一個週六照平常的算，沒有多")
+        _ = closeDay(&state, on: firstDay)
+        // 下一週整週休館。
+        state.today = MuseumDay(day: nextMonday)
+        XCTAssertNil(MuseumIncome.settleBill(&state, today: "2027-01-11", days: days, guest: .date), "休館")
+        XCTAssertEqual(state.showWeek, monday, "休館不算開過")
+        let first = try XCTUnwrap(closeDay(&state, on: "2027-01-12"))
+        XCTAssertEqual(first.takings.show, 152)
+        let second = try XCTUnwrap(closeDay(&state, on: "2027-01-13"))
+        XCTAssertEqual(second.takings.show, 0, "上一週沒辦的不會補")
+    }
+
+    /// 週中才蓋好表演池：那一週的第一個開館日已經過了，下週才有。
+    func testPoolBuiltMidWeekWaitsForNextWeek() throws {
+        var state = museum(halls: 5)
+        _ = closeDay(&state, on: firstDay)
+        state.poolLevel = 1
+        XCTAssertEqual(try XCTUnwrap(closeDay(&state, on: friday)).takings.show, 0)
+        XCTAssertEqual(try XCTUnwrap(closeDay(&state, on: nextMonday)).takings.show, 51)
     }
 
     func testShowIsItsOwnShareNotTimesBooth() {
@@ -315,8 +362,10 @@ final class MuseumLateTests: XCTestCase {
         state.boothLevel = 1
         state.staff.guide = MuseumStaff(level: 1, isHired: true)
         state.lots[0] = MuseumLot(kind: .lounge)
-        for day in [friday, saturday, sunday] {
+        for (day, held) in [(friday, false), (saturday, true), (nextMonday, true)] {
             var copy = state
+            // held：這一週（12/28 那週）已經開過館了。
+            copy.showWeek = held ? monday : nil
             copy.today = MuseumDay(day: day, noSpend: true)
             let forecast = MuseumIncome.bill(copy, on: day, days: days)
             let done = try XCTUnwrap(
@@ -324,7 +373,7 @@ final class MuseumLateTests: XCTestCase {
             )
             XCTAssertEqual(done, forecast, day)
             XCTAssertEqual(copy.due, forecast.net, "每一份留下的加起來剛好是實收：" + day)
-            XCTAssertEqual(forecast.takings.show > 0, day == saturday)
+            XCTAssertEqual(forecast.takings.show > 0, day != saturday, "這週還沒開過館，今天開館就是特展日：" + day)
         }
     }
 
@@ -574,6 +623,7 @@ final class MuseumLateTests: XCTestCase {
         XCTAssertEqual(read.log.last?.show, 152)
         XCTAssertEqual(read.log.last?.born, state.babies.last)
         XCTAssertEqual(read.bornCount, 10)
+        XCTAssertEqual(read.showWeek, monday)
     }
 
     func testOldSaveHasNoLateFacilities() throws {
@@ -583,7 +633,8 @@ final class MuseumLateTests: XCTestCase {
         _ = closeDay(&state, on: saturday)
         let data = try JSONEncoder().encode(state)
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        for key in ["pantryLevel", "boardLevel", "nurseryLevel", "poolLevel", "babies", "breedDays", "bornCount"] {
+        let keys = ["pantryLevel", "boardLevel", "nurseryLevel", "poolLevel", "babies", "breedDays", "bornCount", "showWeek"]
+        for key in keys {
             XCTAssertNotNil(json.removeValue(forKey: key), key)
         }
         var logs = try XCTUnwrap(json["log"] as? [[String: Any]])
@@ -591,6 +642,9 @@ final class MuseumLateTests: XCTestCase {
         XCTAssertNil(logs[0]["born"], "沒生就不寫")
         json["log"] = logs
         let read = try JSONDecoder().decode(MuseumState.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(read.showWeek, "舊存檔讀出來是這週還沒辦過")
+        XCTAssertTrue(MuseumIncome.isShowDay(sunday, state: read, days: days))
+        state.showWeek = nil
         XCTAssertEqual(read, state, "少了這幾欄就是都還沒蓋，其他都在")
         XCTAssertEqual(
             [read.pantryLevel, read.boardLevel, read.nurseryLevel, read.poolLevel, read.breedDays, read.bornCount],
@@ -607,7 +661,7 @@ final class MuseumLateTests: XCTestCase {
     func testBrokenLateFieldsAreRepaired() throws {
         let json = """
         {"tickets":77,"halls":5,"pantryLevel":9,"boardLevel":-2,"nurseryLevel":2,"poolLevel":"壞了",
-        "babies":["D01",7,"D04","V01","D02"],"breedDays":99,"bornCount":-5}
+        "babies":["D01",7,"D04","V01","D02"],"breedDays":99,"bornCount":-5,"showWeek":"壞了"}
         """
         let read = try JSONDecoder().decode(MuseumState.self, from: Data(json.utf8))
         XCTAssertEqual(read.tickets, 77)
@@ -615,6 +669,7 @@ final class MuseumLateTests: XCTestCase {
         XCTAssertEqual(read.babies, ["D01", "D04", "V01"], "壞掉的跳過，最多留 3 隻")
         XCTAssertEqual(read.breedDays, 4, "最多到該生的那一天")
         XCTAssertEqual(read.bornCount, 0)
+        XCTAssertNil(read.showWeek, "壞掉的日期不留，不然可能永遠比今天大")
 
         let none = try JSONDecoder().decode(
             MuseumState.self, from: Data(#"{"halls":5,"babies":["D01"],"breedDays":3}"#.utf8)

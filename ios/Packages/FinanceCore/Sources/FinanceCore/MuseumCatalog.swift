@@ -157,7 +157,7 @@ public enum MuseumFacility: String, Codable, CaseIterable, Sendable {
     case board
     /// 繁殖室：每隔幾個開館日生一隻小魚。開到第 5 館以後。
     case nursery
-    /// 表演池：每週六是特展日，那天開館門票多賣一截。開到第 5 館以後。
+    /// 表演池：每週（週一到週日）第一個開館日是特展日，那天門票多賣一截。開到第 5 館以後。
     case pool
 }
 
@@ -331,7 +331,7 @@ public struct MuseumParams: Hashable, Sendable {
     public var nurseryDays = [5, 4, 3]
     /// 繁殖室最多留幾隻還沒接走的小魚。滿了就先不生，接走了才繼續。
     public var nurseryRoom = 3
-    /// 特展日是星期幾：0 是週日、6 是週六（跟 Days.weekday 一樣）。
+    /// 沒有在用了：特展日改成每週第一個開館日（MuseumIncome.isShowDay(_:state:days:)），不看星期幾。
     public var showWeekday = 6
 
     // 空地（第二段）：每間館一塊，蓋紀念品店、小吃部、休息區其中一樣，各 1 到 3 級。開始有開銷以後才能蓋。

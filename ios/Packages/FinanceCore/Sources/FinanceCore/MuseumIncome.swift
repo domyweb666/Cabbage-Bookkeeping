@@ -247,8 +247,9 @@ public enum MuseumIncome {
         let visitor = guest ?? Self.guest(on: past.day, state: state, days: days)
         // 採購員先補貨，補了的店今天就開張。
         let restocked = MuseumRules.runBuyer(&state, params: params)
-        // 那天是不是特展日照日期算。休館走不到這裡，所以沒開館的特展日就是沒有，不會留到下週。
-        let show = isShowDay(past.day, days: days, params: params)
+        // 這一週第一個開館日是特展日，一週最多一場。休館走不到這裡，整週沒開館就沒有，不會留到下週。
+        let show = isShowDay(past.day, state: state, days: days)
+        if show { state.showWeek = Reconcile.weekStart(of: past.day, days: days) }
         var bill = slip(state, guest: visitor, show: show, restocked: restocked, params: params)
         let extras = guestExtras(visitor, state: state, params: params)
         // 第 n 份之前一共賣了多少，換成扣完開銷剩多少，前後相減就是這一份留下的。

@@ -10,8 +10,9 @@ import Foundation
 //           生的是館裡已經有的小魚、中魚；有 10／20／30% 的機會生一隻大魚（買得到的大魚裡挑）。
 //           繁殖室最多留 3 隻，滿了就先不生，天數停在「該生了」，接走一隻以後下一個開館日就生。
 //           小魚不能賣，魚不會死。生哪一種照「生過幾隻」算，重跑幾次都一樣。
-//   表演池（開到第 5 館以後）：每週六是特展日，那天有開館門票多賣 50／100／150%。
-//           那天沒開館就沒有，不累積、不補。店和休息區照那天賣的門票算，所以特展日店也多賣。
+//   表演池（開到第 5 館以後）：每週（週一到週日）第一個開館日是特展日，那天門票多賣 50／100／150%。
+//           一週最多一場，整週沒開館就沒有，不累積、不補。店和休息區照那天賣的門票算，所以特展日店也多賣。
+//           哪一週辦過記在 MuseumState.showWeek，有沒有表演池都記：週三才蓋好，那一週的第一個開館日已經過了，下週才有。
 // 數值在 MuseumParams，跟試玩版一樣，MuseumGoldenTests 會逐步比對。
 
 extension MuseumRules {
@@ -166,15 +167,29 @@ extension MuseumIncome {
 
     // MARK: - 表演池
 
-    /// 這一天是不是特展日（每週六）。有沒有表演池另外看（MuseumState.poolLevel）。
-    public static func isShowDay(_ day: String, days: Days, params: MuseumParams = .standard) -> Bool {
-        days.weekday(of: day) == params.showWeekday
+    /// 這一天有開館的話是不是特展日：這一週（週一到週日）還沒有開過館，這一天就是。
+    /// 有沒有表演池另外看（MuseumState.poolLevel）。時鐘倒退到以前的週不算。
+    public static func isShowDay(_ day: String, state: MuseumState, days: Days) -> Bool {
+        Reconcile.weekStart(of: day, days: days) > (state.showWeek ?? "")
     }
 
-    /// 從這一天算起（含這一天），下一個特展日是哪一天。
+    /// 從這一天算起，最快哪一天會是特展日：這一週還沒開過館就是這一天（要有開館），開過了就是下週一。
+    public static func nextShowDay(from day: String, state: MuseumState, days: Days) -> String {
+        if isShowDay(day, state: state, days: days) { return day }
+        return days.adding(days: 7, to: Reconcile.weekStart(of: day, days: days))
+    }
+
+    /// 舊的問法，不知道這一週開過館沒有，只回答這一天是不是週一。請改用 isShowDay(_:state:days:)。
+    @available(*, deprecated, message: "改用 isShowDay(_:state:days:)")
+    public static func isShowDay(_ day: String, days: Days, params: MuseumParams = .standard) -> Bool {
+        Reconcile.weekStart(of: day, days: days) == day
+    }
+
+    /// 舊的問法，不知道這一週開過館沒有，回的是這一天或之後的第一個週一。請改用 nextShowDay(from:state:days:)。
+    @available(*, deprecated, message: "改用 nextShowDay(from:state:days:)")
     public static func nextShowDay(from day: String, days: Days, params: MuseumParams = .standard) -> String {
-        let ahead = (params.showWeekday - days.weekday(of: day) + 7) % 7
-        return days.adding(days: ahead, to: day)
+        let start = Reconcile.weekStart(of: day, days: days)
+        return start == day ? day : days.adding(days: 7, to: start)
     }
 
     /// 現在這樣擺，這一天的結算單：來哪一種客人、是不是特展日都照日期算。畫面預估今天用這個。
@@ -183,7 +198,7 @@ extension MuseumIncome {
     ) -> MuseumBill {
         bill(
             state, guest: guest(on: day, state: state, days: days),
-            show: isShowDay(day, days: days, params: params), params: params
+            show: isShowDay(day, state: state, days: days), params: params
         )
     }
 }
