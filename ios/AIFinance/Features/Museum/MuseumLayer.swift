@@ -9,6 +9,9 @@ enum MuseumLayer {
     /// 從舊水族館換過來、還沒看過「水族館改版了」那一頁。看過就拿掉。不放進存檔，存檔格式不用改。
     static let welcomeKey = "baicai.museum.welcome"
 
+    /// 第一次有開銷（飼料、水電）的說明看過了。跟上面一樣不放進存檔。
+    static let costsNoteKey = "baicai.museum.costsNote"
+
     static var isOn: Bool { GameLayer.isOn && !AppConfig.current.oldAquarium }
 
     /// 畫面用：stored 是 `@AppStorage(GameLayer.storageKey)` 讀到的值。

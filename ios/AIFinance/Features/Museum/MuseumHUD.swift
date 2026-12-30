@@ -6,7 +6,7 @@ enum MuseumSpace {
     static let page = "museum-page"
 }
 
-/// 館最上面兩排：資源列；下面一排是幾星、換館和收藏。
+/// 館最上面：資源列；下面一排是幾星、換館和收藏；再下面一條是下一樣設施（MuseumFacilityChip），還不用出現時沒有。
 struct MuseumHUD: View {
     let state: MuseumState
     let hall: Int
@@ -17,6 +17,8 @@ struct MuseumHUD: View {
     let onStars: () -> Void
     let onDex: () -> Void
     let onHall: (Int) -> Void
+    /// nil 是「下一樣設施」那一條還不用出現。
+    let onFacility: (() -> Void)?
     let onTicketPoint: (CGPoint) -> Void
 
     var body: some View {
@@ -27,6 +29,7 @@ struct MuseumHUD: View {
                 MuseumHallTabs(opened: state.halls, hall: hall, onHall: onHall)
                 MuseumDexButton(action: onDex)
             }
+            if let onFacility { MuseumFacilityChip(state: state, action: onFacility) }
         }
         .padding(.horizontal, Theme.Part.hallEdge)
     }

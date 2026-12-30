@@ -60,6 +60,12 @@ struct MuseumView: View {
     @State var isVeiled = false
     /// 星等、開館布置、裝修那個視窗。
     @State var showsStars = false
+    /// 設施（售票亭、過濾機房）和今天的門票怎麼算那個視窗。
+    @State var showsFacility = false
+    /// 第一次有開銷的說明。
+    @State var showsCostsNote = false
+    /// 說過了沒有。畫面測試每次打開都從頭（Preferences.forget）。
+    @AppStorage(MuseumLayer.costsNoteKey) var hasToldCosts = false
     /// 一打開先看的信（或舊玩家的說明）。
     @State var intro: MuseumIntroCard?
     @State private var hudBottom: CGFloat = 0
@@ -96,6 +102,14 @@ struct MuseumView: View {
             MuseumLetterSheet(card: card) { acceptIntro(card) }
         }
         .task(id: wantsIntro) { await offerIntro() }
+        .sheet(isPresented: $showsFacility) { facilitySheet(state) }
+        .alert(Words.Costs.noteTitle, isPresented: $showsCostsNote) {
+            Button(Words.Costs.noteGo) { openFacilityAfterNote() }
+            Button(Words.Costs.noteOK, role: .cancel) {}
+        } message: {
+            Text(Words.Costs.noteBody)
+        }
+        .task(id: wantsCostsNote) { await offerCostsNote() }
         .onAppear { enter() }
         .onChange(of: model.today) {
             collected = 0
@@ -109,6 +123,12 @@ struct MuseumView: View {
     /// 還沒看過信、別的說明也都看完了。MuseumView+Actions.swift 也要問，所以不是 private。
     var wantsIntro: Bool {
         Self.showsIntro && !isWelcomeWaiting && !model.loadFailed && MuseumTakeover.intro(model.museum) != nil
+    }
+
+    /// 開始有開銷了、還沒說過，信和改版說明也都看完了。
+    var wantsCostsNote: Bool {
+        return AppConfig.current.costsNotice && !hasToldCosts && !isWelcomeWaiting && !wantsIntro && intro == nil
+            && !model.loadFailed && MuseumCosts.isCharging(model.museum)
     }
 
     private var dockShare: CGFloat {
@@ -221,7 +241,8 @@ struct MuseumView: View {
         MuseumHUD(
             state: state, hall: hall, burst: burst,
             canInstall: MuseumTakeover.setup(state).canInstall, onStars: openStars,
-            onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) }, onTicketPoint: { ticketPoint = $0 }
+            onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) },
+            onFacility: MuseumFacilityChip.isShown(state) ? openFacility : nil, onTicketPoint: { ticketPoint = $0 }
         )
     }
 

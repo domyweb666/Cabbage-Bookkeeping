@@ -173,7 +173,8 @@ struct MuseumTodayCard: View {
         RowDivider()
         if page.hasRecorded, hits || !hasWanted {
             MuseumTodayLine(
-                symbol: "checkmark", text: tomorrow(page, collected: page.collected), height: density.rowHeight,
+                symbol: "checkmark", text: tomorrow(page, collected: page.collected, breaksDown: density == .full),
+                height: density.rowHeight,
                 id: "museum-tomorrow"
             )
         } else {
@@ -193,11 +194,13 @@ struct MuseumTodayCard: View {
         return hasWanted ? Words.MuseumHall.starWrong : Words.MuseumHall.noneYet
     }
 
-    private func tomorrow(_ page: MuseumTodayFacts, collected: Int) -> String {
-        Words.MuseumHall.tomorrow(
-            collected: collected, hasRecorded: true,
-            tickets: MuseumIncome.takings(page.state, guest: page.guest).total
-        )
+    /// 明天收得到幾張，是扣掉飼料和水電的實收。breaksDown：有扣到開銷就多一句賣幾張、各扣幾張。
+    /// 還沒有開銷的人，這一句跟以前一樣。
+    private func tomorrow(_ page: MuseumTodayFacts, collected: Int, breaksDown: Bool = false) -> String {
+        let bill = MuseumIncome.bill(page.state, guest: page.guest)
+        let first = Words.MuseumHall.tomorrow(collected: collected, hasRecorded: true, tickets: bill.net)
+        guard breaksDown, bill.costs > 0 else { return first }
+        return first + Words.Costs.breakdown(sold: bill.gross, feed: bill.feed, power: bill.power)
     }
 
     @ViewBuilder
