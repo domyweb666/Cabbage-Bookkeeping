@@ -1,11 +1,11 @@
 // 把草稿的模型匯出成 app 讀的 Museum3D.bin：一盒零件加幾組擺法，任何進度的館都拼得出來。
-//   node design/aquarium/museum-app/tools/export-app.mjs [--root museum-app 資料夾] [--out 檔案] [--shots 資料夾]
+//   node design/aquarium/museum-app/tools/export-app.mjs --root 草稿的 museum-app 資料夾 [--out 檔案] [--shots 資料夾]
 // 打開草稿 → 把每一種缸、每一館、每一種魚和人叫出來 → 併掉重複的點、減三角形（meshoptimizer）→ 寫出檔案。
 // 要 Node 22 以上、裝了 Chrome、連得到 cdn.jsdelivr.net。檔案格式看 ios/Packages/FinanceCore/Sources/FinanceCore/Museum3DPack.swift。
 // --shots 會順便拍第 33 天的草稿，拿來跟 app 並排比。
 import { spawn } from "node:child_process"; import fs from "node:fs"; import http from "node:http"; import os from "node:os"; import path from "node:path";
 const arg = (k) => { const i = process.argv.indexOf(k); return i < 0 ? "" : process.argv[i + 1]; }, shots = arg("--shots"), zz = (ms) => new Promise((r) => setTimeout(r, ms));
-const root = path.resolve(arg("--root") || path.resolve(import.meta.dirname, "..")), out = path.resolve(arg("--out") || path.join(root, "../../../ios/AIFinance/Resources/Museum3D.bin"));
+const root = path.resolve(arg("--root") || path.resolve(import.meta.dirname, "..")), out = path.resolve(arg("--out") || path.join(import.meta.dirname, "../../../../ios/AIFinance/Resources/Museum3D.bin")); // 沒給 --out 就寫進這支腳本所在的那份 repo，不跟著草稿的資料夾跑
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split("?")[0])); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { "content-type": TYPE[path.extname(f)] || "application/octet-stream" }); r.end(e ? "" : b); }); });
 await new Promise((ok, no) => { srv.once("error", no); srv.listen(47312, "127.0.0.1", ok); });
@@ -96,9 +96,9 @@ async function collect() {
   }
   // ---- 館：開了的五館、還沒開的工地（只留一種）
   for (let h = 0; h < 5; h++) groups["hall/" + h] = group(W.makeHall(h, true, h === 4), "館");
-  // ---- 後場的過濾設備（跟等級走）、每館一塊空地上的東西。每個名字是那一級多出來的，app 從最低一級疊上去
+  // ---- 後場的過濾設備（跟等級走）、每館一塊空地上的東西、全館各一座的設施（售票亭、導覽板、飼料間、繁殖室、表演池）。每個名字是那一級多出來的，app 從最低一級疊上去
   if (!window.HallLots) await load("lots.js");
-  for (const name of HallLots.names) groups[name] = group(HallLots.make(name), name.startsWith("filter/") ? "過濾設備" : "空地");
+  for (const name of HallLots.names) groups[name] = group(HallLots.make(name), name.startsWith("filter/") ? "過濾設備" : name.startsWith("lot/") ? "空地" : "設施");
   groups["hall/site"] = group(W.makeHall(1, false, true), "館"); groups.plot = group(W.makePlot(), "館"); groups.sign = group(W.sign, "館");
   { const b = W.boat, g = new T.Group(); g.add(...b.children.map((m) => m.clone())); const m = g.children[0]; m.scale.setScalar(1.7); m.updateMatrixWorld(true); const d = group(g, "館"); d[0].m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; groups.boat = d; }
   const loose = W.scene.children.filter((x) => x.isMesh), sea = loose.find((x) => x.material.uniforms); groups.sea = group(sea, "館", { keep: true }); groups.shore = loose.filter((x) => x !== sea).flatMap((x) => group(x, "館", { keep: true }));

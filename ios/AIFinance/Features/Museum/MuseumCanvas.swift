@@ -22,12 +22,15 @@ struct MuseumCanvas: UIViewRepresentable {
     let onTap: (_ site: Int?) -> Void
     /// 點到第幾館空地（含蓋好的店）。
     let onLot: (_ hall: Int) -> Void
+    /// 點到哪一樣設施（售票亭、導覽板、飼料間、繁殖室、表演池、過濾設備）。
+    let onFacility: (_ facility: MuseumFacility) -> Void
 
     init(
         state: MuseumState, camera: Binding<MuseumCamera>, fit: Float, trip: MuseumCameraTrip? = nil,
         isNight: Bool, isMoving: Bool,
         theme: TankTheme = .original, onTap: @escaping (_ site: Int?) -> Void,
-        onLot: @escaping (_ hall: Int) -> Void = { _ in }
+        onLot: @escaping (_ hall: Int) -> Void = { _ in },
+        onFacility: @escaping (_ facility: MuseumFacility) -> Void = { _ in }
     ) {
         self.state = state
         _camera = camera
@@ -38,6 +41,7 @@ struct MuseumCanvas: UIViewRepresentable {
         self.theme = theme
         self.onTap = onTap
         self.onLot = onLot
+        self.onFacility = onFacility
     }
 
     func makeUIView(context: Context) -> UIView {
@@ -407,10 +411,12 @@ final class MuseumMetalView: MTKView, UIGestureRecognizerDelegate {
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         guard tap.state == .ended, let shown else { return }
         let hit = MuseumScene.tap(
-            at: tap.location(in: self), camera: shown.camera, size: bounds.size, spots: world.spots, lots: world.lots
+            at: tap.location(in: self), camera: shown.camera, size: bounds.size, spots: world.spots, lots: world.lots,
+            facilities: world.facilities
         )
         switch hit {
         case .lot(let hall): shown.onLot(hall)
+        case .facility(let facility): shown.onFacility(facility)
         case .site(let site): shown.onTap(site)
         case nil: shown.onTap(nil)
         }

@@ -27,12 +27,14 @@ enum MuseumScene {
         Museum3DPlan.hit(from: camera.start(of: point, in: size), toward: -MuseumCamera.toward, spots: spots)
     }
 
-    /// 點到缸位還是空地（含蓋好的店）。都沒點到是 nil。
+    /// 點到缸位、空地（含蓋好的店）還是設施（售票亭、飼料間那幾樣）。都沒點到是 nil。
     static func tap(
-        at point: CGPoint, camera: MuseumCamera, size: CGSize, spots: [Museum3DSpot], lots: [Museum3DLot]
+        at point: CGPoint, camera: MuseumCamera, size: CGSize, spots: [Museum3DSpot], lots: [Museum3DLot],
+        facilities: [Museum3DFacilitySpot] = []
     ) -> Museum3DTap? {
         Museum3DPlan.tap(
-            from: camera.start(of: point, in: size), toward: -MuseumCamera.toward, spots: spots, lots: lots
+            from: camera.start(of: point, in: size), toward: -MuseumCamera.toward, spots: spots, lots: lots,
+            facilities: facilities
         )
     }
 

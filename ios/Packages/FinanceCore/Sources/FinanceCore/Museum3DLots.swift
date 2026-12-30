@@ -20,6 +20,8 @@ public enum Museum3DTap: Equatable, Sendable {
     case site(Int)
     /// 第幾館的空地。
     case lot(Int)
+    /// 全館各一座的設施：售票亭、導覽板、飼料間、繁殖室、表演池、過濾設備（位置在 Museum3DFacility.swift）。
+    case facility(MuseumFacility)
 }
 
 extension Museum3DPlan {
@@ -62,12 +64,16 @@ extension Museum3DPlan {
         nearest(lots.map { enter(from: start, toward: way, low: $0.low, high: $0.high) }).map { lots[$0.index].hall }
     }
 
-    /// 缸位和空地一起看，哪個先碰到算哪個。
+    /// 缸位、空地、設施一起看，哪個先碰到算哪個。一樣遠的話缸位優先，再來是空地。
     public static func tap(
-        from start: SIMD3<Float>, toward way: SIMD3<Float>, spots: [Museum3DSpot], lots: [Museum3DLot]
+        from start: SIMD3<Float>, toward way: SIMD3<Float>, spots: [Museum3DSpot], lots: [Museum3DLot],
+        facilities: [Museum3DFacilitySpot] = []
     ) -> Museum3DTap? {
         let site = nearest(spots.map { enter(from: start, toward: way, low: $0.low, high: $0.high) })
         let lot = nearest(lots.map { enter(from: start, toward: way, low: $0.low, high: $0.high) })
+        let facility = nearest(facilities.map { enter(from: start, toward: way, low: $0.low, high: $0.high) })
+        let other = min(site?.far ?? .infinity, lot?.far ?? .infinity)
+        if let facility, facility.far < other { return .facility(facilities[facility.index].facility) }
         if let lot, lot.far < site?.far ?? .infinity { return .lot(lots[lot.index].hall) }
         return site.map { .site($0.index) }
     }

@@ -13,7 +13,9 @@ public final class Museum3DWorld {
     public private(set) var spots: [Museum3DSpot] = []
     /// 每間館的空地，點擊和標籤用。空地還不能用的時候是空的。
     public private(set) var lots: [Museum3DLot] = []
-    /// 每間開了的館，後場要畫哪幾組（過濾設備、空地上的東西）。
+    /// 全館各一座的設施（售票亭、導覽板、飼料間、繁殖室、表演池、過濾設備），點擊用。
+    public private(set) var facilities: [Museum3DFacilitySpot] = []
+    /// 每間開了的館，後場要畫哪幾組（過濾設備、空地上的東西），後面接著這間館的設施。
     private var backstage: [[String]] = []
     private(set) var tanks: [Museum3DTank?] = []
     private var crowds: [Museum3DCrowd] = []
@@ -53,7 +55,10 @@ public final class Museum3DWorld {
         fade.head(to: Museum3DGlow(paid: state.paid, count: MuseumParams.standard.pieceTickets.count), moves: moves)
         place(state, moves: moves)
         lots = Museum3DPlan.lots(state)
-        backstage = (0..<state.halls).map { Museum3DPlan.backstage(hall: $0, state: state) }
+        facilities = Museum3DPlan.facilities(state)
+        backstage = (0..<state.halls).map {
+            Museum3DPlan.backstage(hall: $0, state: state) + Museum3DPlan.facilityParts(hall: $0, state: state)
+        }
         star = tanks.indices.contains(state.star) && tanks[state.star] != nil ? state.star : nil
 
         let each = MuseumIncome.popularities(state)
@@ -175,7 +180,7 @@ public final class Museum3DWorld {
         for hall in 0...top where halls.contains(hall) {
             let place = Museum3DMatrix.move(SIMD3(0, 0, Museum3DPlan.z(ofHall: hall)))
             put(hall < crowds.count ? "hall/\(hall)" : "hall/site", place)
-            // 過濾設備、空地上的東西不併在館裡，跟著進度換。一塊空地只畫一種，不會疊在一起。
+            // 過濾設備、空地上的東西、設施不併在館裡，跟著進度換。一塊空地只畫一種，不會疊在一起。
             if hall < crowds.count, backstage.indices.contains(hall) {
                 for name in backstage[hall] { put(name, place) }
             }

@@ -135,6 +135,8 @@ struct MuseumStage: View {
     let onTag: (Int) -> Void
     /// 點到空地或它的標籤：第幾館。
     var onLot: (Int) -> Void = { _ in }
+    /// 點到立體畫面上的設施（售票亭、導覽板、飼料間、繁殖室、表演池、過濾設備）。
+    var onFacility: (MuseumFacility) -> Void = { _ in }
 
     @State private var camera = MuseumCamera()
     /// 鏡頭正要滑去哪裡。怎麼滑、手碰到停下來，都在畫布那邊。
@@ -145,7 +147,7 @@ struct MuseumStage: View {
             MuseumCanvas(
                 state: state, camera: $camera, fit: home.zoom, trip: trip, isNight: scheme == .dark,
                 isMoving: isMoving, theme: TankThemeChoice.shared.active, onTap: { site in onTap(site) },
-                onLot: { hall in onLot(hall) }
+                onLot: { hall in onLot(hall) }, onFacility: { facility in onFacility(facility) }
             )
             .accessibilityHidden(true)
             labels
