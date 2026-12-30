@@ -62,6 +62,9 @@ struct MuseumView: View {
     @State var showsStars = false
     /// 設施（售票亭、過濾機房）和今天的門票怎麼算那個視窗。
     @State var showsFacility = false
+    /// 空地（紀念品店、小吃部、休息區）的視窗，和它是第幾館的。動作在 MuseumView+Lots.swift。
+    @State var showsLot = false
+    @State var lotHall = 0
     /// 第一次有開銷的說明。
     @State var showsCostsNote = false
     /// 說過了沒有。畫面測試每次打開都從頭（Preferences.forget）。
@@ -103,6 +106,7 @@ struct MuseumView: View {
         }
         .task(id: wantsIntro) { await offerIntro() }
         .sheet(isPresented: $showsFacility) { facilitySheet(state) }
+        .sheet(isPresented: $showsLot) { lotSheet(state) }
         .alert(Words.Costs.noteTitle, isPresented: $showsCostsNote) {
             Button(Words.Costs.noteGo) { openFacilityAfterNote() }
             Button(Words.Costs.noteOK, role: .cancel) {}
@@ -210,13 +214,17 @@ struct MuseumView: View {
             )
         } else {
             ScrollView {
-                MuseumSiteList(tags: tags) { site in tapSite(site, state) }
-                    .padding(.horizontal, Gap.cardPad)
-                    .padding(.leading, safe.leading)
-                    .padding(.trailing, safe.trailing)
-                    .padding(.top, hudBottom + Gap.group)
-                    .padding(.bottom, dockHeight + safe.bottom + Gap.group * 2)
-                    .opacity(tags.isEmpty ? 0 : 1)
+                VStack(spacing: Gap.group) {
+                    MuseumSiteList(tags: tags) { site in tapSite(site, state) }
+                    // 立體畫面開不了，空地也要點得到。
+                    if state.lots.indices.contains(hall) { lotListRow(state) }
+                }
+                .padding(.horizontal, Gap.cardPad)
+                .padding(.leading, safe.leading)
+                .padding(.trailing, safe.trailing)
+                .padding(.top, hudBottom + Gap.group)
+                .padding(.bottom, dockHeight + safe.bottom + Gap.group * 2)
+                .opacity(tags.isEmpty ? 0 : 1)
             }
             .accessibilityHidden(showsPanel)
         }

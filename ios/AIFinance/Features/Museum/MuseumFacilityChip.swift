@@ -7,9 +7,53 @@ extension Theme.Part {
     static let facilityBar: CGFloat = 64
 }
 
-/// 館上面第三排：下一樣設施還差多少（MuseumGoal.nextFacility），按下去開設施的視窗。
+/// 館上面那一條現在要說哪一件事。一次只說一件，照這個順序：
+///   1. 有店沒貨、手上又有貨可以補：補一下就好的事先說，補完這一條就換下一件，不會一直停在這裡。
+///      手上沒貨可補就不提，免得玩家什麼都做不了還一直被提醒。
+///   2. 下一樣（MuseumGoal.nextSide）：空地能蓋沒蓋的先，不然是設施和空地升級裡最便宜的。
+enum MuseumSideHint: Equatable {
+    /// 第幾館的店沒貨了，手上有貨可以補。
+    case restock(hall: Int, kind: MuseumLotKind)
+    /// 下一樣。isReady 是手上的門票和材料現在就夠（等著收的門票不算，要先收）。
+    case goal(MuseumSideGoal, isReady: Bool)
+    /// 設施和空地都做到底了。
+    case done
+
+    static func current(_ state: MuseumState) -> MuseumSideHint {
+        for hall in state.lots.indices {
+            guard let lot = state.lots[hall], lot.kind.isShop, lot.stock <= 0,
+                  MuseumRules.restockable(at: hall, state: state) > 0 else { continue }
+            return .restock(hall: hall, kind: lot.kind)
+        }
+        guard let goal = MuseumGoal.nextSide(state) else { return .done }
+        return .goal(goal, isReady: isReady(goal, state))
+    }
+
+    private static func isReady(_ goal: MuseumSideGoal, _ state: MuseumState) -> Bool {
+        switch goal {
+        case let .facility(next):
+            return MuseumRules.canUpgradeFacility(next.facility, state: state)
+        case let .lot(next):
+            return next.kind == nil
+                ? MuseumRules.canBuildLot(at: next.hall, state: state)
+                : MuseumRules.canUpgradeLot(at: next.hall, state: state)
+        }
+    }
+
+    /// 現在按進去就有事可以做，掛小紅點。
+    var isActionable: Bool {
+        switch self {
+        case .restock: true
+        case let .goal(_, isReady): isReady
+        case .done: false
+        }
+    }
+}
+
+/// 館上面第三排：下一樣（設施或空地）還差多少，按下去開設施的視窗，空地也從那裡進去。
 /// 修缸、開館是主線，寫在下面那張今天卡；這一條是旁邊的目標，兩邊不重複。
-/// 夠了就改寫「可以升了」，掛小紅點。都滿級了只剩「設施」兩個字，還是按得進去。
+/// 夠了就改寫「可以升了」「有空地可以蓋」，掛小紅點；有店沒貨又補得了，先說這個。
+/// 都做到底了只剩「設施」兩個字，還是按得進去。
 struct MuseumFacilityChip: View {
     let state: MuseumState
     let action: () -> Void
@@ -20,11 +64,9 @@ struct MuseumFacilityChip: View {
     }
 
     var body: some View {
-        let goal = MuseumGoal.nextFacility(state)
-        // 夠不夠只認手上的門票：等著收的要先收，按進去才真的升得了。
-        let isReady = goal.map { MuseumRules.canUpgradeFacility($0.facility, state: state) } ?? false
+        let hint = MuseumSideHint.current(state)
         Button(action: action) {
-            label(goal, isReady: isReady)
+            label(hint)
                 .padding(.horizontal, Gap.cardPad)
                 .frame(minHeight: Metric.touch)
                 .modifier(MuseumLifted(fill: Theme.card, shape: .capsule))
@@ -32,51 +74,87 @@ struct MuseumFacilityChip: View {
         }
         .buttonStyle(.press)
         .overlay(alignment: .topTrailing) {
-            if isReady { AchievementDot().allowsHitTesting(false) }
+            if hint.isActionable { AchievementDot().allowsHitTesting(false) }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityLabel(spoken(goal, isReady: isReady))
+        .accessibilityLabel(spoken(hint))
         .accessibilityIdentifier("museum-facility")
     }
 
     @ViewBuilder
-    private func label(_ goal: MuseumFacilityGoal?, isReady: Bool) -> some View {
-        if let goal, isReady {
-            HStack(spacing: Gap.item) {
-                icon("arrow.up.circle.fill")
-                title(Words.Costs.chipReady(goal.facility, level: goal.level))
-                Spacer(minLength: Gap.item)
-                chevron
+    private func label(_ hint: MuseumSideHint) -> some View {
+        switch hint {
+        case let .restock(_, kind):
+            ready("shippingbox.fill", Words.Lots.chipRestock(kind))
+        case let .goal(goal, isReady):
+            if isReady {
+                ready("arrow.up.circle.fill", readyTitle(goal))
+            } else {
+                progress(goal)
             }
-        } else if let goal {
-            // 放不下先拿掉進度條，再不行只留名字。
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Gap.item) {
-                    icon("wrench.and.screwdriver.fill")
-                    title(Words.Costs.chipNext(goal.facility, level: goal.level))
-                    bar(goal)
-                    figure(goal)
-                }
-                HStack(spacing: Gap.item) {
-                    icon("wrench.and.screwdriver.fill")
-                    title(Words.Costs.chipNext(goal.facility, level: goal.level))
-                    Spacer(minLength: Gap.item)
-                    figure(goal)
-                }
-                HStack(spacing: Gap.item) {
-                    icon("wrench.and.screwdriver.fill")
-                    title(Words.Costs.chipNext(goal.facility, level: goal.level))
-                    Spacer(minLength: Gap.item)
-                    chevron
-                }
-            }
-        } else {
+        case .done:
             HStack(spacing: Gap.item) {
                 icon("wrench.and.screwdriver.fill")
                 title(Words.Costs.title)
                 chevron
             }
+        }
+    }
+
+    private func ready(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: Gap.item) {
+            icon(symbol)
+            title(text)
+            Spacer(minLength: Gap.item)
+            chevron
+        }
+    }
+
+    /// 放不下先拿掉進度條，再不行只留名字。
+    private func progress(_ goal: MuseumSideGoal) -> some View {
+        let name = nextTitle(goal)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Gap.item) {
+                icon("wrench.and.screwdriver.fill")
+                title(name)
+                bar(goal)
+                figure(goal)
+            }
+            HStack(spacing: Gap.item) {
+                icon("wrench.and.screwdriver.fill")
+                title(name)
+                Spacer(minLength: Gap.item)
+                figure(goal)
+            }
+            HStack(spacing: Gap.item) {
+                icon("wrench.and.screwdriver.fill")
+                title(name)
+                Spacer(minLength: Gap.item)
+                chevron
+            }
+        }
+    }
+
+    /// 「下一樣：售票亭 2 級」「下一樣：珊瑚館的空地」「下一樣：紀念品店 2 級」
+    private func nextTitle(_ goal: MuseumSideGoal) -> String {
+        switch goal {
+        case let .facility(next):
+            return Words.Costs.chipNext(next.facility, level: next.level)
+        case let .lot(next):
+            guard let kind = next.kind else { return Words.Lots.chipNextBuild(next.hall) }
+            return Words.Lots.chipNextUpgrade(kind, level: next.level)
+        }
+    }
+
+    /// 「售票亭可以升 2 級了」「珊瑚館有空地可以蓋」「紀念品店可以升 2 級了」
+    private func readyTitle(_ goal: MuseumSideGoal) -> String {
+        switch goal {
+        case let .facility(next):
+            return Words.Costs.chipReady(next.facility, level: next.level)
+        case let .lot(next):
+            guard let kind = next.kind else { return Words.Lots.chipBuildReady(next.hall) }
+            return Words.Lots.chipUpgradeReady(kind, level: next.level)
         }
     }
 
@@ -103,7 +181,7 @@ struct MuseumFacilityChip: View {
     }
 
     /// 門票夠了、只差材料，就寫材料還差幾份。
-    private func figure(_ goal: MuseumFacilityGoal) -> some View {
+    private func figure(_ goal: MuseumSideGoal) -> some View {
         Text(
             goal.shortTickets == 0 && goal.shortMaterials > 0
                 ? Words.Costs.chipMaterials(goal.shortMaterials)
@@ -115,7 +193,7 @@ struct MuseumFacilityChip: View {
         .fixedSize()
     }
 
-    private func bar(_ goal: MuseumFacilityGoal) -> some View {
+    private func bar(_ goal: MuseumSideGoal) -> some View {
         let need = goal.price.tickets
         let part = need > 0 ? min(1, CGFloat(goal.tickets) / CGFloat(need)) : 1
         return Capsule()
@@ -134,12 +212,17 @@ struct MuseumFacilityChip: View {
             .accessibilityHidden(true)
     }
 
-    private func spoken(_ goal: MuseumFacilityGoal?, isReady: Bool) -> String {
-        guard let goal else { return Words.Costs.title }
-        if isReady { return Words.Costs.chipReady(goal.facility, level: goal.level) }
-        return Words.Costs.chipSpoken(
-            goal.facility, level: goal.level, now: goal.tickets, need: goal.price.tickets,
-            materials: goal.shortMaterials
-        )
+    private func spoken(_ hint: MuseumSideHint) -> String {
+        switch hint {
+        case let .restock(_, kind):
+            return Words.Lots.chipRestock(kind)
+        case let .goal(goal, isReady):
+            if isReady { return readyTitle(goal) }
+            return Words.Lots.chipSpoken(
+                nextTitle(goal), now: goal.tickets, need: goal.price.tickets, materials: goal.shortMaterials
+            )
+        case .done:
+            return Words.Costs.title
+        }
     }
 }

@@ -7,7 +7,8 @@ extension MuseumView {
     func facilitySheet(_ state: MuseumState) -> some View {
         MuseumFacilitySheet(
             state: state, guest: model.museumGuest, hasRecorded: hasRecorded(state), said: note?.text,
-            onUpgrade: upgradeFacility, onClose: { showsFacility = false }
+            onUpgrade: upgradeFacility, lotActions: { hall, close in lotActions(hall, close: close) },
+            onClose: { showsFacility = false }
         )
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

@@ -36,6 +36,42 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertGreaterThan(short.last ?? 0, 0, "貝殼不夠")
     }
 
+    /// 空地的畫面測試認的條件：紀念品店有 2 份貨、補得了也升得起，珊瑚館的空地蓋得起。
+    func testLotsHasAShopAndAnEmptyLot() throws {
+        let museum = try XCTUnwrap(make(.lots).state.museum)
+        let guest = MuseumIncome.guest(on: today, state: museum, days: days)
+        XCTAssertTrue(MuseumRules.lotsAreOpen(museum))
+        XCTAssertEqual(museum.lot(at: 0), MuseumLot(kind: .gift, level: 1, stock: 2))
+        XCTAssertNil(museum.lot(at: 1))
+        XCTAssertTrue(MuseumRules.canBuildLot(at: 1, state: museum), "珊瑚館的空地蓋得起")
+        XCTAssertEqual(MuseumRules.restockable(at: 0, state: museum), 4, "補得到滿")
+        XCTAssertTrue(MuseumRules.canUpgradeLot(at: 0, state: museum))
+        XCTAssertGreaterThan(MuseumIncome.bill(museum, guest: guest).shop, 0, "結算單要有店賣的")
+        XCTAssertGreaterThan(MuseumIncome.ticketsPerItem(at: 0, state: museum, guest: guest), 0)
+        guard case let .lot(goal)? = MuseumGoal.nextSide(museum) else { return XCTFail("下一樣要是空地") }
+        XCTAssertEqual(goal.hall, 1)
+        XCTAssertNil(goal.kind)
+
+        // 畫面測試的走法：蓋小吃部、補一份。
+        var next = museum
+        XCTAssertTrue(MuseumRules.buildLot(.snack, at: 1, state: &next))
+        XCTAssertEqual(next.tickets, museum.tickets - 200)
+        XCTAssertEqual(MuseumRules.restock(at: 1, state: &next), 1)
+        // 紀念品店補滿、升級之後還改得起。
+        XCTAssertEqual(MuseumRules.restock(at: 0, items: 4, state: &next), 4)
+        XCTAssertTrue(MuseumRules.upgradeLot(at: 0, state: &next))
+        XCTAssertTrue(MuseumRules.canChangeLot(to: .lounge, at: 0, state: next))
+    }
+
+    /// 休息區 2 級、小吃部沒貨，手上沒有貨可以補。
+    func testLotsOutHasNothingToRestock() throws {
+        let museum = try XCTUnwrap(make(.lotsOut).state.museum)
+        XCTAssertEqual(museum.lot(at: 0), MuseumLot(kind: .lounge, level: 2))
+        XCTAssertEqual(museum.lot(at: 1), MuseumLot(kind: .snack, level: 1))
+        XCTAssertEqual(MuseumRules.restockable(at: 1, state: museum), 0)
+        XCTAssertGreaterThan(MuseumRules.restockRoom(at: 1, state: museum), 0)
+    }
+
     func testVeteranIsAnOldSaveWithTheSameMuseum() throws {
         let old = try XCTUnwrap(make(.veteran).state.museum)
         let mid = try XCTUnwrap(make(.mid).state.museum)

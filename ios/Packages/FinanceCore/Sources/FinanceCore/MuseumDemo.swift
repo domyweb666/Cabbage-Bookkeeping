@@ -17,6 +17,11 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     /// 接手水族館之前就在玩的人：館跟 mid 一樣，但存檔是舊的，開館布置一樣都還沒裝。
     /// 打開 app 會補上接手日，看到的是舊玩家的說明，不是開場的卡。
     case veteran
+    /// 空地的畫面測試用：館跟 mid 一樣，另外淺海館蓋了紀念品店（1 級，店裡 2 份貨），珊瑚館的空地還沒蓋、蓋得起。
+    /// 手上有貝殼和自選材料，補得了貨，也升得起。
+    case lots
+    /// 空地的畫面測試用：館跟 mid 一樣，淺海館是休息區（2 級），珊瑚館是小吃部（1 級）沒貨，手上沒有海藻也沒有自選材料。
+    case lotsOut
 
     /// 沒指定今天時用這一天（週三，這一週還沒對帳）。
     public static let today = "2026-12-23"
@@ -25,10 +30,13 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     private var length: Int {
         switch self {
         case .start: return 1
-        case .mid, .upgrade, .veteran: return 33
+        case .mid, .upgrade, .veteran, .lots, .lotsOut: return 33
         case .rich: return 60
         }
     }
+
+    /// 館照 mid 的樣子玩出來、擺出來的幾種。
+    private var isMid: Bool { self == .mid || self == .veteran || self == .lots || self == .lotsOut }
 
     /// 從第幾天起只存門票，留著開下一館。
     private var savesFrom: Int { self == .rich ? 34 : 999 }
@@ -106,7 +114,7 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
             MuseumIncome.settle(&museum, today: day, days: days, params: Self.history)
             MuseumIncome.collect(&museum)
             // 上個月過完了，1 號月結。rich 留著沒結，看得到月結的入口。
-            if self == .mid || self == .veteran, Days.number(of: day) == 1 {
+            if isMid, Days.number(of: day) == 1 {
                 MuseumRules.creditMonthClose(&museum, month: lastMonth, on: day)
             }
             guard isRecorded(number) else { continue }
@@ -121,10 +129,12 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
             Self.pickStar(&museum, day: day, days: days)
         }
         MuseumIncome.settle(&museum, today: today, days: days, params: Self.history)
-        if self == .mid || self == .veteran {
+        if isMid {
             Self.ensure(&museum, tanks: 8, paid: 4)
             Self.arrange(&museum)
         }
+        if self == .lots { Self.stock(&museum) }
+        if self == .lotsOut { Self.sellOut(&museum) }
         if self == .veteran {
             museum.takeoverOn = nil
             museum.paid = 0
@@ -272,6 +282,26 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         state.free = 0
         // 裝了四樣以後手上常常剩 0 張。留 60 張：看得到「可以修了」，修一缸（珊瑚館 50 張）之後又不夠。
         state.tickets = max(state.tickets, 60)
+    }
+
+    /// 空地的示範：淺海館蓋了紀念品店、店裡 2 份貨，珊瑚館的空地留著。直接擺上去，沒有從門票和材料扣。
+    /// 門票和材料補到珊瑚館的空地蓋得起（4 份、200 張）、紀念品店也升得起，貝殼和自選材料都有，補貨兩種都看得到。
+    private static func stock(_ state: inout MuseumState) {
+        guard state.lots.indices.contains(1) else { return }
+        state.lots[0] = MuseumLot(kind: .gift, level: 1, stock: 2)
+        state.lots[1] = nil
+        state.mats = MuseumMats(food: 6, ride: 3, fun: 1, shop: 5)
+        state.free = 2
+        state.tickets = max(state.tickets, 600)
+    }
+
+    /// 空地的示範：淺海館是休息區 2 級，珊瑚館是小吃部沒貨。手上沒有海藻、沒有自選材料，看得到「記吃喝的帳會拿到」。
+    private static func sellOut(_ state: inout MuseumState) {
+        guard state.lots.indices.contains(1) else { return }
+        state.lots[0] = MuseumLot(kind: .lounge, level: 2)
+        state.lots[1] = MuseumLot(kind: .snack, level: 1)
+        state.mats = MuseumMats(food: 0, ride: 3, fun: 1, shop: 0)
+        state.free = 0
     }
 
     /// 第 60 天的樣子：珊瑚館第二缸最大，放了沉船和兩個造景，也是招牌；另外幾缸各放一個。

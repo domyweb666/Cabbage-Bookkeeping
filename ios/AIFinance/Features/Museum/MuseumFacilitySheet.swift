@@ -1,14 +1,16 @@
 import FinanceCore
 import SwiftUI
 
-// 設施：館上面那一條按下去的視窗。上面一張今天的門票怎麼算（有開銷之後才有），下面一張售票亭和過濾機房。
-// 規則在 FinanceCore 的 MuseumCosts、MuseumFacility，這裡只畫。
+// 設施：館上面那一條按下去的視窗。上面一張今天的門票怎麼算（有開銷之後才有），中間一張各館的空地，下面一張售票亭和過濾機房。
+// 規則在 FinanceCore 的 MuseumCosts、MuseumFacility、MuseumLots，這裡只畫。空地自己的視窗在 MuseumLotSheet.swift。
 
-/// 今天的門票：賣幾張、扣飼料、扣水電、實收幾張。照現在的樣子算，跟換日用的是同一份。
+/// 今天的門票：賣幾張、店裡賣幾張、扣飼料、扣水電、實收幾張。照現在的樣子算，跟換日用的是同一份。
 struct MuseumBillCard: View {
     let bill: FinanceCore.MuseumBill
     /// 今天記過了（或按過「今天沒花錢」），館有開。
     let hasRecorded: Bool
+    /// 空地上蓋了東西才多「店裡賣的」那一行。幾間店合成一行，五間館也不會長到要捲。
+    var showsShop = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.group) {
@@ -20,8 +22,12 @@ struct MuseumBillCard: View {
                 note(hasRecorded ? Words.Costs.billOpen : Words.Costs.billClosed)
             }
             VStack(spacing: 0) {
-                row(Words.Costs.sold, bill.gross, id: "museum-bill-sold")
+                row(Words.Costs.sold, showsShop ? bill.tickets : bill.gross, id: "museum-bill-sold")
                 RowDivider()
+                if showsShop {
+                    row(Words.Lots.billShop, bill.shop, id: "museum-bill-shop")
+                    RowDivider()
+                }
                 row(Words.Costs.feed, bill.feed, isCost: true, id: "museum-bill-feed")
                 RowDivider()
                 row(Words.Costs.power, bill.power, isCost: true, id: "museum-bill-power")
@@ -193,16 +199,51 @@ struct MuseumFacilityCard: View {
     }
 }
 
+/// 各館的空地：一間館一列，寫蓋了什麼、有沒有貨，點了開那塊空地的視窗。不靠立體畫面也到得了。
+struct MuseumLotsCard: View {
+    let state: MuseumState
+    let onOpen: (Int) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Gap.item) {
+            Text(Words.Lots.cardTitle)
+                .font(Typo.title3.font)
+                .foregroundStyle(Theme.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            Text(Words.Lots.cardNote)
+                .font(Typo.subheadline.font)
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                ForEach(state.lots.indices, id: \.self) { hall in
+                    if hall > 0 { RowDivider() }
+                    MuseumLotRow(state: state, hall: hall) { onOpen(hall) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("museum-lots")
+    }
+}
+
 // MARK: - 視窗
 
 /// 按館上面那一條開的視窗。said 是剛升級完那一句：館上面那一句被視窗蓋住，所以這裡自己再寫一次。
+/// 點空地那一列，在這個視窗上面再開空地的視窗；關掉回到這裡。
 struct MuseumFacilitySheet: View {
     let state: MuseumState
     let guest: MuseumGuest
     let hasRecorded: Bool
     let said: String?
     let onUpgrade: (MuseumFacility) -> Void
+    /// 第幾館的空地要做的事，第二個是關掉空地視窗。
+    let lotActions: (Int, @escaping () -> Void) -> MuseumLotActions
     let onClose: () -> Void
+
+    @State private var lotHall = 0
+    @State private var showsLot = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -211,7 +252,15 @@ struct MuseumFacilitySheet: View {
                 VStack(spacing: Gap.section) {
                     // 還沒有開銷的人不用看一排 0。
                     if MuseumCosts.isCharging(state) {
-                        MuseumBillCard(bill: MuseumIncome.bill(state, guest: guest), hasRecorded: hasRecorded)
+                        MuseumBillCard(
+                            bill: MuseumIncome.bill(state, guest: guest), hasRecorded: hasRecorded,
+                            showsShop: state.lots.contains(where: { $0 != nil })
+                        )
+                    }
+                    MuseumLotsCard(state: state) { hall in
+                        Haptics.selected()
+                        lotHall = hall
+                        showsLot = true
                     }
                     MuseumFacilityCard(state: state, onUpgrade: onUpgrade)
                 }
@@ -223,10 +272,20 @@ struct MuseumFacilitySheet: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) { saidView }
+        .sheet(isPresented: $showsLot) {
+            MuseumLotSheet(
+                state: state, hall: lotHall, guest: guest, hasRecorded: hasRecorded, said: said,
+                actions: lotActions(lotHall) { showsLot = false }
+            )
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Theme.background)
+        }
     }
 
     @ViewBuilder private var saidView: some View {
-        if let said {
+        // 空地的視窗開著時由它自己寫，這裡不重複。
+        if let said, !showsLot {
             Text(said)
                 .font(Typo.subheadline.font.monospacedDigit())
                 .foregroundStyle(Theme.background)
