@@ -197,10 +197,13 @@ struct MuseumTodayCard: View {
     /// 明天收得到幾張，是扣掉飼料、水電和薪水的實收。breaksDown：有扣到開銷就多一句賣幾張、各扣幾張。
     /// 還沒有開銷的人，這一句跟以前一樣。
     private func tomorrow(_ page: MuseumTodayFacts, collected: Int, breaksDown: Bool = false) -> String {
-        let bill = MuseumIncome.bill(page.state, guest: page.guest)
+        // 照日期算：今天是特展日的話，多賣的也算進去。
+        let bill = MuseumIncome.bill(page.state, on: page.today, days: model.days)
         let first = Words.MuseumHall.tomorrow(collected: collected, hasRecorded: true, tickets: bill.net)
         guard breaksDown, bill.costs > 0 else { return first }
-        return first + Words.Costs.breakdown(sold: bill.gross, feed: bill.feed, power: bill.power, salary: bill.salary)
+        return first + Words.Costs.breakdown(
+            sold: bill.gross, feed: bill.feed, power: bill.power, salary: bill.salary, show: bill.takings.show
+        )
     }
 
     @ViewBuilder

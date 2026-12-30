@@ -129,6 +129,48 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertGreaterThan(next.shop, 0)
     }
 
+    /// 後面四樣設施的畫面測試認的條件：開到第 5 館、四樣都有等級、繁殖室滿了、今天開館是特展日、導覽板有多賣。
+    func testLateDemoHasFacilitiesBabiesAndShowDay() throws {
+        var museum = try XCTUnwrap(make(.late).state.museum)
+        XCTAssertEqual(museum.halls, 5)
+        XCTAssertEqual(museum.sites.count, 30)
+        for facility in MuseumFacility.allCases {
+            XCTAssertGreaterThan(museum.level(of: facility), 0, facility.rawValue)
+        }
+        XCTAssertEqual(museum.babies.count, 3)
+        XCTAssertEqual(MuseumRules.nurseryRoom(museum), 0)
+        XCTAssertEqual(MuseumRules.daysToBaby(museum), 0, "滿了，在等位子")
+        XCTAssertTrue(MuseumIncome.isShowDay(today, state: museum, days: days), "這一週還沒辦過特展")
+        let bill = MuseumIncome.bill(museum, on: today, days: days)
+        XCTAssertGreaterThan(bill.takings.show, 0, "特展多賣的")
+        XCTAssertGreaterThan(bill.takings.board, 0, "導覽板多賣的")
+        XCTAssertGreaterThan(bill.shop, 0)
+        XCTAssertEqual(bill.net, bill.tickets + bill.shop - bill.feed - bill.power - bill.salary)
+        XCTAssertTrue(MuseumRules.canUpgradeFacility(.pantry, state: museum), "飼料間升得起")
+
+        // 畫面測試的走法：第一隻放進淺海館第一個放得下的缸，第二隻收起來。
+        let site = try XCTUnwrap(museum.sites.indices.first { index in
+            museum.tank(at: index).map { MuseumRules.room(in: $0) >= 1 } ?? false
+        })
+        XCTAssertTrue(MuseumRules.placeBaby(at: 0, to: site, state: &museum))
+        XCTAssertTrue(MuseumRules.storeBaby(at: 0, state: &museum))
+        XCTAssertEqual(museum.babies.count, 1)
+
+        let quiet = try XCTUnwrap(make(.lateQuiet).state.museum)
+        XCTAssertFalse(MuseumIncome.isShowDay(today, state: quiet, days: days), "這一週辦過了")
+        XCTAssertTrue(quiet.babies.isEmpty)
+        XCTAssertEqual(MuseumRules.daysToBaby(quiet), 4)
+    }
+
+    /// 只開淺海館：有開銷、有那一條，還不能請人。
+    func testOneHallDemoCannotHireYet() throws {
+        let museum = try XCTUnwrap(make(.oneHall).state.museum)
+        XCTAssertEqual(museum.halls, 1)
+        XCTAssertGreaterThanOrEqual(museum.tankCount, 3)
+        XCTAssertTrue(MuseumCosts.isCharging(museum))
+        XCTAssertFalse(MuseumRules.staffIsOpen(museum))
+    }
+
     func testVeteranIsAnOldSaveWithTheSameMuseum() throws {
         let old = try XCTUnwrap(make(.veteran).state.museum)
         let mid = try XCTUnwrap(make(.mid).state.museum)

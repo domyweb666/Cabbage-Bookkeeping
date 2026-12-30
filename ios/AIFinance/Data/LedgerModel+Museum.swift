@@ -15,12 +15,14 @@ enum MuseumNoSpend {
     case done
 }
 
-/// 換日的時候員工幫忙做了什麼：售票員代收幾張門票、採購員補了幾份貨。兩個都是 0 就不會有這一份。
+/// 換日的時候員工幫忙做了什麼：售票員代收幾張門票、採購員補了幾份貨；繁殖室生了小魚也記在這裡。都沒有就不會有這一份。
 /// day 是換日之後的那一天（今天），隔天就不再提。
 struct MuseumStaffReport: Equatable {
     let day: String
     let collected: Int
     let restocked: Int
+    /// 繁殖室那天生的小魚（MuseumFish.id），沒生是 nil。
+    var born: String?
 }
 
 /// 算過的「今天自己記了幾筆」。共用帳本誰記的變了就不能再用。
@@ -74,8 +76,10 @@ extension LedgerModel {
         guard saved else { return [] }
         if let bill {
             let restocked = bill.restocked.reduce(0, +)
-            if bill.collected > 0 || restocked > 0 {
-                museumStaffReport = MuseumStaffReport(day: day, collected: bill.collected, restocked: restocked)
+            if bill.collected > 0 || restocked > 0 || bill.born != nil {
+                museumStaffReport = MuseumStaffReport(
+                    day: day, collected: bill.collected, restocked: restocked, born: bill.born
+                )
             }
         }
         // 玩過舊水族館的人，換過來要看一次改版說明。沒換成的下次再說。

@@ -1,12 +1,12 @@
 import FinanceCore
 import SwiftUI
 
-// 設施：館上面那一條按下去的視窗。上面一張今天的門票怎麼算（有開銷之後才有），再來各館的空地、員工，最下面一張售票亭和過濾機房。
-// 規則在 FinanceCore 的 MuseumCosts、MuseumFacility、MuseumLots、MuseumStaff，這裡只畫。
-// 空地自己的視窗在 MuseumLotSheet.swift，員工那一區和視窗在 MuseumStaffSheet.swift。
+// 設施：整個設施的視窗。上面一張今天的門票怎麼算（有開銷之後才有），再來各館的空地、員工，最下面全館的設施一樣一列。
+// 規則在 FinanceCore 的 MuseumCosts、MuseumFacility、MuseumLots、MuseumStaff、MuseumLate，這裡只畫。
+// 空地的視窗在 MuseumLotSheet.swift，員工在 MuseumStaffSheet.swift，一樣設施的視窗在 MuseumFacilityDetail.swift。
 
 /// 今天的門票：賣幾張、店裡賣幾張、扣飼料、扣水電、扣薪水、實收幾張。照現在的樣子算，跟換日用的是同一份。
-/// 售票員、導覽員多賣的算在「門票」那一行裡，不另外列。
+/// 售票員、導覽員、導覽板多賣的算在「門票」那一行裡（導覽板的在下面註一句）；特展多賣的另外一行。
 struct MuseumBillCard: View {
     let bill: FinanceCore.MuseumBill
     /// 今天記過了（或按過「今天沒花錢」），館有開。
@@ -26,8 +26,13 @@ struct MuseumBillCard: View {
                 note(hasRecorded ? Words.Costs.billOpen : Words.Costs.billClosed)
             }
             VStack(spacing: 0) {
-                row(Words.Costs.sold, showsShop ? bill.tickets : bill.gross, id: "museum-bill-sold")
+                // 特展多賣的另外一行，門票那一行就不含它；幾行加起來還是實收。
+                row(Words.Costs.sold, (showsShop ? bill.tickets : bill.gross) - bill.takings.show, id: "museum-bill-sold")
                 RowDivider()
+                if bill.takings.show > 0 {
+                    row(Words.Late.billShow, bill.takings.show, id: "museum-bill-show")
+                    RowDivider()
+                }
                 if showsShop {
                     row(Words.Lots.billShop, bill.shop, id: "museum-bill-shop")
                     RowDivider()
@@ -41,6 +46,10 @@ struct MuseumBillCard: View {
                     RowDivider()
                 }
                 row(Words.Costs.net, bill.net, isTotal: true, id: "museum-bill-net")
+            }
+            if bill.takings.board > 0 {
+                note(Words.Late.billBoard(bill.takings.board))
+                    .accessibilityIdentifier("museum-bill-board")
             }
             note(bill.waived > 0 ? Words.Costs.waived : Words.Costs.billNote)
         }
@@ -76,135 +85,32 @@ struct MuseumBillCard: View {
     }
 }
 
-/// 售票亭、過濾機房：現在幾級、這一級和下一級的效果、要多少、升級。不夠時按鈕寫還差多少，不能按。
-struct MuseumFacilityCard: View {
+/// 全館的設施：六樣一樣一列（圖示、名字、幾級或還不能蓋的原因、一句效果、買得起時的小標），點了開那一樣的視窗。
+struct MuseumFacilityListCard: View {
     let state: MuseumState
-    let onUpgrade: (MuseumFacility) -> Void
+    let onOpen: (MuseumFacility) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // 飼料間、導覽板、繁殖室、表演池的規則寫好了，畫面還沒接，這裡先只列原本兩樣。
-            ForEach(Array([MuseumFacility.booth, .filter].enumerated()), id: \.element) { index, facility in
-                if index > 0 { RowDivider() }
-                row(facility)
-                    .padding(.top, index > 0 ? Gap.group : 0)
-                    .padding(.bottom, Gap.group)
-            }
-            Text(Words.Costs.materialsNote)
-                .font(Typo.footnote.font)
+        VStack(alignment: .leading, spacing: Gap.item) {
+            Text(Words.Late.cardTitle)
+                .font(Typo.title3.font)
+                .foregroundStyle(Theme.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            Text(Words.Late.cardNote)
+                .font(Typo.subheadline.font)
                 .foregroundStyle(Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-
-    private func row(_ facility: MuseumFacility) -> some View {
-        let level = state.level(of: facility)
-        let percent = MuseumRules.facilityPercent(facility, state: state)
-        return VStack(alignment: .leading, spacing: Gap.item) {
-            head(facility, level: level)
-            if level > 0 {
-                line(Words.Costs.now(facility, percent: percent))
-                    .accessibilityIdentifier("museum-facility-\(facility.rawValue)-now")
-            }
-            if let price = MuseumRules.facilityPrice(facility, state: state) {
-                if facility == .filter, MuseumCosts.power(state, filterLevel: 0) == 0 {
-                    note(Words.Costs.filterIdle)
-                        .accessibilityIdentifier("museum-facility-\(facility.rawValue)-idle")
-                } else {
-                    nextUp(facility, level: level + 1, price: price)
+            VStack(spacing: 0) {
+                ForEach(Array(MuseumFacility.allCases.enumerated()), id: \.element) { index, facility in
+                    if index > 0 { RowDivider() }
+                    MuseumFacilityRow(state: state, facility: facility) { onOpen(facility) }
                 }
             }
         }
-    }
-
-    /// 名字和幾級。字放大到一排放不下就上下排。
-    private func head(_ facility: MuseumFacility, level: Int) -> some View {
-        let isTop = MuseumRules.facilityPrice(facility, state: state) == nil
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: Gap.item) {
-                name(facility)
-                Spacer(minLength: Gap.item)
-                tag(facility, level: level, isTop: isTop)
-            }
-            VStack(alignment: .leading, spacing: Gap.tight) {
-                name(facility)
-                tag(facility, level: level, isTop: isTop)
-            }
-        }
-    }
-
-    private func name(_ facility: MuseumFacility) -> some View {
-        Text(Words.Costs.facility(facility))
-            .font(Typo.title3.font)
-            .foregroundStyle(Theme.primaryText)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private func tag(_ facility: MuseumFacility, level: Int, isTop: Bool) -> some View {
-        MuseumTag(
-            isTop ? Words.Costs.top : level > 0 ? Words.Costs.level(level) : Words.Costs.notYet,
-            isTop ? .good : .plain
-        )
-            .accessibilityIdentifier("museum-facility-\(facility.rawValue)-level")
-    }
-
-    /// 下一級換到什麼、要多少、按鈕。
-    private func nextUp(_ facility: MuseumFacility, level: Int, price: MuseumPrice) -> some View {
-        let canUpgrade = MuseumRules.canUpgradeFacility(facility, state: state)
-        let shortTickets = max(0, price.tickets - state.tickets)
-        let shortMaterials = MuseumRules.payment(price.materials, of: nil, from: state).short
-        return VStack(alignment: .leading, spacing: Gap.item) {
-            line(Words.Costs.next(facility, level: level, percent: MuseumParams.standard.percent(of: facility, level: level)))
-            if facility == .filter {
-                line(
-                    Words.Costs.powerChange(
-                        now: MuseumCosts.power(state), after: MuseumCosts.power(state, filterLevel: level)
-                    )
-                )
-                .accessibilityIdentifier("museum-facility-filter-power")
-            }
-            note(Words.Costs.price(price))
-            Button {
-                onUpgrade(facility)
-            } label: {
-                MuseumSoftLabel(
-                    title: canUpgrade
-                        ? Words.Costs.upgrade(level)
-                        : Words.Costs.short(materials: shortMaterials, tickets: shortTickets),
-                    fills: true
-                )
-            }
-            .buttonStyle(.press)
-            .disabled(!canUpgrade)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .padding(.top, Gap.tight)
-            .accessibilityLabel(
-                canUpgrade
-                    ? Words.Costs.upgradeSpoken(facility, level: level, price: price)
-                    : Words.Costs.short(materials: shortMaterials, tickets: shortTickets)
-            )
-            .accessibilityIdentifier("museum-facility-\(facility.rawValue)-go")
-            // 只認手上的門票，等著收的要先收。
-            if shortTickets > 0, state.due > 0 {
-                note(Words.Takeover.collectFirst(state.due))
-            }
-        }
-    }
-
-    private func line(_ text: String) -> some View {
-        Text(text)
-            .font(Typo.body.font.monospacedDigit())
-            .foregroundStyle(Theme.primaryText)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(Typo.subheadline.font.monospacedDigit())
-            .foregroundStyle(Theme.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("museum-facilities")
     }
 }
 
@@ -239,51 +145,49 @@ struct MuseumLotsCard: View {
 
 // MARK: - 視窗
 
-/// 按館上面那一條開的視窗。said 是剛升級完那一句：館上面那一句被視窗蓋住，所以這裡自己再寫一次。
-/// 點空地那一列，在這個視窗上面再開空地的視窗；關掉回到這裡。
+/// 設施視窗要的幾樣今天的事，MuseumView 算好一起給。
+struct MuseumFacilityToday {
+    /// 今天的結算單，照日期算（特展日也算進去）。
+    let bill: FinanceCore.MuseumBill
+    let show: MuseumShowStatus
+    /// 今天記過了（或按過「今天沒花錢」），館有開。
+    let hasRecorded: Bool
+}
+
+/// 整個設施的視窗：今天的門票、空地、員工、全館的設施。said 是剛做完那一句：館上面那一句被視窗蓋住，所以這裡自己再寫一次。
+/// 點哪一列，就在這個視窗上面再開那一樣的視窗；關掉回到這裡。
 struct MuseumFacilitySheet: View {
     let state: MuseumState
     let guest: MuseumGuest
-    let hasRecorded: Bool
+    let today: MuseumFacilityToday
     let said: String?
     /// 換日後員工做了什麼那一句，今天才有。
     var staffReport: String?
-    /// 一打開就捲到員工那一區（館上面那一條說的是員工的事）。
-    var startsAtStaff = false
-    let onUpgrade: (MuseumFacility) -> Void
+    /// 員工那一區排最上面（從「看員工」進來的時候）。
+    var staffFirst = false
     /// 第幾館的空地要做的事，第二個是關掉空地視窗。
     let lotActions: (Int, @escaping () -> Void) -> MuseumLotActions
     /// 哪一位員工要做的事，第二個是關掉員工視窗。
     let staffActions: (MuseumStaffKind, @escaping () -> Void) -> MuseumStaffActions
+    /// 哪一樣設施要做的事，第二個是關掉設施視窗。
+    let facilityActions: (MuseumFacility, @escaping () -> Void) -> MuseumFacilityActions
     let onClose: () -> Void
 
     @State private var lot: MuseumLotPick?
     @State private var staff: MuseumStaffPick?
-
-    private static let staffAnchor = "museum-staff-anchor"
+    @State private var facility: MuseumFacilityPick?
 
     var body: some View {
         VStack(spacing: 0) {
             MuseumSheetHead(title: Words.Costs.title, closeID: "museum-facility-close", onClose: onClose)
-            ScrollViewReader { proxy in
-                ScrollView { cards }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .task {
-                        guard startsAtStaff else { return }
-                        // 視窗還在往上升的時候捲不一定捲得動（第一輪只捲一次，停在最上面），所以隔一下再捲，一共三次。
-                        for _ in 0..<3 {
-                            proxy.scrollTo(Self.staffAnchor, anchor: .top)
-                            try? await Task.sleep(for: Motion.hallIntroPoll)
-                            if Task.isCancelled { return }
-                        }
-                    }
-            }
+            ScrollView { cards }
+                .scrollBounceBehavior(.basedOnSize)
         }
         .background(Theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) { saidView }
         .sheet(item: $lot) { pick in
             MuseumLotSheet(
-                state: state, hall: pick.hall, guest: guest, hasRecorded: hasRecorded, said: said,
+                state: state, hall: pick.hall, guest: guest, hasRecorded: today.hasRecorded, said: said,
                 actions: lotActions(pick.hall) { lot = nil }
             )
             .presentationDetents([.large])
@@ -296,14 +200,24 @@ struct MuseumFacilitySheet: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.background)
         }
+        .sheet(item: $facility) { pick in
+            MuseumFacilityDetailSheet(
+                state: state, facility: pick.facility, bill: today.bill, show: today.show, said: said,
+                actions: facilityActions(pick.facility) { facility = nil }
+            )
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Theme.background)
+        }
     }
 
     private var cards: some View {
         VStack(spacing: Gap.section) {
+            if staffFirst { staffCard }
             // 還沒有開銷的人不用看一排 0。
             if MuseumCosts.isCharging(state) {
                 MuseumBillCard(
-                    bill: MuseumIncome.bill(state, guest: guest), hasRecorded: hasRecorded,
+                    bill: today.bill, hasRecorded: today.hasRecorded,
                     showsShop: state.lots.contains(where: { $0 != nil }),
                     showsSalary: MuseumCosts.salary(state) > 0
                 )
@@ -312,21 +226,27 @@ struct MuseumFacilitySheet: View {
                 Haptics.selected()
                 lot = MuseumLotPick(hall: hall)
             }
-            MuseumStaffCard(state: state, report: staffReport) { kind in
+            if !staffFirst { staffCard }
+            MuseumFacilityListCard(state: state) { which in
                 Haptics.selected()
-                staff = MuseumStaffPick(kind: kind)
+                facility = MuseumFacilityPick(facility: which)
             }
-            .id(Self.staffAnchor)
-            MuseumFacilityCard(state: state, onUpgrade: onUpgrade)
         }
         .padding(.horizontal, Gap.screenMargin)
         .padding(.top, Gap.item)
         .padding(.bottom, Gap.section)
     }
 
+    private var staffCard: some View {
+        MuseumStaffCard(state: state, report: staffReport) { kind in
+            Haptics.selected()
+            staff = MuseumStaffPick(kind: kind)
+        }
+    }
+
     @ViewBuilder private var saidView: some View {
-        // 空地、員工的視窗開著時由它自己寫，這裡不重複。
-        if let said, lot == nil, staff == nil {
+        // 空地、員工、設施的視窗開著時由它自己寫，這裡不重複。
+        if let said, lot == nil, staff == nil, facility == nil {
             Text(said)
                 .font(Typo.subheadline.font.monospacedDigit())
                 .foregroundStyle(Theme.background)

@@ -29,6 +29,13 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     /// 淺海館的紀念品店沒貨、手上有貝殼，珊瑚館的小吃部有貨。昨天記過帳、還沒換日：
     /// 打開 app 才換日，看得到售票員代收、採購員補貨那一句。
     case staffOn
+    /// 後面四樣設施的畫面測試用：館照 mid 玩出來，再直接開到第 5 館。飼料間 1 級、導覽板 2 級、繁殖室 2 級、表演池 1 級，
+    /// 繁殖室有 3 隻小魚在等（滿了），這一週還沒辦過特展，今天開館就是特展日。門票和材料夠再升飼料間。
+    case late
+    /// 跟 late 一樣，但這一週的特展辦過了，繁殖室 1 級、沒有小魚在等，再開館 4 天才生。
+    case lateQuiet
+    /// 只開了淺海館、修好 3 個缸：有開銷、有那一條，可是還不能請人，看得到員工那一區的那一句。
+    case oneHall
 
     /// 沒指定今天時用這一天（週三，這一週還沒對帳）。
     public static let today = "2026-12-23"
@@ -37,14 +44,18 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     private var length: Int {
         switch self {
         case .start: return 1
-        case .mid, .upgrade, .veteran, .lots, .lotsOut, .staff, .staffOn: return 33
+        case .mid, .upgrade, .veteran, .lots, .lotsOut, .staff, .staffOn, .late, .lateQuiet: return 33
+        case .oneHall: return 8
         case .rich: return 60
         }
     }
 
     /// 館照 mid 的樣子玩出來、擺出來的幾種。
     private var isMid: Bool {
-        self == .mid || self == .veteran || self == .lots || self == .lotsOut || self == .staff || self == .staffOn
+        switch self {
+        case .mid, .veteran, .lots, .lotsOut, .staff, .staffOn, .late, .lateQuiet: return true
+        case .start, .rich, .upgrade, .oneHall: return false
+        }
     }
 
     /// 從第幾天起只存門票，留著開下一館。
@@ -134,7 +145,11 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
                 checks.append(Self.check(on: day, transactions: transactions, days: days))
                 MuseumRules.creditReconcile(&museum, day: day, days: days)
             }
-            Self.play(&museum, number: number, saves: number >= savesFrom, holds: number > length - 3)
+            // oneHall 不自己修缸、不開館，最後直接擺三缸，才一定停在一間館。
+            Self.play(
+                &museum, number: number, saves: number >= savesFrom,
+                holds: self == .oneHall || number > length - 3
+            )
             Self.pickStar(&museum, day: day, days: days)
         }
         // staffOn 留著昨天不換日，打開 app 才換，售票員和採購員那時候才上工。
@@ -147,6 +162,8 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         if self == .lotsOut { Self.sellOut(&museum) }
         if self == .staff { Self.staffReady(&museum) }
         if self == .staffOn { Self.staffWorking(&museum) }
+        if self == .late || self == .lateQuiet { Self.lateFacilities(&museum, isQuiet: self == .lateQuiet) }
+        if self == .oneHall { Self.firstHallOnly(&museum) }
         if self == .veteran {
             museum.takeoverOn = nil
             museum.paid = 0
@@ -342,6 +359,54 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         state.mats = MuseumMats(food: 2, ride: 3, fun: 1, shop: 5)
         state.free = 0
         state.tickets = max(state.tickets, 800)
+    }
+
+    /// 後面四樣設施的示範：直接開到第 5 館，後面三館各擺兩缸，四樣設施各有等級。沒有從門票和材料扣。
+    /// 招牌換成有沉船的那一缸（今天的客人想看），再請一位導覽員，導覽板才有東西可以多賣。
+    /// isQuiet：這一週的特展辦過了（照玩出來的紀錄），繁殖室沒有小魚在等。不然把紀錄清掉，今天開館就是特展日。
+    private static func lateFacilities(_ state: inout MuseumState, isQuiet: Bool) {
+        let size = MuseumParams.standard.sitesPerHall
+        let small: [MuseumKind: [String]] = [
+            .food: ["D01", "D02"], .ride: ["D10", "D05"], .fun: ["V02", "D03"], .shop: ["F03", "F02"],
+        ]
+        state.halls = 5
+        state.sites += Array(repeating: nil, count: max(0, 5 * size - state.sites.count))
+        for hall in 2..<5 {
+            for order in 0..<2 {
+                let kind = MuseumKind.allCases[(hall + order) % 4]
+                state.sites[hall * size + order] = MuseumTank(kind: kind, hall: hall, fish: small[kind] ?? [])
+            }
+        }
+        MuseumRules.setStar(7, state: &state)
+        state.lots[0] = MuseumLot(kind: .gift, level: 2, stock: 3)
+        state.lots[1] = MuseumLot(kind: .lounge, level: 1)
+        state.boothLevel = 2
+        state.filterLevel = 1
+        state.pantryLevel = 1
+        state.boardLevel = 2
+        state.nurseryLevel = isQuiet ? 1 : 2
+        state.poolLevel = 1
+        state.staff[.guide] = MuseumStaff(level: 1, isHired: true)
+        state.babies = isQuiet ? [] : ["D01", "D10", "V02"]
+        state.bornCount = isQuiet ? 0 : 3
+        state.breedDays = isQuiet ? 1 : MuseumParams.standard.nurseryDays(level: 2)
+        if !isQuiet { state.showWeek = nil }
+        state.mats = MuseumMats(food: 6, ride: 6, fun: 6, shop: 6)
+        state.free = 4
+        state.tickets = max(state.tickets, 6000)
+    }
+
+    /// 只有淺海館的示範：前三個缸位都有缸、有魚，開始有開銷；還沒開第二間館，不能請人。
+    private static func firstHallOnly(_ state: inout MuseumState) {
+        let small: [MuseumKind: [String]] = [.food: ["D01", "D02"], .ride: ["D10", "D05"], .fun: ["V02", "D03"]]
+        for site in 0..<min(3, state.sites.count) {
+            if state.sites[site] == nil {
+                state.sites[site] = MuseumTank(kind: MuseumKind.allCases[site % 3], hall: 0)
+            }
+            guard let tank = state.sites[site], tank.fish.isEmpty else { continue }
+            state.sites[site]?.fish = small[tank.kind] ?? ["D01"]
+        }
+        state.tickets = max(state.tickets, 60)
     }
 
     /// 第 60 天的樣子：珊瑚館第二缸最大，放了沉船和兩個造景，也是招牌；另外幾缸各放一個。

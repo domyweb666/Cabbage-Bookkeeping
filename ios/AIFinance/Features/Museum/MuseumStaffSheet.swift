@@ -50,6 +50,15 @@ enum MuseumStaffFacts {
         guard let report, report.day == today else { return nil }
         return Words.Staff.report(collected: report.collected, restocked: report.restocked)
     }
+
+    /// 換日後館上面說的那一句：員工做的事，再加繁殖室生了小魚。都沒有是 nil。
+    static func noticeLine(_ report: MuseumStaffReport?, today: String) -> String? {
+        guard let report, report.day == today else { return nil }
+        let staff = Words.Staff.report(collected: report.collected, restocked: report.restocked)
+        guard let born = report.born else { return staff }
+        let baby = Words.Late.born(Words.Museum.fish(born)) + "。"
+        return staff.map { $0 + baby } ?? baby
+    }
 }
 
 /// 員工的小圖：四種各一個符號。
@@ -388,11 +397,20 @@ struct MuseumStaffSheet: View {
             .accessibilityAddTraits(.isHeader)
     }
 
+    /// 一行放不下的話，在第一個逗號後面換行，不要折在「一天／顧 3 間店」這種地方。
     private func line(_ text: String) -> some View {
-        Text(text)
-            .font(Typo.body.font.monospacedDigit())
-            .foregroundStyle(Theme.primaryText)
-            .fixedSize(horizontal: false, vertical: true)
+        ViewThatFits(in: .horizontal) {
+            Text(text).lineLimit(1)
+            Text(Self.brokenAtComma(text)).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(Typo.body.font.monospacedDigit())
+        .foregroundStyle(Theme.primaryText)
+    }
+
+    private static func brokenAtComma(_ text: String) -> String {
+        guard let comma = text.firstIndex(of: "，") else { return text }
+        let rest = text[text.index(after: comma)...]
+        return rest.isEmpty ? text : String(text[...comma]) + "\n" + String(rest)
     }
 
     private func note(_ text: String) -> some View {

@@ -1,6 +1,7 @@
 import FinanceCore
 
-// 開銷（飼料、水電）、今天的門票怎麼算、設施（售票亭、過濾機房）的字。
+// 開銷（飼料、水電）、今天的門票怎麼算、設施（售票亭、過濾機房，和後面四樣共用的那幾句）的字。
+// 飼料間、導覽板、繁殖室、表演池自己的字在 Words+MuseumLate.swift。
 // 照 docs/經營成本與設施-規劃-2026-12-30.md：不說負債、欠、還。花的一律叫門票，單位是張。
 // 數字一律從規則來，這裡不寫死。
 // 這個 enum 叫 Costs 不叫 MuseumCosts：在 extension Words 裡面寫 MuseumCosts 要指到 FinanceCore 的規則。
@@ -27,25 +28,38 @@ extension Words {
 
         static let notYet = "還沒升級"
 
-        /// 「現在：門票多賣 8%」
-        static func now(_ facility: MuseumFacility, percent: Int) -> String {
-            "現在：" + effect(facility, percent)
+        /// 後面四樣還沒蓋的時候。
+        static let notBuilt = "還沒蓋"
+
+        /// 「現在：門票多賣 8%」。effect 是那一級做到多少（MuseumFacilityFacts.effect）。
+        static func now(_ effect: String) -> String { "現在：" + effect }
+
+        /// 「升到 2 級：門票多賣 16%」「蓋好是 1 級：飼料少 20%」
+        static func next(_ facility: MuseumFacility, level: Int, effect: String) -> String {
+            level == 1 && !facility.isThereFromStart ? "蓋好是 1 級：" + effect : "升到 \(level) 級：" + effect
         }
 
-        /// 「升到 2 級：門票多賣 16%」
-        static func next(_ facility: MuseumFacility, level: Int, percent: Int) -> String {
-            "升到 \(level) 級：" + effect(facility, percent)
-        }
-
-        private static func effect(_ facility: MuseumFacility, _ percent: Int) -> String {
+        /// 這一級做到多少。days 只有繁殖室要：每幾個開館日生一隻。
+        static func effect(_ facility: MuseumFacility, percent: Int, days: Int = 0) -> String {
             switch facility {
             case .booth: "門票多賣 \(percent)%"
             case .filter: "水電少 \(percent)%"
-            // 後面四樣的畫面還沒接，這四句先讓程式編得過。
             case .pantry: "飼料少 \(percent)%"
-            case .board: "對上客人的缸多賣 \(percent)%"
-            case .nursery: "生大魚的機會 \(percent)%"
+            case .board: "對上客人的缸，多賣的再多 \(percent)%"
+            case .nursery: "每 \(days) 個開館日生一隻小魚，\(percent)% 的機會是大魚"
             case .pool: "特展日門票多賣 \(percent)%"
+            }
+        }
+
+        /// 清單上一句這樣設施做什麼，不帶數字。
+        static func does(_ facility: MuseumFacility) -> String {
+            switch facility {
+            case .booth: "門票多賣一點"
+            case .filter: "水電用得少"
+            case .pantry: "飼料用得少"
+            case .board: "對上客人的缸賣得更多"
+            case .nursery: "每隔幾個開館日生一隻小魚"
+            case .pool: "每週一場特展，那天門票多賣"
             }
         }
 
@@ -63,6 +77,11 @@ extension Words {
 
         static func upgrade(_ level: Int) -> String { "升到 \(level) 級" }
 
+        /// 按鈕上的字：後面四樣的第一級是「蓋飼料間」，其他是「升到 2 級」。
+        static func upgrade(_ facility: MuseumFacility, level: Int) -> String {
+            level == 1 && !facility.isThereFromStart ? "蓋\(Self.facility(facility))" : upgrade(level)
+        }
+
         /// 「還差 3 份材料、720 張門票」。夠了的不寫。
         static func short(materials: Int, tickets: Int) -> String {
             var parts: [String] = []
@@ -72,26 +91,34 @@ extension Words {
         }
 
         static func upgradeSpoken(_ facility: MuseumFacility, level: Int, price: MuseumPrice) -> String {
-            "\(Self.facility(facility))\(upgrade(level))，\(Self.price(price))"
+            level == 1 && !facility.isThereFromStart
+                ? "\(upgrade(facility, level: level))，\(Self.price(price))"
+                : "\(Self.facility(facility))\(upgrade(level))，\(Self.price(price))"
         }
 
         static let materialsNote = "材料哪一種都可以，會先用你手上最多的那一種。"
         static func upgraded(_ facility: MuseumFacility, level: Int) -> String {
-            "\(Self.facility(facility))升到 \(level) 級了"
+            level == 1 && !facility.isThereFromStart
+                ? "\(Self.facility(facility))蓋好了"
+                : "\(Self.facility(facility))升到 \(level) 級了"
         }
 
         // MARK: 館上面那一條
 
         /// 「下一樣：售票亭 2 級」
         static func chipNext(_ facility: MuseumFacility, level: Int) -> String {
-            "下一樣：\(Self.facility(facility)) \(level) 級"
+            level == 1 && !facility.isThereFromStart
+                ? "下一樣：蓋\(Self.facility(facility))"
+                : "下一樣：\(Self.facility(facility)) \(level) 級"
         }
 
         /// 「180 / 900 張」
         static func chipTickets(_ now: Int, _ need: Int) -> String { MuseumHall.progress(now, need) + " 張" }
         static func chipMaterials(_ short: Int) -> String { "材料還差 \(short) 份" }
         static func chipReady(_ facility: MuseumFacility, level: Int) -> String {
-            "\(Self.facility(facility))可以升 \(level) 級了"
+            level == 1 && !facility.isThereFromStart
+                ? "可以蓋\(Self.facility(facility))了"
+                : "\(Self.facility(facility))可以升 \(level) 級了"
         }
 
         static func chipSpoken(_ facility: MuseumFacility, level: Int, now: Int, need: Int, materials: Int) -> String {
@@ -121,12 +148,14 @@ extension Words {
 
         /// 今天卡那一句後面接的：「賣 120 張，飼料 15、水電 12、薪水 8。」沒扣到的那一種不寫。
         /// 賣的減掉後面幾樣，就是前面那一句的實收。
-        static func breakdown(sold: Int, feed: Int, power: Int, salary: Int) -> String {
+        /// 特展日再多一段：「賣 180 張（特展多賣 60 張），…」
+        static func breakdown(sold: Int, feed: Int, power: Int, salary: Int, show: Int = 0) -> String {
             var parts: [String] = []
             if feed > 0 { parts.append("\(Self.feed) \(Money.grouped(feed))") }
             if power > 0 { parts.append("\(Self.power) \(Money.grouped(power))") }
             if salary > 0 { parts.append("\(Staff.billSalary) \(Money.grouped(salary))") }
-            return "賣 \(Money.grouped(sold)) 張，" + parts.joined(separator: "、") + "。"
+            let extra = show > 0 ? "（\(Late.billShow) \(Money.grouped(show)) 張）" : ""
+            return "賣 \(Money.grouped(sold)) 張\(extra)，" + parts.joined(separator: "、") + "。"
         }
 
         // MARK: 第一次有開銷

@@ -19,6 +19,8 @@ struct MuseumHUD: View {
     let onHall: (Int) -> Void
     /// nil 是「下一樣設施」那一條還不用出現。
     let onFacility: (() -> Void)?
+    /// 那一條旁邊的小圓鈕：開整個設施視窗。
+    var onAllFacilities: () -> Void = {}
     let onTicketPoint: (CGPoint) -> Void
 
     var body: some View {
@@ -29,7 +31,13 @@ struct MuseumHUD: View {
                 MuseumHallTabs(opened: state.halls, hall: hall, onHall: onHall)
                 MuseumDexButton(action: onDex)
             }
-            if let onFacility { MuseumFacilityChip(state: state, action: onFacility) }
+            if let onFacility {
+                HStack(spacing: Gap.item) {
+                    MuseumFacilityChip(state: state, action: onFacility)
+                    // 那一條都做到底了，自己就是開整個設施視窗，不用再多一顆。
+                    if MuseumSideHint.current(state) != .done { MuseumAllFacilitiesButton(action: onAllFacilities) }
+                }
+            }
         }
         .padding(.horizontal, Theme.Part.hallEdge)
     }
@@ -60,6 +68,25 @@ private struct MuseumStarsButton: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel(Words.Takeover.starsSpoken(stars, canInstall: canInstall))
         .accessibilityIdentifier("museum-stars")
+    }
+}
+
+/// 那一條右邊的小圓鈕：整個設施視窗（今天的門票、空地、員工、全館的設施）。
+private struct MuseumAllFacilitiesButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "list.bullet")
+                .font(Typo.subheadline.font.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: Metric.touch, height: Metric.touch)
+                .modifier(MuseumLifted(fill: Theme.card, shape: .circle))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(Words.Late.all)
+        .accessibilityIdentifier("museum-facility-all")
     }
 }
 

@@ -38,10 +38,17 @@ enum MuseumScene {
         )
     }
 
-    /// 空地的標籤貼在哪裡（世界座標）：地上、靠鏡頭那一邊，跟缸的標籤一樣貼在腳邊。
-    /// 貼在正上方會跟後排最右邊那一缸的標籤擠在一起；再往鏡頭靠，標籤的下半會被「今天」卡蓋住。開不了立體畫面也算得出來。
+    /// 空地的標籤貼在哪裡（世界座標）：屋頂的高度、離鏡頭遠的那個角（畫面上是建築的右上）。
+    /// 貼在腳邊會蓋住店面下半；貼在正上方會跟後排最右邊那一缸的標籤擠在一起；再往鏡頭靠會被「今天」卡蓋住。
+    /// 開不了立體畫面也算得出來。
     static func lotPoint(hall: Int, state: MuseumState) -> SIMD3<Float>? {
         guard let lot = Museum3DPlan.lots(state).first(where: { $0.hall == hall }) else { return nil }
-        return SIMD3(lot.x + lot.w * 0.15, 0.05, lot.z + lot.d * 0.22)
+        return SIMD3(lot.x + lot.w * 0.25, lot.h, lot.z - lot.d * 0.56)
+    }
+
+    /// 設施的標籤貼在哪裡：跟缸的標籤一樣貼在腳邊、靠鏡頭那一邊。飼料間緊貼著空地，往左挪一點，不要蓋到店面。
+    static func facilityPoint(_ spot: Museum3DFacilitySpot) -> SIMD3<Float> {
+        let shift: Float = spot.facility == .pantry ? -0.3 : 0
+        return SIMD3(spot.x + spot.w * shift, 0.05, spot.z + spot.d / 2)
     }
 }

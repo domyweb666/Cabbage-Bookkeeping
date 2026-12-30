@@ -70,8 +70,11 @@ struct MuseumView: View {
     @AppStorage(MuseumLayer.costsNoteKey) var hasToldCosts = false
     /// 這次打開 app 才剛說過開銷。同一次就不接著說員工，免得連跳兩個。
     @State var toldCostsNow = false
-    /// 設施視窗一打開要不要先捲到員工那一區。
-    @State var facilityStartsAtStaff = false
+    /// 設施視窗裡員工那一區要不要排最上面（從「看員工」進來）。
+    @State var facilityStaffFirst = false
+    /// 直接開的一樣設施、一位員工的視窗（館上面那一條、立體畫面）。動作在 MuseumView+Costs.swift。
+    @State var facility: MuseumFacilityPick?
+    @State var staff: MuseumStaffPick?
     /// 第一次能請人的說明。動作在 MuseumView+Staff.swift。
     @State var showsStaffNote = false
     @AppStorage(MuseumLayer.staffNoteKey) var hasToldStaff = false
@@ -115,6 +118,8 @@ struct MuseumView: View {
         .task(id: wantsIntro) { await offerIntro() }
         .sheet(isPresented: $showsFacility) { facilitySheet(state) }
         .sheet(item: $lot) { pick in lotSheet(state, hall: pick.hall) }
+        .sheet(item: $facility) { pick in facilityDetailSheet(state, pick.facility) }
+        .sheet(item: $staff) { pick in staffSheet(state, pick.kind) }
         .alert(Words.Costs.noteTitle, isPresented: $showsCostsNote) {
             Button(Words.Costs.noteGo) { openFacilityAfterNote() }
             Button(Words.Costs.noteOK, role: .cancel) {}
@@ -234,7 +239,10 @@ struct MuseumView: View {
                 state: state, spots: MuseumScene.spots(state), aim: aim(size, safe), tags: tags,
                 burst: burst, isMoving: isMoving,
                 onTap: { site in tapCanvas(site, state) }, onTag: { site in tapSite(site, state) },
-                onLot: { hall in tapLot(hall: hall) }
+                onLot: { hall in tapLot(hall: hall) }, onFacility: { facility in tapFacility(facility) },
+                show: MuseumShowStatus.current(
+                    state, today: model.today, days: model.days, hasRecorded: hasRecorded(state)
+                )
             )
         } else {
             ScrollView {
@@ -274,7 +282,8 @@ struct MuseumView: View {
             state: state, hall: hall, burst: burst,
             canInstall: MuseumTakeover.setup(state).canInstall, onStars: openStars,
             onDex: { afterPanel { showsDex = true } }, onHall: { select($0, state) },
-            onFacility: MuseumFacilityChip.isShown(state) ? openFacility : nil, onTicketPoint: { ticketPoint = $0 }
+            onFacility: MuseumFacilityChip.isShown(state) ? openFacility : nil, onAllFacilities: openAllFacilities,
+            onTicketPoint: { ticketPoint = $0 }
         )
     }
 

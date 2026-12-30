@@ -137,6 +137,8 @@ struct MuseumStage: View {
     var onLot: (Int) -> Void = { _ in }
     /// 點到立體畫面上的設施（售票亭、導覽板、飼料間、繁殖室、表演池、過濾設備）。
     var onFacility: (MuseumFacility) -> Void = { _ in }
+    /// 這一週的特展怎麼樣了：今天是特展日，表演池的標籤多寫一句。
+    var show = MuseumShowStatus.ifOpen
 
     @State private var camera = MuseumCamera()
     /// 鏡頭正要滑去哪裡。怎麼滑、手碰到停下來，都在畫布那邊。
@@ -219,6 +221,19 @@ struct MuseumStage: View {
                 .accessibilityIdentifier("museum-lot-\(lotTag.hall)")
                 .layoutValue(key: MuseumPinnedPoint.self, value: camera.place(point, in: aim.size))
             }
+            ForEach(facilityTags) { tag in
+                Button {
+                    onFacility(tag.facility)
+                } label: {
+                    MuseumFacilityPill(tag: tag, isShort: isCrowded)
+                        .frame(minWidth: Metric.touch, minHeight: Metric.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel(tag.spoken)
+                .accessibilityIdentifier("museum-facility-tag-\(tag.facility.rawValue)")
+                .layoutValue(key: MuseumPinnedPoint.self, value: camera.place(tag.point, in: aim.size))
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -227,6 +242,12 @@ struct MuseumStage: View {
     private var lotTag: MuseumLotTag? {
         guard !tags.contains(where: { $0.look == .held || $0.look == .aim }) else { return nil }
         return MuseumLotTag.make(hall: aim.hall, state: state)
+    }
+
+    /// 眼前這一館設施的標籤。正在搬缸的時候不貼。
+    private var facilityTags: [MuseumFacilityTag] {
+        guard !tags.contains(where: { $0.look == .held || $0.look == .aim }) else { return [] }
+        return MuseumFacilityTag.all(hall: aim.hall, state: state, show: show)
     }
 
     private func tagPoint(_ site: Int) -> CGPoint {

@@ -41,7 +41,7 @@ extension MuseumView {
     /// 有售票員的日子沒有門票等著收，主按鈕直接是記一筆，所以要有這一句交代門票去哪了。
     func tellStaffReport() async {
         guard let report = model.museumStaffReport, report != toldStaffReport,
-              let text = MuseumStaffFacts.reportLine(report, today: model.today) else { return }
+              let text = MuseumStaffFacts.noticeLine(report, today: model.today) else { return }
         repeat {
             try? await Task.sleep(for: Motion.hallIntroPoll)
             if Task.isCancelled { return }
@@ -66,7 +66,7 @@ extension MuseumView {
         showsStaffNote = true
     }
 
-    /// 說明上按了「看員工」：等說明收掉再開設施視窗，直接捲到員工那一區。
+    /// 說明上按了「看員工」：等說明收掉再開設施視窗，員工那一區排最上面。
     func openStaffAfterNote() {
         Task { @MainActor in
             for _ in 0..<10 {
@@ -74,7 +74,7 @@ extension MuseumView {
                 if !MuseumScreens.hasPresented { break }
             }
             mode = nil
-            facilityStartsAtStaff = true
+            facilityStaffFirst = true
             afterPanel { showsFacility = true }
         }
     }
