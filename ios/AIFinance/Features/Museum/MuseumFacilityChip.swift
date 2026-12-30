@@ -37,6 +37,10 @@ enum MuseumSideHint: Equatable {
             return next.kind == nil
                 ? MuseumRules.canBuildLot(at: next.hall, state: state)
                 : MuseumRules.canUpgradeLot(at: next.hall, state: state)
+        case let .staff(next):
+            return next.isHire
+                ? MuseumRules.canHire(next.kind, state: state)
+                : MuseumRules.canTrain(next.kind, state: state)
         }
     }
 
@@ -144,6 +148,8 @@ struct MuseumFacilityChip: View {
         case let .lot(next):
             guard let kind = next.kind else { return Words.Lots.chipNextBuild(next.hall) }
             return Words.Lots.chipNextUpgrade(kind, level: next.level)
+        case let .staff(next):
+            return Words.Staff.chipNext(next.kind, level: next.level)
         }
     }
 
@@ -155,6 +161,8 @@ struct MuseumFacilityChip: View {
         case let .lot(next):
             guard let kind = next.kind else { return Words.Lots.chipBuildReady(next.hall) }
             return Words.Lots.chipUpgradeReady(kind, level: next.level)
+        case let .staff(next):
+            return Words.Staff.chipReady(next.kind, level: next.level)
         }
     }
 

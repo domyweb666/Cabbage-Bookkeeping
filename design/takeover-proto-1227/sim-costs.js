@@ -2,7 +2,11 @@
 // 用 index.html 裡同一份規則，把後三館（app 才有）的價錢接上去。
 // 第一張表（三種情況）：改之前（沒開銷、沒設施）、第一段（開銷＋售票亭、過濾機房）、第一加第二段（再加空地）。
 // 第二張表（配法）：五塊空地怎麼配，換不同記帳習慣的人來跑，看哪一種配法最快。
+// 第三張表（員工）：同一種空地配法，不請人、各種請法、四位全請全培訓，開到第 5 館各要幾天。
+// 客人照日子輪（校外教學、攝影社、約會的人），招牌缸每天換成對得上、人氣最高的那一缸；試玩版沒有沉船，約會的人對不上。
+// 模擬裡的人每天都會自己收門票、自己補貨，所以售票員代收、採購員補貨在這裡看不出好處，只看得到薪水。
 // node sim-costs.js stage1 會多印第一段原本那張表（有開銷不升設施、開銷占門票幾成）。
+// node sim-costs.js staff 只印員工那張表。
 const fs = require('fs');
 const path = require('path');
 
@@ -14,8 +18,8 @@ const load = () => new Function(found[1] + '\nreturn Rules;')();
 const MAX_DAYS = 2500;
 // 開了第 5 館以後再跑幾天，看五塊空地都有東西時店占幾成。
 const AFTER_DAYS = 60;
-// 試別的數字：node sim-costs.js '{"powerHallTenths":[2,10,20,30,40],"lot":{"boost":[5,10,15]}}'
-// 會蓋掉 index.html 裡 P 的同名欄位，lot 裡面的只蓋有寫的那幾欄。
+// 試別的數字：node sim-costs.js '{"powerHallTenths":[2,10,20,30,40],"lot":{"boost":[5,10,15]},"staff":{"fromHalls":3}}'
+// 會蓋掉 index.html 裡 P 的同名欄位，lot、staff 裡面的只蓋有寫的那幾欄。
 const ARGS = process.argv.slice(2);
 const OVERRIDE = JSON.parse(ARGS.find((a) => a.startsWith('{')) || '{}');
 
@@ -51,18 +55,27 @@ function buyBig(R, s) {
   return false;
 }
 
+// 招牌缸換成今天的客人想看、人氣最高的那一缸；沒有對得上的就不動。
+function pickStar(R, s, guest) {
+  let best = -1, most = 0;
+  s.sites.forEach((t, i) => { if (t && R.wants(guest, t) && R.tankScore(t).pop > most) { best = i; most = R.tankScore(t).pop; } });
+  if (best >= 0) s.star = best;
+}
+
 // lots：五塊空地的配法（g 紀念品店、s 小吃部、l 休息區，例如 'sglsg'），不給就是不管空地。
-function run({ persona, costs, facilities, big, lots, top }) {
+// staff：每種員工最高請到幾級，例如 { clerk: 3, keeper: 2 }，不給就是不請人。guests：有沒有客人（招牌缸對上會多賣）。
+function run({ persona, costs, facilities, big, lots, top, staff, guests }) {
   const R = load();
   extend(R);
   const P = R.P;
   for (const key of Object.keys(OVERRIDE)) {
-    if (key === 'lot') Object.assign(P.lot, OVERRIDE.lot); else P[key] = OVERRIDE[key];
+    if (key === 'lot' || key === 'staff') Object.assign(P[key], OVERRIDE[key]); else P[key] = OVERRIDE[key];
   }
   if (!costs) P.costFromTanks = Infinity;
   if (!facilities) R.FACILITIES.forEach((id) => { P.facility[id].price = []; });
   R.AUTO.lots = lots ? lots.split('').map((c) => ({ g: 'gift', s: 'snack', l: 'lounge' }[c])) : null;
   R.AUTO.top = top || 3;
+  R.AUTO.staff = staff || null;
   const s = R.newState();
   const hallDay = {};
   // 每一段（開了幾館）的毛收入、店賣的、開銷加總。
@@ -77,10 +90,12 @@ function run({ persona, costs, facilities, big, lots, top }) {
       if (!R.autoStep(s)) break;
     }
     if (!hallDay[s.halls]) hallDay[s.halls] = d;
+    const guest = guests ? R.guestOn(s) : undefined;
+    if (guest) pickStar(R, s, guest);
     if (R.isRecorded(s)) {
-      const b = R.bill(s);
-      const st = stage[s.halls] || (stage[s.halls] = { gross: 0, shop: 0, cost: 0, cost0: 0, cost3: 0, feed: 0, open: 0, empty: 0 });
-      st.gross += b.gross; st.shop += b.shop; st.cost += b.feed + b.power; st.feed += b.feed;
+      const b = R.bill(s, guest);
+      const st = stage[s.halls] || (stage[s.halls] = { gross: 0, shop: 0, cost: 0, cost0: 0, cost3: 0, feed: 0, open: 0, empty: 0, salary: 0, days: 0 });
+      st.gross += b.gross; st.shop += b.shop; st.cost += b.feed + b.power; st.feed += b.feed; st.salary += b.salary; st.days++;
       st.cost0 += b.feed + Math.min(b.gross - b.feed, R.powerCost(s, 0));
       st.cost3 += b.feed + Math.min(b.gross - b.feed, R.powerCost(s, 3));
       for (let h = 0; h < s.halls; h++) {
@@ -88,7 +103,7 @@ function run({ persona, costs, facilities, big, lots, top }) {
         if (l && R.isShop(l.kind)) { st.open++; if (l.stock <= 0) st.empty++; }
       }
     }
-    R.nextDay(s);
+    R.nextDay(s, guest);
     if (s.halls >= 5) done++;
   }
   return { hallDay, stage, s };
@@ -122,14 +137,44 @@ const PLANS = ['sglsg', 'sssss', 'ggggg', 'lllll', 'slsls', 'glglg', 'sllll', 'g
 const days = (r) => [2, 3, 4, 5].map((h) => r.hallDay[h] || '-').join('／');
 const fifth = (r) => r.hallDay[5] || 9999;
 // 同一種配法，店和休息區最高升到 1、2、3 級各跑一次，拿最快的。代管看到買得起就升，不一定划算。
-function tryPlan(persona, big, lots) {
+function tryPlan(persona, big, lots, guests) {
   let best = null;
   for (const top of [1, 2, 3]) {
-    const r = run({ persona, costs: true, facilities: true, big, lots, top });
+    const r = run({ persona, costs: true, facilities: true, big, lots, top, guests });
     if (!best || fifth(r) < fifth(best.r)) best = { lots, top, r };
   }
   return best;
 }
+
+// ---- 員工
+// 請法：每種員工最高請到幾級。字是 c 售票員、k 飼育員、g 導覽員、b 採購員，後面的數字是幾級。
+const CREWS = ['c1', 'c2', 'c3', 'k3', 'g3', 'b3', 'c2k2', 'c3k3', 'c3g3', 'c2g2', 'k3g3', 'c3k3g3', 'c3k3g3b3'];
+const ALL = 'c3k3g3b3';
+function crewOf(code) {
+  const out = {}, name = { c: 'clerk', k: 'keeper', g: 'guide', b: 'buyer' };
+  (code.match(/[ckgb]\d/g) || []).forEach((x) => { out[name[x[0]]] = +x[1]; });
+  return out;
+}
+function staffTable() {
+  console.log('\n######## 員工：開到第 2／3／4／5 館的天數（有客人，招牌缸每天挑對得上的）########');
+  console.log('請法的字：c 售票員、k 飼育員、g 導覽員、b 採購員，數字是最高培訓到幾級');
+  for (const [big, label] of BUY) {
+    for (const persona of ['food', 'mixed', 'shop', 'keen', 'light']) {
+      const plan = PLANS.map((lots) => tryPlan(persona, big, lots, true)).sort((a, b) => fifth(a.r) - fifth(b.r))[0];
+      const base = plan.r;
+      const rows = CREWS.map((code) => ({ code, r: run({ persona, costs: true, facilities: true, big, lots: plan.lots, top: plan.top, staff: crewOf(code), guests: true }) }));
+      const good = rows.filter((x) => x.code !== ALL).sort((a, b) => fifth(a.r) - fifth(b.r))[0];
+      const all = rows.find((x) => x.code === ALL);
+      const pay = (r) => { const st = r.stage[5] || {}; return st.days ? (st.salary / st.days).toFixed(0) + ' 張（占 ' + pct(st.salary, st.gross) + '）' : '-'; };
+      console.log(`${NAMES[persona]}，${label}（空地 ${plan.lots}、最高 ${plan.top} 級）`);
+      console.log(`  不請人　　　　　${days(base)}`);
+      console.log(`  請對人　　　　　${days(good.r)}（第 5 館 ${slower(base.hallDay[5], good.r.hallDay[5])}，請法 ${good.code}，第 5 館以後每天薪水 ${pay(good.r)}）`);
+      console.log(`  四位全請全培訓　${days(all.r)}（第 5 館 ${slower(base.hallDay[5], all.r.hallDay[5])}，每天薪水 ${pay(all.r)}）`);
+      console.log('  各種請法的第 5 館：' + rows.map((x) => `${x.code} ${x.r.hallDay[5] || '-'}`).join('、'));
+    }
+  }
+}
+if (ARGS.includes('staff')) { staffTable(); process.exit(0); }
 
 console.log('\n######## 三種情況：開到第 2／3／4／5 館的天數 ########');
 for (const [big, label] of BUY) {
@@ -161,3 +206,5 @@ for (const [big, label] of BUY) {
     }).join('\n'));
   }
 }
+
+staffTable();

@@ -107,7 +107,9 @@ var Rules = (function () {
     piece: ['招牌', '門口的燈', '售票口', '大廳的窗', '外牆', '屋頂'],
     decor: { carpet: '新地毯', lamp: '水母燈', screen: '海底大螢幕' },
     facility: { booth: '售票亭', filter: '過濾機房' },
-    lot: { gift: '紀念品店', snack: '小吃部', lounge: '休息區' }
+    lot: { gift: '紀念品店', snack: '小吃部', lounge: '休息區' },
+    staff: { clerk: '售票員', keeper: '飼育員', guide: '導覽員', buyer: '採購員' },
+    guest: { 'class': '校外教學', photo: '攝影社', date: '約會的人' }
   };
   var P = {
     startTickets: 20,
@@ -172,12 +174,37 @@ var Rules = (function () {
       // 休息區：每一間店多賣百分之幾（有幾間休息區就加幾次）、自己讓門票多百分之幾。
       boost: [5, 10, 15],
       own: [1, 2, 3]
-    }
+    },
+    // 員工（2026-12-31 第三段）：售票員、飼育員、導覽員、採購員，全館各一位，1 到 3 級。請人和培訓只收門票。
+    staff: {
+      // 開到第幾館以後才能請人。
+      fromHalls: 2,
+      // 請一位要幾張門票。請走以後再請回來也是這個價錢，等級留著。
+      hire: { clerk: 150, keeper: 120, guide: 200, buyer: 100 },
+      // 培訓到 2 級、3 級各要幾張門票。
+      train: { clerk: [400, 1200], keeper: [300, 1000], guide: [500, 1500], buyer: [200, 500] },
+      // 每個開館日的薪水，照 1、2、3 級。排在飼料、水電後面扣，一樣扣到 0 為止。
+      salary: { clerk: [3, 5, 8], keeper: [3, 5, 7], guide: [3, 6, 9], buyer: [2, 3, 4] },
+      // 售票員：門票多百分之幾。跟售票亭的百分比先加起來再算一次。
+      clerkPct: [4, 7, 10],
+      // 飼育員：飼料少百分之幾。
+      keeperPct: [30, 50, 70],
+      // 導覽員：招牌缸以外，再多帶客人看幾個對得上的缸。
+      guideTanks: [1, 2, 3],
+      // 採購員：一個開館日最多顧幾間沒貨的店，一間補一份。
+      buyerShops: [1, 3, 5]
+    },
+    // 校外教學要看到幾種魚。
+    schoolSpecies: 3
   };
   var FACILITIES = ['booth', 'filter'];
   var LOTS = ['gift', 'snack', 'lounge'];
+  var STAFF = ['clerk', 'keeper', 'guide', 'buyer'];
+  // 三種客人，照 app 的順序。試玩版沒有沉船，約會的人永遠對不上。
+  var GUESTS = ['class', 'photo', 'date'];
   // 代管怎麼用空地：第幾館蓋哪一種（null 是不管空地）、最高升到幾級。模擬會換成別的配法。
-  var AUTO = { lots: ['snack', 'gift', 'lounge', 'snack', 'gift'], top: 2 };
+  // staff：每種員工最高請到幾級（沒寫、0 是不請，null 是都不請）。
+  var AUTO = { lots: ['snack', 'gift', 'lounge', 'snack', 'gift'], top: 2, staff: { clerk: 2 } };
   var FISH = [
     ['D01', '孔雀魚', 'food', 1], ['D02', '小丑魚', 'food', 1], ['V01', '河豚', 'food', 2], ['D04', '海龜', 'food', 3],
     ['D10', '雀鯛', 'ride', 1], ['D05', '清潔蝦', 'ride', 1], ['D12', '飛魚', 'ride', 2], ['V03', '翻車魚', 'ride', 3],
@@ -195,6 +222,11 @@ var Rules = (function () {
       ['ride', 'food', 'shop'], ['fun', 'other'], []]
   };
 
+  function newCrew() {
+    var crew = {};
+    STAFF.forEach(function (k) { crew[k] = { level: 0, on: false }; });
+    return crew;
+  }
   function newState() {
     var sites = [];
     for (var i = 0; i < P.sitesPerHall; i++) sites.push(null);
@@ -202,7 +234,8 @@ var Rules = (function () {
     return {
       v: 1, day: 1, tickets: P.startTickets, mats: { food: 0, ride: 0, fun: 0, shop: 0 }, free: P.startFree,
       halls: 1, sites: sites, paid: 0, decor: [], today: { count: 0, credited: 0, noSpend: false },
-      earned: 0, closed: 0, starSeen: 1, letter: false, booth: 0, filter: 0, bill: null, lots: [null]
+      earned: 0, closed: 0, starSeen: 1, letter: false, booth: 0, filter: 0, bill: null, lots: [null],
+      staff: newCrew(), star: 0
     };
   }
   function week(s) { return Math.floor((s.day - 1) / 7) + 1; }
@@ -260,15 +293,56 @@ var Rules = (function () {
     return { tanks: list, sum: sum, spec: sp, specExtra: specExtra, decorExtra: decorExtra, total: sum + specExtra + decorExtra };
   }
 
+  // 員工：舊的存檔沒有 staff，當成都沒請。duty 是現在上班的等級，沒請、請走了都是 0。
+  function staffOf(s, k) { return (s.staff && s.staff[k]) || { level: 0, on: false }; }
+  function duty(s, k) { var one = staffOf(s, k); return one.on ? one.level : 0; }
+  function staffStep(list, lv) { return lv > 0 ? list[lv - 1] : 0; }
+
   // 設施
   function level(s, id) { return s[id] || 0; }
   function facilityPct(s, id) { return P.facility[id].pct[level(s, id)]; }
   // 飼料、水電照現在的樣子一天要多少（還沒扣到 0 之前的數字）。缸不到 3 個都是 0。不滿一張的零頭不收。
-  function feedCost(s) {
+  // lv 是飼育員當成幾級來算（0 是沒請），不給就是現在的。
+  function feedCost(s, lv) {
     if (tanks(s).length < P.costFromTanks) return 0;
-    var tenths = 0;
+    var tenths = 0, cut = staffStep(P.staff.keeperPct, lv === undefined ? duty(s, 'keeper') : lv);
     tanks(s).forEach(function (t) { t.fish.forEach(function (id) { tenths += P.feedTenths[FISH_BY[id].size]; }); });
-    return Math.floor(tenths / 10);
+    return Math.floor(tenths * (100 - cut) / 1000);
+  }
+  // 薪水：在職的每一位照等級加起來。
+  function salaryCost(s) {
+    return STAFF.reduce(function (a, k) { return a + staffStep(P.staff.salary[k], duty(s, k)); }, 0);
+  }
+  // 客人想不想看這一缸。空缸沒有人想看。
+  function wants(guest, t) {
+    if (!t || t.fish.length === 0) return false;
+    if (guest === 'class') { var seen = {}; t.fish.forEach(function (id) { seen[id] = 1; }); return Object.keys(seen).length >= P.schoolSpecies; }
+    if (guest === 'photo') return t.fish.some(function (id) { return FISH_BY[id].size === 3; });
+    return false;
+  }
+  // 導覽員多帶客人去看哪幾個缸位：招牌缸以外、對得上的，人氣高的先（一樣高拿排前面的）。
+  function guidedSites(s, guest) {
+    var n = staffStep(P.staff.guideTanks, duty(s, 'guide')), star = s.star || 0, list = [];
+    if (!n || !guest) return list;
+    s.sites.forEach(function (t, i) { if (i !== star && wants(guest, t) && tankScore(t).pop > 0) list.push({ site: i, pop: tankScore(t).pop }); });
+    list.sort(function (a, b) { return b.pop - a.pop || a.site - b.site; });
+    return list.slice(0, n).map(function (x) { return x.site; });
+  }
+  // 對上客人多賣的：招牌缸對上的（bonus）、導覽員帶去的（guide），各多賣一份那一缸的人氣。guest 不給就是沒對上。
+  function guestExtra(s, guest) {
+    var star = s.star || 0, bonus = guest && wants(guest, s.sites[star]) ? tankScore(s.sites[star]).pop : 0, guide = 0;
+    guidedSites(s, guest).forEach(function (i) { guide += tankScore(s.sites[i]).pop; });
+    return { bonus: bonus, guide: guide };
+  }
+  // 採購員今天會幫哪幾間店補貨：每間館補幾份（0 或 1）。只補沒貨的店，只用那間店賣的那一種材料，自選不動。
+  function buyerPlan(s) {
+    var left = staffStep(P.staff.buyerShops, duty(s, 'buyer')), plan = [], mats = {};
+    KINDS.forEach(function (k) { mats[k] = s.mats[k]; });
+    for (var h = 0; h < s.halls; h++) {
+      var l = lotAt(s, h), goods = l && P.lot.goods[l.kind];
+      if (left > 0 && goods && l.stock <= 0 && mats[goods] > 0) { mats[goods]--; left--; plan.push(1); } else plan.push(0);
+    }
+    return plan;
   }
   // lv 是過濾機房當成幾級來算，不給就是現在的級數。
   function powerCost(s, lv) {
@@ -299,31 +373,46 @@ var Rules = (function () {
     var l = lotAt(s, h);
     return l && isShop(l.kind) && l.stock <= 0 ? 0 : lotSaleOpen(s, h, tickets);
   }
-  // 結算單：門票（含售票亭多賣的）加店賣的，減飼料減水電。開銷只從這一天賣的扣，先扣飼料再扣水電，扣到 0 為止。
-  function bill(s) {
-    var pop = popularity(s);
-    var booth = Math.round(pop.total * facilityPct(s, 'booth') / 100);
-    var sold = pop.total + booth, lots = [], shop = 0;
-    for (var h = 0; h < s.halls; h++) { lots.push(lotSale(s, h, sold)); shop += lots[h]; }
+  // 結算單：門票（含售票亭、售票員多賣的）加店賣的，減飼料、水電、薪水。
+  // 開銷只從這一天賣的扣，先扣飼料、再扣水電、最後扣薪水，扣到 0 為止。
+  // guest 是今天來哪一種客人，不給就是招牌缸沒對上。採購員會補的店也算有貨（restocked）。
+  // booth 是售票亭和售票員一起多賣的：兩邊的百分比先加起來，在同一個數字上算一次。
+  function bill(s, guest) {
+    var pop = popularity(s), hit = guestExtra(s, guest), base = pop.total + hit.bonus + hit.guide;
+    var boothOnly = Math.round(base * facilityPct(s, 'booth') / 100);
+    var booth = Math.round(base * (facilityPct(s, 'booth') + staffStep(P.staff.clerkPct, duty(s, 'clerk'))) / 100);
+    var sold = base + booth, lots = [], shop = 0, restocked = buyerPlan(s);
+    for (var h = 0; h < s.halls; h++) { lots.push(restocked[h] ? lotSaleOpen(s, h, sold) : lotSale(s, h, sold)); shop += lots[h]; }
     var gross = sold + shop;
     var feed = Math.min(gross, feedCost(s));
     var power = Math.min(gross - feed, powerCost(s));
-    return { pop: pop, booth: booth, sold: sold, lots: lots, shop: shop, gross: gross, feed: feed, power: power, net: gross - feed - power };
+    var salary = Math.min(gross - feed - power, salaryCost(s));
+    return {
+      pop: pop, bonus: hit.bonus, guide: hit.guide, booth: booth, clerk: booth - boothOnly, sold: sold, lots: lots, shop: shop,
+      restocked: restocked, gross: gross, feed: feed, power: power, salary: salary, net: gross - feed - power - salary
+    };
   }
   // 一份貨換幾張門票：照現在的來客，這間店一份貨開張的那幾天一共多賣幾張。
   function ticketsPerItem(s, h) {
     var l = lotAt(s, h);
     return l && isShop(l.kind) ? lotSaleOpen(s, h, bill(s).sold) * lotDays(l) : 0;
   }
+  // 試玩版的客人照日子輪：校外教學、攝影社、約會的人。app 是照日期算的。
+  function guestOn(s) { return GUESTS[(s.day - 1) % GUESTS.length]; }
 
   // 過一天：有記帳才賣票，沒記帳就休館，什麼都不扣。
-  function nextDay(s) {
-    var rec = isRecorded(s), b = bill(s), pop = b.pop, got = rec ? b.net : 0;
-    var rep = { day: s.day, recorded: rec, tickets: got, pop: pop, bill: b, newWeek: false, lotKinds: [] };
+  // guest 是那天來哪一種客人，不給就是招牌缸沒對上（跟以前一樣）。
+  function nextDay(s, guest) {
+    var rec = isRecorded(s), b = bill(s, guest), pop = b.pop, got = rec ? b.net : 0;
+    var rep = { day: s.day, recorded: rec, tickets: got, pop: pop, bill: b, newWeek: false, lotKinds: [], guest: guest || null };
     for (var k = 0; k < s.halls; k++) rep.lotKinds.push(lotAt(s, k) ? lotAt(s, k).kind : null);
-    s.bill = rec ? { gross: b.gross, feed: b.feed, power: b.power, shop: b.shop } : null;
-    // 開館而且有貨的店用掉一天份的貨。休館不耗貨。
-    if (rec) for (var h = 0; h < s.halls; h++) { var l = lotAt(s, h); if (l && isShop(l.kind) && l.stock > 0) l.stock--; }
+    s.bill = rec ? { gross: b.gross, feed: b.feed, power: b.power, shop: b.shop, salary: b.salary } : null;
+    // 開館的那天，採購員先補貨（扣手上的材料），然後有貨的店用掉一天份的貨。休館不補也不耗貨。
+    if (rec) for (var h = 0; h < s.halls; h++) {
+      var l = lotAt(s, h);
+      if (l && b.restocked[h]) { s.mats[P.lot.goods[l.kind]] -= b.restocked[h]; l.stock += b.restocked[h] * lotDays(l); }
+      if (l && isShop(l.kind) && l.stock > 0) l.stock--;
+    }
     s.tickets += got; s.earned += got;
     if (!rec) s.closed++;
     s.day++;
@@ -529,8 +618,51 @@ var Rules = (function () {
     return best;
   }
 
-  // 下一樣可以加強的：有空地還沒蓋先蓋（館小的先），都蓋了就拿設施和店的升級裡門票最便宜的。都滿了是 null。
-  function nextSide(s) {
+  // 員工：請人、培訓、請走。只收門票。
+  function staffOpen(s) { return s.halls >= P.staff.fromHalls; }
+  function setStaff(s, k, one) { if (!s.staff) s.staff = newCrew(); s.staff[k] = one; }
+  // 請這一位要幾張。還不能請人、已經在職是 null。
+  function hireCost(s, k) { return staffOpen(s) && STAFF.indexOf(k) >= 0 && !staffOf(s, k).on ? P.staff.hire[k] : null; }
+  function canHire(s, k) { var c = hireCost(s, k); return c !== null && s.tickets >= c; }
+  // 第一次請是 1 級，請走過的回來是原本的等級。
+  function hire(s, k) {
+    if (!canHire(s, k)) return false;
+    s.tickets -= hireCost(s, k);
+    setStaff(s, k, { level: Math.max(1, staffOf(s, k).level), on: true });
+    return true;
+  }
+  // 培訓到下一級要幾張。沒在職、滿級是 null。
+  function trainCost(s, k) {
+    var one = staffOf(s, k), c = one.on ? P.staff.train[k][one.level - 1] : undefined;
+    return c === undefined ? null : c;
+  }
+  function canTrain(s, k) { var c = trainCost(s, k); return c !== null && s.tickets >= c; }
+  function train(s, k) {
+    if (!canTrain(s, k)) return false;
+    s.tickets -= trainCost(s, k); s.staff[k].level++;
+    return true;
+  }
+  // 請走：不退門票，等級留著。
+  function dismiss(s, k) {
+    if (!staffOf(s, k).on) return false;
+    s.staff[k].on = false;
+    return true;
+  }
+  // 下一樣員工的事：還沒請過的（請人）和在職還沒滿級的（培訓）裡面門票最便宜的。請走的不提。
+  function nextStaff(s) {
+    var best = null;
+    if (!staffOpen(s)) return best;
+    STAFF.forEach(function (k) {
+      var one = staffOf(s, k), c = one.level === 0 ? hireCost(s, k) : trainCost(s, k);
+      if (c === null || (best && best.tickets <= c)) return;
+      best = { type: 'staff', id: k, level: one.level + 1, mats: 0, tickets: c };
+    });
+    return best;
+  }
+
+  // 下一樣可以加強的：有空地還沒蓋先蓋（館小的先），都蓋了就拿設施、店的升級、請人和培訓裡門票最便宜的
+  //（一樣便宜先提設施，再來空地，最後員工）。都滿了是 null。noStaff 是不看員工（代管用，員工另外照計畫請）。
+  function nextSide(s, noStaff) {
     var h, c;
     if (lotsOpen(s)) {
       for (h = 0; h < s.halls; h++) {
@@ -546,6 +678,8 @@ var Rules = (function () {
       if (!c || (best && best.tickets <= c.tickets)) continue;
       best = { type: 'upgrade', hall: h, kind: lotAt(s, h).kind, level: lotAt(s, h).level + 1, mats: c.mats, tickets: c.tickets };
     }
+    var staff = noStaff ? null : nextStaff(s);
+    if (staff && (!best || staff.tickets < best.tickets)) best = staff;
     return best;
   }
 
@@ -580,8 +714,17 @@ var Rules = (function () {
       if (buyFish(s, i, pickFish.id)) return 'fish';
     }
     if (openHall(s)) return 'open';
+    // 員工照計畫請：每種最高請到幾級。
+    if (AUTO.staff) {
+      for (i = 0; i < STAFF.length; i++) {
+        k = STAFF[i];
+        var want = AUTO.staff[k] || 0, one = staffOf(s, k);
+        if (want > 0 && one.level === 0 && hire(s, k)) return 'hire';
+        if (one.on && one.level < want && train(s, k)) return 'train';
+      }
+    }
     if (AUTO.lots) {
-      var side = nextSide(s);
+      var side = nextSide(s, true);
       if (side && side.type === 'build' && buildLot(s, side.hall, AUTO.lots[side.hall])) return 'lot';
       if (side && side.type === 'upgrade' && side.level <= AUTO.top && upgradeLot(s, side.hall)) return 'lotup';
       if (side && side.type === 'facility' && buyFacility(s, side.id)) return side.id;
@@ -630,7 +773,11 @@ var Rules = (function () {
     lotSaleOpen: lotSaleOpen, lotSale: lotSale, ticketsPerItem: ticketsPerItem, lotBuildCost: lotBuildCost,
     canBuildLot: canBuildLot, buildLot: buildLot, lotChangeCost: lotChangeCost, canChangeLot: canChangeLot,
     stockItems: stockItems, changeLot: changeLot, lotUpgradeCost: lotUpgradeCost, canUpgradeLot: canUpgradeLot,
-    upgradeLot: upgradeLot, restockRoom: restockRoom, canRestock: canRestock, restock: restock, nextSide: nextSide
+    upgradeLot: upgradeLot, restockRoom: restockRoom, canRestock: canRestock, restock: restock, nextSide: nextSide,
+    STAFF: STAFF, GUESTS: GUESTS, staffOf: staffOf, duty: duty, staffStep: staffStep, salaryCost: salaryCost, wants: wants,
+    guidedSites: guidedSites, guestExtra: guestExtra, buyerPlan: buyerPlan, guestOn: guestOn, staffOpen: staffOpen,
+    hireCost: hireCost, canHire: canHire, hire: hire, trainCost: trainCost, canTrain: canTrain, train: train,
+    dismiss: dismiss, nextStaff: nextStaff
   };
 })();
 </script>
@@ -669,6 +816,9 @@ var Rules = (function () {
   // 舊的存檔沒有空地：都當還沒蓋。
   if (!S.lots) S.lots = [];
   while (S.lots.length < S.halls) S.lots.push(null);
+  // 舊的存檔沒有員工：都當沒請。
+  if (!S.staff) S.staff = R.newState().staff;
+  if (S.star === undefined) S.star = 0;
   var ui = { hall: 0, sheet: S.letter ? null : 'letter', arg: null, data: null, persona: 'food', auto: false, toast: '' };
   var toastTimer = null;
 
@@ -797,6 +947,35 @@ var Rules = (function () {
     return out + '</div></details><div class="foot"><button class="btn sec full" data-a="close">好了</button></div>';
   }
 
+  // ---------- 員工 ----------
+  // 這一位現在（或這一級）做什麼，一句話。
+  function staffLine(k, lv) {
+    var st = P.staff;
+    if (k === 'clerk') return '每天幫你把門票收進來，門票多賣 ' + st.clerkPct[lv - 1] + '%';
+    if (k === 'keeper') return '飼料少 ' + st.keeperPct[lv - 1] + '%';
+    if (k === 'guide') return '今天的客人想看的缸，招牌缸以外再多帶 ' + st.guideTanks[lv - 1] + ' 個';
+    return '開館那天店沒貨，幫你補一份（一天最多顧 ' + st.buyerShops[lv - 1] + ' 間，只用店賣的那種材料）';
+  }
+  function staffCard() {
+    var h = '<div class="card"><h2>員工</h2>';
+    if (!R.staffOpen(S)) return h + '<p class="dim">開了' + N.hall[P.staff.fromHalls - 1] + '以後可以請人。</p></div>';
+    R.STAFF.forEach(function (k) {
+      var one = R.staffOf(S, k), lv = Math.max(1, one.level), hireC = R.hireCost(S, k), trainC = R.trainCost(S, k);
+      var pay = P.staff.salary[k][lv - 1];
+      var head = N.staff[k] + (one.on ? '　' + one.level + ' 級' : one.level > 0 ? '　請走了（' + one.level + ' 級）' : '');
+      var line = staffLine(k, lv) + '。開館日薪水 ' + pay + ' 張';
+      if (one.on && trainC !== null) line += '。培訓到 ' + (one.level + 1) + ' 級：' + staffLine(k, one.level + 1) + '，薪水 ' + P.staff.salary[k][one.level] + ' 張';
+      var btn = one.on
+        ? (trainC !== null ? '<button class="btn small" data-a="train" data-x="' + k + '"' + (R.canTrain(S, k) ? '' : ' disabled') + '>培訓 ' + trainC + ' 張</button>' : '<span class="chip on">最高了</span>') +
+          ' <button class="btn small sec" data-a="dismiss" data-x="' + k + '">請走</button>'
+        : '<button class="btn small" data-a="hire" data-x="' + k + '"' + (R.canHire(S, k) ? '' : ' disabled') + '>' + (one.level > 0 ? '請回來 ' : '請 ') + hireC + ' 張</button>';
+      h += '<div class="opt"><div><div class="t">' + head + '</div><div class="d">' + line + '</div></div><div>' + btn + '</div></div>';
+    });
+    var owed = R.salaryCost(S);
+    h += '<p class="dim" style="margin-top:var(--s1)">' + (owed > 0 ? '開館的那天薪水一共 ' + owed + ' 張，排在飼料、水電後面，從當天的門票裡扣，不夠就扣到 0。休館不用付。' : '薪水只在開館的那天付，從當天的門票裡扣。') + '請走不退門票，等級留著。今天的客人：' + N.guest[R.guestOn(S)] + '。</p>';
+    return h + '</div>';
+  }
+
   // ---------- 主畫面 ----------
   function needText(n) {
     var left = n.need - n.have, done = left <= 0;
@@ -858,7 +1037,7 @@ var Rules = (function () {
       h += '<div class="opt"><div><div class="t">' + N.facility[id] + '　' + lv + ' 級</div><div class="d">' + what + (c ? '。升級要 ' + c.mats + ' 份材料（哪一種都可以）' : '') + '</div></div>' +
         (c ? '<button class="btn small" data-a="facility" data-x="' + id + '"' + (R.canFacility(S, id) ? '' : ' disabled') + '>' + c.tickets + ' 張</button>' : '<span class="chip on">最高了</span>') + '</div>';
     });
-    if (feedNow + powerNow > 0) h += '<p class="dim" style="margin-top:var(--s1)">開館的那天，飼料 ' + feedNow + ' 張、水電 ' + powerNow + ' 張，從當天的門票裡扣。休館不扣。</p>';
+    if (feedNow + powerNow > 0) h += '<p class="dim" style="margin-top:var(--s1)">開館的那天，飼料 ' + feedNow + ' 張、水電 ' + powerNow + ' 張' + (R.salaryCost(S) > 0 ? '、薪水 ' + R.salaryCost(S) + ' 張' : '') + '，從當天的門票裡扣。休館不扣。</p>';
     else h += '<p class="dim" style="margin-top:var(--s1)">修好 ' + P.costFromTanks + ' 個缸以後，開館的那天會有飼料和水電。</p>';
     h += '</div>';
 
@@ -882,6 +1061,8 @@ var Rules = (function () {
       h += '<p class="dim" style="margin-top:var(--s1)">店要有貨才開張。沒貨、休館都不會扣東西，貨也不會壞。</p>';
     }
     h += '</div>';
+
+    h += staffCard();
 
     // 材料
     h += '<div class="card"><div class="row between"><h2 style="margin:0">材料</h2><button class="btn link" data-a="open" data-x="swap">換材料</button></div><div class="mats">';
@@ -935,15 +1116,22 @@ var Rules = (function () {
       });
       if (rep.pop.specExtra > 0) h += '<li><span>「' + N.tank[rep.pop.spec.kind] + '專門館」的名氣</span><b>多 ' + rep.pop.specExtra + ' 張</b></li>';
       if (rep.pop.decorExtra > 0) h += '<li><span>裝修過的館</span><b>多 ' + rep.pop.decorExtra + ' 張</b></li>';
-      if (rep.bill.booth > 0) h += '<li><span>售票亭</span><b>多 ' + rep.bill.booth + ' 張</b></li>';
+      if (rep.bill.bonus > 0) h += '<li><span>招牌缸對上' + N.guest[rep.guest] + '</span><b>多 ' + rep.bill.bonus + ' 張</b></li>';
+      if (rep.bill.guide > 0) h += '<li><span>導覽員帶' + N.guest[rep.guest] + '多看幾缸</span><b>多 ' + rep.bill.guide + ' 張</b></li>';
+      if (rep.bill.booth - rep.bill.clerk > 0) h += '<li><span>售票亭</span><b>多 ' + (rep.bill.booth - rep.bill.clerk) + ' 張</b></li>';
+      if (rep.bill.clerk > 0) h += '<li><span>售票員</span><b>多 ' + rep.bill.clerk + ' 張</b></li>';
       if (rep.bill.gross === 0) h += '<li><span>缸裡沒有魚，沒有客人</span><b>0 張</b></li>';
       rep.bill.lots.forEach(function (n, lh) {
         if (n > 0) h += '<li><span>' + N.hall[lh] + '的' + N.lot[rep.lotKinds[lh]] + '</span><b>多 ' + n + ' 張</b></li>';
       });
-      if (rep.bill.feed + rep.bill.power > 0) {
+      rep.bill.restocked.forEach(function (n, lh) {
+        if (n > 0) h += '<li><span>採購員幫' + N.hall[lh] + '的' + N.lot[rep.lotKinds[lh]] + '補貨</span><b>' + n + ' 份</b></li>';
+      });
+      if (rep.bill.feed + rep.bill.power + rep.bill.salary > 0) {
         h += '<li><span>一共賣了</span><b>' + rep.bill.gross + ' 張</b></li>';
         if (rep.bill.feed > 0) h += '<li><span>飼料</span><b>−' + rep.bill.feed + ' 張</b></li>';
         if (rep.bill.power > 0) h += '<li><span>水電</span><b>−' + rep.bill.power + ' 張</b></li>';
+        if (rep.bill.salary > 0) h += '<li><span>薪水</span><b>−' + rep.bill.salary + ' 張</b></li>';
         h += '<li><span>實收</span><b>' + rep.bill.net + ' 張</b></li>';
       }
       h += '</ul>';
@@ -1036,6 +1224,8 @@ var Rules = (function () {
         if (d.done.lot) did.push('空地蓋了 ' + d.done.lot + ' 樣');
         if (d.done.lotup) did.push('空地上的升了 ' + d.done.lotup + ' 級');
         if (d.done.restock) did.push('補了 ' + d.done.restock + ' 份貨');
+        if (d.done.hire) did.push('請了 ' + d.done.hire + ' 位員工');
+        if (d.done.train) did.push('培訓了 ' + d.done.train + ' 次');
         if (did.length) h += '<p style="margin-top:var(--s2)">幫你做的：' + did.join('、') + '。</p>';
         else if (!ui.auto) h += '<p class="dim" style="margin-top:var(--s2)">門票和材料都留著，去修缸、買魚吧。</p>';
         return h + extraNotes(d) + '<div class="foot"><button class="btn full" data-a="close">回館裡看看</button></div>';
@@ -1079,7 +1269,13 @@ var Rules = (function () {
       ['休息區', '不用貨。每間店多賣 ' + P.lot.boost.join('、') + '%，門票也多 ' + P.lot.own.join('、') + '%（1、2、3 級）。'],
       ['補貨', '自己把材料放進店裡，自選材料也可以。開館而且有貨的那天才用掉一天份；沒貨、休館都不扣，貨不會壞。'],
       ['空地升級', '升到 2 級、3 級：淺海館 ' + P.lot.upgrade.map(function (u) { return u[0][0] + ' 份材料和 ' + u[0][1] + ' 張'; }).join('、') + '；珊瑚館 ' + P.lot.upgrade.map(function (u) { return u[1][0] + ' 份材料和 ' + u[1][1] + ' 張'; }).join('、') + '。'],
-      ['試玩版沒做', '三種客人、招牌缸、造景、把魚搬走。']
+      ['員工', '開了' + N.hall[P.staff.fromHalls - 1] + '以後可以請，四種各一位。請人 ' + R.STAFF.map(function (k) { return N.staff[k] + ' ' + P.staff.hire[k]; }).join('、') + ' 張。培訓到 2、3 級：' + R.STAFF.map(function (k) { return N.staff[k] + ' ' + P.staff.train[k].join('、'); }).join('；') + ' 張。請走不退，再請回來付請人的價錢，等級留著。'],
+      ['薪水', '每位每個開館日一筆（1、2、3 級）：' + R.STAFF.map(function (k) { return N.staff[k] + ' ' + P.staff.salary[k].join('、'); }).join('；') + ' 張。排在飼料、水電後面，從當天賣的扣到 0 為止。休館不付。'],
+      ['售票員', '門票多 ' + P.staff.clerkPct.join('、') + '%，跟售票亭的百分比加起來算一次。app 裡還會幫忙把門票收進來（試玩版本來就不用收）。'],
+      ['飼育員', '飼料少 ' + P.staff.keeperPct.join('、') + '%。'],
+      ['導覽員', '今天的客人想看的缸，招牌缸以外再多帶 ' + P.staff.guideTanks.join('、') + ' 個（人氣高的先），每個多賣一份那一缸的人氣。校外教學看一缸有 ' + P.schoolSpecies + ' 種魚，攝影社看有大魚的缸，約會的人看沉船（試玩版沒有沉船）。客人照日子輪。'],
+      ['採購員', '開館那天店沒貨，從手上補一份，一天最多顧 ' + P.staff.buyerShops.join('、') + ' 間。只用店賣的那種材料，自選材料不動；手上沒有就不補。'],
+      ['試玩版沒做', '換招牌缸（固定是第一缸）、造景、把魚搬走。']
     ];
     rows.forEach(function (r) { h += '<tr><th style="white-space:nowrap">' + r[0] + '</th><td>' + r[1] + '</td></tr>'; });
     return h + '</table><div class="foot"><button class="btn sec full" data-a="close">關掉</button></div>';
@@ -1122,7 +1318,7 @@ var Rules = (function () {
       case 'nospend':
         var g2 = R.noSpend(S); if (g2) commit('記好了，' + gainText(g2)); return;
       case 'next':
-        ui.toast = ''; var rep = R.nextDay(S), up = checkStar();
+        ui.toast = ''; var rep = R.nextDay(S, R.guestOn(S)), up = checkStar();
         ui.sheet = 'morning'; ui.data = { rep: rep, starUp: up, newWeek: rep.newWeek };
         store.save(S); render(); return;
       case 'pay':
@@ -1150,6 +1346,12 @@ var Rules = (function () {
         if (R.upgradeLot(S, site)) commit(N.lot[R.lotAt(S, site).kind] + '升到 ' + R.lotAt(S, site).level + ' 級了'); return;
       case 'restock':
         if (R.restock(S, site)) commit('補好了，貨夠開 ' + R.lotAt(S, site).stock + ' 天'); return;
+      case 'hire':
+        if (R.hire(S, x)) commit(N.staff[x] + '來上班了'); return;
+      case 'train':
+        if (R.train(S, x)) commit(N.staff[x] + '培訓到 ' + R.staffOf(S, x).level + ' 級了'); return;
+      case 'dismiss':
+        if (R.dismiss(S, x)) commit(N.staff[x] + '請走了，等級留著'); return;
       case 'persona': ui.auto = !!($('autoBox') && $('autoBox').checked); ui.persona = x; renderOver(); return;
       case 'playweek':
         ui.auto = !!($('autoBox') && $('autoBox').checked);
@@ -1157,7 +1359,7 @@ var Rules = (function () {
         for (var i = 0; i < 7; i++) {
           R.recordAs(S, ui.persona).forEach(function (gn) { var k = gn.kind || 'free'; sum.mats[k] = (sum.mats[k] || 0) + gn.count; });
           if (ui.auto) { var dn = R.autoManage(S); for (var key in dn) sum.done[key] = (sum.done[key] || 0) + dn[key]; }
-          var r = R.nextDay(S);
+          var r = R.nextDay(S, R.guestOn(S));
           if (r.recorded) sum.recorded++; else sum.closed++;
           sum.tickets += r.tickets;
           if (r.newWeek) sum.newWeek = true;

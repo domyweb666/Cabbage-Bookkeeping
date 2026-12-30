@@ -27,15 +27,18 @@ public struct MuseumLotGoal: Hashable, Sendable {
     public var isReady: Bool { shortTickets == 0 && shortMaterials == 0 }
 }
 
-/// 主線（修缸、開館）旁邊那張「下一樣」的卡：升設施，或是空地。
+/// 主線（修缸、開館）旁邊那張「下一樣」的卡：升設施、空地，或是請人和培訓。
 public enum MuseumSideGoal: Hashable, Sendable {
     case facility(MuseumFacilityGoal)
     case lot(MuseumLotGoal)
+    /// 請一位員工（level 是 1），或把在職的培訓一級。只收門票。
+    case staff(MuseumStaffGoal)
 
     public var price: MuseumPrice {
         switch self {
         case let .facility(goal): return goal.price
         case let .lot(goal): return goal.price
+        case let .staff(goal): return goal.price
         }
     }
 
@@ -44,6 +47,7 @@ public enum MuseumSideGoal: Hashable, Sendable {
         switch self {
         case let .facility(goal): return goal.tickets
         case let .lot(goal): return goal.tickets
+        case let .staff(goal): return goal.tickets
         }
     }
 
@@ -53,6 +57,7 @@ public enum MuseumSideGoal: Hashable, Sendable {
         switch self {
         case let .facility(goal): return goal.shortMaterials
         case let .lot(goal): return goal.shortMaterials
+        case .staff: return 0
         }
     }
 
@@ -257,13 +262,18 @@ extension MuseumGoal {
         return best
     }
 
-    /// 主線旁邊那張「下一樣」的卡：有空地還沒蓋先提這個；都蓋了，就拿設施和空地升級裡門票最便宜的（一樣便宜先提設施）。
-    /// 都做完了是 nil。只問設施的 nextFacility 還在，售票亭、過濾機房的視窗照用。
+    /// 主線旁邊那張「下一樣」的卡：有空地還沒蓋先提這個；都蓋了，就拿設施、空地升級、請人和培訓裡門票最便宜的
+    /// （一樣便宜先提設施，再來空地，最後員工）。都做完了是 nil。
+    /// 只問設施的 nextFacility 還在，售票亭、過濾機房的視窗照用；只問員工的是 nextStaff。
     public static func nextSide(_ state: MuseumState, params: MuseumParams = .standard) -> MuseumSideGoal? {
         let lot = nextLot(state, params: params)
         if let lot, lot.kind == nil { return .lot(lot) }
-        guard let facility = nextFacility(state, params: params) else { return lot.map { MuseumSideGoal.lot($0) } }
-        if let lot, lot.price.tickets < facility.price.tickets { return .lot(lot) }
-        return .facility(facility)
+        var best = nextFacility(state, params: params).map { MuseumSideGoal.facility($0) }
+        if let lot, best.map({ lot.price.tickets < $0.price.tickets }) ?? true { best = .lot(lot) }
+        if let staff = nextStaff(state, params: params),
+           best.map({ staff.price.tickets < $0.price.tickets }) ?? true {
+            best = .staff(staff)
+        }
+        return best
     }
 }

@@ -6,7 +6,8 @@ import Foundation
 // Museum 開頭的檔不碰存檔的讀寫和畫面：
 //   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換、
 //   MuseumTakeover 開館布置、星等、裝修、開場信，MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標，
-//   MuseumCosts 飼料、水電和結算單，MuseumFacility 售票亭和過濾機房，MuseumLots 空地上的店和休息區。
+//   MuseumCosts 飼料、水電和結算單，MuseumFacility 售票亭和過濾機房，MuseumLots 空地上的店和休息區，
+//   MuseumStaff 四種員工、薪水和培訓。
 // 欄位在套件外只能讀，要改一律走規則，缸位的數目才不會跟館數對不上。
 
 /// 四種材料各有幾份。
@@ -134,6 +135,80 @@ public struct MuseumLot: Codable, Hashable, Sendable {
     }
 }
 
+/// 一位員工：幾級、現在有沒有在館裡。
+public struct MuseumStaff: Codable, Hashable, Sendable {
+    /// 幾級，0 到 3。0 是從來沒請過；請來是 1 級，請走以後等級留著。
+    public internal(set) var level: Int
+    /// 現在有沒有請。請走了是 false，沒有效果也不用付薪水。
+    public internal(set) var isHired: Bool
+
+    init(level: Int = 0, isHired: Bool = false) {
+        self.level = level
+        self.isHired = isHired
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case level, isHired
+    }
+
+    /// 等級夾在範圍裡；0 級的不會是在職。
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        level = min(box.amount(.level), MuseumParams.standard.staffTopLevel)
+        isHired = level > 0 && (box.value(.isHired) ?? false)
+    }
+
+    /// 現在上班的等級：沒請、請走了都是 0。效果和薪水都看這個。
+    public var duty: Int { isHired ? level : 0 }
+}
+
+/// 四位員工。全館共用，每種最多一位。
+public struct MuseumCrew: Codable, Hashable, Sendable {
+    public internal(set) var clerk: MuseumStaff
+    public internal(set) var keeper: MuseumStaff
+    public internal(set) var guide: MuseumStaff
+    public internal(set) var buyer: MuseumStaff
+
+    init() {
+        clerk = MuseumStaff()
+        keeper = MuseumStaff()
+        guide = MuseumStaff()
+        buyer = MuseumStaff()
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case clerk, keeper, guide, buyer
+    }
+
+    /// 少一位、壞一位都只當那一位沒請。
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        clerk = box.value(.clerk) ?? MuseumStaff()
+        keeper = box.value(.keeper) ?? MuseumStaff()
+        guide = box.value(.guide) ?? MuseumStaff()
+        buyer = box.value(.buyer) ?? MuseumStaff()
+    }
+
+    public internal(set) subscript(kind: MuseumStaffKind) -> MuseumStaff {
+        get {
+            switch kind {
+            case .clerk: return clerk
+            case .keeper: return keeper
+            case .guide: return guide
+            case .buyer: return buyer
+            }
+        }
+        set {
+            switch kind {
+            case .clerk: clerk = newValue
+            case .keeper: keeper = newValue
+            case .guide: guide = newValue
+            case .buyer: buyer = newValue
+            }
+        }
+    }
+}
+
 /// 還沒換日的那一天做了什麼。拿過材料或按過「今天沒花錢」才會有。
 public struct MuseumDay: Codable, Hashable, Sendable {
     /// yyyy-MM-dd
@@ -224,6 +299,8 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var filterLevel: Int
     /// 每間館的空地上蓋了什麼，照館的順序，還沒蓋是 nil。數目一定等於 halls。有這一欄之前的存檔都是還沒蓋。
     public internal(set) var lots: [MuseumLot?]
+    /// 四位員工各幾級、有沒有請。有這一欄之前的存檔是都沒請。
+    public internal(set) var staff: MuseumCrew
     public internal(set) var schemaVersion: Int
 
     /// 剛開始：一缸海藻林和兩條小魚，其他缸位都是壞的。
@@ -239,6 +316,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         boothLevel = 0
         filterLevel = 0
         lots = [nil]
+        staff = MuseumCrew()
         mats = MuseumMats()
         free = params.startFree
         tickets = params.startTickets
@@ -263,7 +341,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         case openedOn, mats, free, tickets, halls, sites, store, star, today, lastDay, lastReconcileWeek
         case closedMonths, decor, decorStock, freeShips, gifted, log, schemaVersion
         case takeoverOn, paid, refits, extraDue, isVeteran, introSeen, starsSeen
-        case boothLevel, filterLevel, lots
+        case boothLevel, filterLevel, lots, staff
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -325,6 +403,8 @@ public struct MuseumState: Codable, Hashable, Sendable {
         // 舊存檔沒有空地：每間館都還沒蓋。壞掉的那一塊也當還沒蓋。
         let plots: [LooseItem<MuseumLot>?]? = box.value(.lots)
         lots = Self.fitted((plots ?? []).map { $0?.value }, halls: opened)
+        // 舊存檔沒有員工：都沒請。
+        staff = box.value(.staff) ?? MuseumCrew()
     }
 
     /// 空地的數目對齊館數：少了補還沒蓋的，多了丟掉。
@@ -369,6 +449,9 @@ extension MuseumState {
     public func lot(at hall: Int) -> MuseumLot? {
         lots.indices.contains(hall) ? lots[hall] : nil
     }
+
+    /// 這種員工現在上班的等級：沒請、請走了都是 0。
+    public func duty(of kind: MuseumStaffKind) -> Int { staff[kind].duty }
 
     /// 這樣設施現在幾級。
     public func level(of facility: MuseumFacility) -> Int {

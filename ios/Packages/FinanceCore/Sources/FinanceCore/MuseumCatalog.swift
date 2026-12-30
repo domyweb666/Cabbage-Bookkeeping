@@ -175,6 +175,18 @@ public enum MuseumLotKind: String, Codable, CaseIterable, Sendable {
     public var isShop: Bool { goods != nil }
 }
 
+/// 四種員工，全館各一位，可以培訓到 3 級。順序就是畫面上的順序。規則在 MuseumStaff.swift。
+public enum MuseumStaffKind: String, Codable, CaseIterable, Sendable {
+    /// 售票員：開館那天幫忙把門票收進來，門票也多賣一點。
+    case clerk
+    /// 飼育員：飼料變少。
+    case keeper
+    /// 導覽員：今天的客人想看的缸，除了招牌缸再多帶幾個。
+    case guide
+    /// 採購員：開館那天店沒貨，從手上的材料補一份。
+    case buyer
+}
+
 /// 專精的一級。
 public struct MuseumSpecStep: Hashable, Sendable {
     public var tanks: Int
@@ -313,6 +325,28 @@ public struct MuseumParams: Hashable, Sendable {
     /// 休息區自己讓門票多百分之幾，照 1、2、3 級。
     public var loungeOwn = [1, 2, 3]
 
+    // 員工（第三段）：售票員、飼育員、導覽員、採購員，全館各一位，1 到 3 級。請人和培訓只收門票。
+    /// 開到第幾館以後才能請人。
+    public var staffFromHalls = 2
+    /// 請一位要幾張門票。請走以後再請回來也是這個價錢，等級留著。
+    public var staffHire: [MuseumStaffKind: Int] = [.clerk: 150, .keeper: 120, .guide: 200, .buyer: 100]
+    /// 培訓到 2 級、3 級各要幾張門票。
+    public var staffTrain: [MuseumStaffKind: [Int]] = [
+        .clerk: [400, 1200], .keeper: [300, 1000], .guide: [500, 1500], .buyer: [200, 500],
+    ]
+    /// 每個開館日的薪水，照 1、2、3 級。排在飼料、水電後面扣，一樣扣到 0 為止。
+    public var staffSalary: [MuseumStaffKind: [Int]] = [
+        .clerk: [3, 5, 8], .keeper: [3, 5, 7], .guide: [3, 6, 9], .buyer: [2, 3, 4],
+    ]
+    /// 售票員讓門票多百分之幾，照 1、2、3 級。跟售票亭的百分比先加起來再算一次，不是乘兩次。
+    public var clerkPercent = [4, 7, 10]
+    /// 飼育員讓飼料少百分之幾，照 1、2、3 級。
+    public var keeperPercent = [30, 50, 70]
+    /// 導覽員在招牌缸以外，再多帶客人看幾個對得上的缸，照 1、2、3 級。
+    public var guideTanks = [1, 2, 3]
+    /// 採購員一個開館日最多顧幾間沒貨的店（一間補一份），照 1、2、3 級。
+    public var buyerShops = [1, 3, 5]
+
     /// 舊玩家一顆珍珠換幾張門票。
     public var ticketsPerPearl = 1
 
@@ -364,6 +398,26 @@ public struct MuseumParams: Hashable, Sendable {
 
     /// 這一級的休息區自己讓門票多百分之幾。
     public func loungeOwn(level: Int) -> Int { Self.step(loungeOwn, level) }
+
+    /// 員工最高幾級。請來是 1 級。
+    public var staffTopLevel: Int { (staffTrain.values.map(\.count).max() ?? 0) + 1 }
+
+    /// 這種員工在這一級，一個開館日的薪水。0 級（沒請）是 0。
+    public func salary(of kind: MuseumStaffKind, level: Int) -> Int {
+        level > 0 ? Self.step(staffSalary[kind], level) : 0
+    }
+
+    /// 這一級的售票員讓門票多百分之幾。0 級是 0。
+    public func clerkPercent(level: Int) -> Int { level > 0 ? Self.step(clerkPercent, level) : 0 }
+
+    /// 這一級的飼育員讓飼料少百分之幾。0 級是 0。
+    public func keeperPercent(level: Int) -> Int { level > 0 ? Self.step(keeperPercent, level) : 0 }
+
+    /// 這一級的導覽員多帶幾個缸。0 級是 0。
+    public func guideTanks(level: Int) -> Int { level > 0 ? Self.step(guideTanks, level) : 0 }
+
+    /// 這一級的採購員一天顧幾間店。0 級是 0。
+    public func buyerShops(level: Int) -> Int { level > 0 ? Self.step(buyerShops, level) : 0 }
 
     /// 照 1、2、3 級排的表裡拿這一級的。級數超出範圍照最近的算，沒有表是 0。
     private static func step(_ steps: [Int]?, _ level: Int) -> Int {

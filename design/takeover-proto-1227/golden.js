@@ -19,18 +19,20 @@ function shot(s) {
   const each = {};
   pop.tanks.forEach((t) => { each[t.site] = t.pop; });
   const sites = s.sites.map((t, i) => (!t ? '-' : `${t.kind}${t.hall}${t.level}:${t.fish.join('+')}=${each[i]}`));
-  // 最近一次過天的結算單：一共賣的／飼料／水電／其中店賣的。休館或還沒過過天是 0/0/0/0。
-  const bill = s.bill || { gross: 0, feed: 0, power: 0, shop: 0 };
+  // 最近一次過天的結算單：一共賣的／飼料／水電／其中店賣的／薪水。休館或還沒過過天是 0/0/0/0/0。
+  const bill = s.bill || { gross: 0, feed: 0, power: 0, shop: 0, salary: 0 };
+  // 員工：四位照順序，「幾級」加「在職 + 或不在 -」。招牌缸在第幾個缸位。
+  const crew = R.STAFF.map((k) => `${s.staff[k].level}${s.staff[k].on ? '+' : '-'}`).join('');
   // 空地：每間館一塊，沒蓋是 -，蓋了是「哪一種 幾級 : 貨還夠幾天」。
   const lots = s.lots.map((l) => (l ? `${l.kind}${l.level}:${l.stock}` : '-')).join(',');
   // 下一樣可以加強的：蓋空地、升設施、升空地上的。
   const side = R.nextSide(s);
-  const goal = !side ? '-' : (side.type === 'facility' ? side.id : side.type + side.hall) + `>${side.level}@${side.mats}/${side.tickets}`;
+  const goal = !side ? '-' : (side.type === 'facility' || side.type === 'staff' ? side.id : side.type + side.hall) + `>${side.level}@${side.mats}/${side.tickets}`;
   const need = needs ? `${needs.next}:` + needs.list.map((n) => `${KEY[n.key]}${n.have}/${n.need}`).join(',') : '-';
   return `d${s.day} m${R.KINDS.map((k) => s.mats[k]).join(',')} f${s.free} t${s.tickets} h${s.halls}`
     + ` p${s.paid} r[${s.decor.join('+')}] s${R.star(s)}`
     + ` pop${pop.total}=${pop.sum}+${pop.specExtra}+${pop.decorExtra} ${pop.spec.kind}${pop.spec.count}/${pop.spec.pct}`
-    + ` n${need} b${s.booth}w${s.filter} e${bill.gross}/${bill.feed}/${bill.power}/${bill.shop} L${lots} g${goal} | ${sites.join(' ')}`;
+    + ` n${need} b${s.booth}w${s.filter} e${bill.gross}/${bill.feed}/${bill.power}/${bill.shop}/${bill.salary} L${lots} S${crew}*${s.star} g${goal} | ${sites.join(' ')}`;
 }
 const bit = (x) => (x ? 1 : 0);
 const OPS = {
@@ -51,6 +53,12 @@ const OPS = {
   lotto: (s, h, kind) => bit(R.changeLot(s, +h, kind)),
   lotup: (s, h) => bit(R.upgradeLot(s, +h)),
   stock: (s, h) => bit(R.restock(s, +h)),
+  // 員工：請人、培訓、請走。star 是換招牌缸，nextg 是過一天而且指定來哪一種客人（導覽員要對上客人才有用）。
+  hire: (s, k) => bit(R.hire(s, k)),
+  train: (s, k) => bit(R.train(s, k)),
+  fire: (s, k) => bit(R.dismiss(s, k)),
+  star: (s, i) => { if (!s.sites[+i]) return 0; s.star = +i; return 1; },
+  nextg: (s, guest) => R.nextDay(s, guest).tickets,
   // 下面兩個只有測試用：直接塞自選材料和門票、把四種材料設成指定的數字。
   give: (s, free, tickets) => { s.free += +free; s.tickets += +tickets; return 1; },
   mats: (s, ...n) => { R.KINDS.forEach((k, i) => { s.mats[k] = +n[i]; }); return 1; },
@@ -85,6 +93,8 @@ function stepOf(before, after, name) {
     case 'lot': { const h = after.lots.findIndex((l, i) => l && !before.lots[i]); return `lot ${h} ${after.lots[h].kind}`; }
     case 'lotup': return `lotup ${after.lots.findIndex((l, i) => l && before.lots[i] && l.level > before.lots[i].level)}`;
     case 'restock': return `stock ${after.lots.findIndex((l, i) => l && before.lots[i] && l.stock > before.lots[i].stock)}`;
+    case 'hire': return `hire ${R.STAFF.find((k) => after.staff[k].on && !before.staff[k].on)}`;
+    case 'train': return `train ${R.STAFF.find((k) => after.staff[k].level > before.staff[k].level)}`;
     default: throw new Error('不認得的一步：' + name);
   }
 }
@@ -177,6 +187,25 @@ SCRIPTS['空地和店'] = [
   'lotto 1 gift', 'stock 1', 'stock 1', ...day('shop'), 'lotto 0 snack', 'stock 0', ...day('shop'), ...day('shop'), ...day('shop'),
   'fac booth', 'lotup 1', 'lotup 1', ...day('shop'),
 ];
+// 員工和薪水：一個館不能請、請人和培訓到滿、薪水排在水電後面、請走不退再請回來等級留著、
+// 飼育員省飼料、導覽員帶客人看別的缸（招牌缸對上沒對上都帶）、採購員只用店賣的那種材料補沒貨的店、休館不付薪水。
+// 門票不夠付薪水的情形試玩版走不到，在 MuseumStaffTests 裡測。
+const dayOf = (guest, ...cats) => [...cats.map((c) => 'rec ' + c), 'nextg ' + guest];
+SCRIPTS['員工和薪水'] = [
+  'give 200 30000', 'hire clerk', ...[1, 2, 3, 4, 5].map((i) => `repair ${i} food`), 'pay', 'pay', 'pay', 'pay',
+  ...[1, 2, 3, 4, 5].map((i) => `fish ${i} D04`), ...[1, 2, 3, 4, 5].map((i) => `up ${i}`), ...[1, 2, 3, 4].map((i) => `fish ${i} D04`),
+  'fish 5 V01', 'fish 5 D01', ...day('food'), 'train clerk', 'open',
+  'hire clerk', 'hire clerk', ...day('food'), 'train clerk', ...day('food'), 'train clerk', 'train clerk', ...day('food'),
+  'hire keeper', ...day('food'), 'train keeper', 'train keeper', 'train keeper', ...day('food'),
+  'fire keeper', 'fire keeper', 'train keeper', ...day('food'), 'hire keeper', ...day('food'),
+  ...dayOf('photo', 'food'), 'hire guide', ...dayOf('photo', 'food'), ...dayOf('class', 'food'), 'star 9', 'star 1', ...dayOf('photo', 'food'),
+  'train guide', ...dayOf('photo', 'food'), 'train guide', ...dayOf('photo', 'food'), 'star 5', ...dayOf('class', 'food'), ...dayOf('photo', 'food'),
+  ...dayOf('date', 'food'), 'nextg photo',
+  'lot 0 gift', 'lot 1 snack', 'mats 0 0 0 2', 'give -136 0', 'hire buyer', ...day('shop'), ...day('food'), ...day('food'), ...day('ride'),
+  'train buyer', 'mats 3 0 0 1', ...day('ride'), ...day('ride'), ...day(), 'none', 'next',
+  'fire clerk', 'fire guide', 'fire buyer', ...day('food'), 'hire buyer', 'train buyer', 'train buyer', 'mats 0 0 0 4', ...day('fun'), ...day('fun'),
+  'give 40 0', 'fac booth', 'fac booth', 'fac booth', 'hire clerk', ...dayOf('photo', 'fun'), 'hire guide', ...dayOf('photo', 'fun'),
+];
 // 亂按：固定種子，按得成按不成都比。
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const dice = rng(1227);
@@ -202,6 +231,10 @@ SCRIPTS['亂按'] = Array.from({ length: 520 }, (_, n) => (s) => {
   if (x < 0.95) return `stock ${r(2)}`;
   if (x < 0.97) return `lotup ${r(2)}`;
   if (x < 0.985) return `lotto ${r(2)} ${R.LOTS[r(3)]}`;
+  // 員工：一個館的時候請不到，開了第二館才請得到。
+  if (x < 0.990) return `hire ${R.STAFF[r(4)]}`;
+  if (x < 0.994) return `train ${R.STAFF[r(4)]}`;
+  if (x < 0.996) return `fire ${R.STAFF[r(4)]}`;
   // 試玩版只有兩個館，app 有五個，開第三館之後的不在這裡比。
   return s.halls < 2 ? 'open' : 'pay';
 });

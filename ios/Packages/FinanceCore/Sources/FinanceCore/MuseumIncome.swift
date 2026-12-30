@@ -56,15 +56,21 @@ public struct MuseumTakings: Hashable, Sendable {
     public let extra: Int
     /// 售票亭多賣的。
     public let booth: Int
+    /// 導覽員多帶客人去看別的缸，多賣的。
+    public let guide: Int
+    /// 售票員多賣的。
+    public let clerk: Int
 
-    init(base: Int, bonus: Int, extra: Int, booth: Int = 0) {
+    init(base: Int, bonus: Int, extra: Int, booth: Int = 0, guide: Int = 0, clerk: Int = 0) {
         self.base = base
         self.bonus = bonus
         self.extra = extra
         self.booth = booth
+        self.guide = guide
+        self.clerk = clerk
     }
 
-    public var total: Int { base + bonus + extra + booth }
+    public var total: Int { base + bonus + extra + booth + guide + clerk }
 }
 
 public enum MuseumIncome {
@@ -174,19 +180,26 @@ public enum MuseumIncome {
     public static func takings(
         _ state: MuseumState, guest: MuseumGuest, params: MuseumParams = .standard
     ) -> MuseumTakings {
-        let each = popularities(state, params: params)
-        let bonus = starHits(guest, state: state, params: params) ? each[state.star] : 0
+        let extras = guestExtras(guest, state: state, params: params)
+        let bonus = extras.indices.contains(state.star) ? extras[state.star] : 0
+        let guide = extras.reduce(0, +) - bonus
         let all = popularity(state, params: params)
         let extra = all.specExtra + all.refitExtra
-        // 售票亭算在全部門票上：每一缸、招牌多賣的、稱號和裝修都算。
+        // 售票亭算在全部門票上：每一缸、招牌和導覽員多賣的、稱號和裝修都算。
+        // 售票員的百分比跟售票亭的先加起來，在同一個數字上算一次；多出來的那一份記在售票員名下。
+        let sold = all.tanks + bonus + guide + extra
         let percent = params.percent(of: .booth, level: state.boothLevel)
+        let booth = rounded(sold * percent)
+        let both = rounded(sold * (percent + params.clerkPercent(level: state.duty(of: .clerk))))
         return MuseumTakings(
-            base: all.tanks, bonus: bonus, extra: extra, booth: rounded((all.tanks + bonus + extra) * percent)
+            base: all.tanks, bonus: bonus, extra: extra, booth: booth, guide: guide, clerk: both - booth
         )
     }
 
     /// 換日：手上那天過完了，每一缸把那天的門票留著等人來收，回傳一共留了幾張（扣掉開銷之後的實收）。
-    /// 稱號、裝修、售票亭和店多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
+    /// 稱號、裝修、售票亭、售票員和店多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
+    /// 有請售票員的話，換日的時候他會把留著的門票全部收進來（MuseumBill.collected），不用再按收門票。
+    /// 有請採購員的話，沒貨的店先補一份再開張。
     /// 只有拿過材料或按過「今天沒花錢」的日子會留；沒記帳的那天休館，什麼都不扣。同一天只算一次，時鐘倒退不算。
     /// 打開 app、跨過半夜都要先叫這個。guest 不給就照日期算，測試可以指定。
     @discardableResult
@@ -210,8 +223,10 @@ public enum MuseumIncome {
         state.lastDay = past.day
         guard past.isRecorded else { return nil }
         let visitor = guest ?? Self.guest(on: past.day, state: state, days: days)
-        let bill = Self.bill(state, guest: visitor, params: params)
-        let hit = starHits(visitor, state: state, params: params)
+        // 採購員先補貨，補了的店今天就開張。
+        let restocked = MuseumRules.runBuyer(&state, params: params)
+        var bill = slip(state, guest: visitor, restocked: restocked, params: params)
+        let extras = guestExtras(visitor, state: state, params: params)
         // 第 n 份之前一共賣了多少，換成扣完開銷剩多少，前後相減就是這一份留下的。
         var sold = 0
         var kept = 0
@@ -223,10 +238,10 @@ public enum MuseumIncome {
             return share
         }
         for (site, popularity) in popularities(state, params: params).enumerated() {
-            state.sites[site]?.due += keep(hit && site == state.star ? popularity * 2 : popularity)
+            state.sites[site]?.due += keep(popularity + extras[site])
         }
         state.extraDue = MuseumLimit.clamp(
-            state.extraDue + keep(bill.takings.extra + bill.takings.booth + bill.shop)
+            state.extraDue + keep(bill.takings.extra + bill.takings.booth + bill.takings.clerk + bill.shop)
         )
         // 開館而且有貨的店用掉一天份的貨。沒貨的不動，休館走不到這裡。
         for hall in state.lots.indices {
@@ -239,8 +254,14 @@ public enum MuseumIncome {
                 $0.shop += bill.shop
                 $0.feed += bill.feed
                 $0.power += bill.power
+                $0.salary += bill.salary
                 $0.tickets += bill.net
             }
+        }
+        // 售票員上班的日子，把留著的門票都收進來。
+        if state.duty(of: .clerk) > 0 {
+            bill.collected = state.due
+            collect(&state)
         }
         return bill
     }
