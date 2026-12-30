@@ -6,7 +6,7 @@ import SwiftUI
 
 /// 今天的門票：賣幾張、扣飼料、扣水電、實收幾張。照現在的樣子算，跟換日用的是同一份。
 struct MuseumBillCard: View {
-    let bill: MuseumBill
+    let bill: FinanceCore.MuseumBill
     /// 今天記過了（或按過「今天沒花錢」），館有開。
     let hasRecorded: Bool
 
