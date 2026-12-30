@@ -74,7 +74,9 @@ struct MuseumTodayCard: View {
             gains: model.museumTodayGains, noSpend: model.museumNoSpend, guest: model.museumGuest,
             isReconcileDue: model.isMuseumReconcileDue, month: model.pendingMonthClose,
             goal: goal, goalTitle: lines.title, goalHow: lines.how,
-            step: model.museumTodayStep(state, goal: goal, hasRecorded: hasRecorded)
+            step: model.museumTodayStep(state, goal: goal, hasRecorded: hasRecorded),
+            isShowDay: state.poolLevel > 0
+                && MuseumShowStatus.current(state, today: model.today, days: model.days, hasRecorded: hasRecorded) == .today
         )
     }
 
@@ -147,7 +149,7 @@ struct MuseumTodayCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 MuseumTodayHead(
                     state: page.state, today: page.today, gains: page.gains, noSpend: page.noSpend, done: done,
-                    onNoSpend: { model.takeNoSpendAndTell() }
+                    isShowDay: page.isShowDay, onNoSpend: { model.takeNoSpendAndTell() }
                 )
                 .frame(minHeight: density.rowHeight)
                 if page.state.due > 0, density == .full {

@@ -72,6 +72,13 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertGreaterThan(MuseumRules.restockRoom(at: 1, state: museum), 0)
     }
 
+    /// 畫面測試認的條件：lotsOut 的空地都蓋了、一位都還沒請，館上面那一條是一樣設施（最便宜）。
+    func testLotsOutNextSideIsAFacility() throws {
+        var museum = try XCTUnwrap(make(.lotsOut).state.museum)
+        MuseumIncome.collect(&museum)
+        guard case .facility? = MuseumGoal.nextSide(museum) else { return XCTFail("下一樣要是設施") }
+    }
+
     /// 員工的畫面測試認的條件：一位都沒請，館上面那一條是請採購員，門票夠請、培訓、請走再請回來。
     func testStaffDemoCanHireTheBuyer() throws {
         var museum = try XCTUnwrap(make(.staff).state.museum)

@@ -45,6 +45,8 @@ struct MuseumTodayFacts: Equatable {
     let goalTitle: String
     let goalHow: String?
     let step: MuseumTodayStep
+    /// 有表演池、今天開館了，而且今天是特展日。
+    var isShowDay = false
 
     /// 今天才接手、只有留下來的那一缸、一筆都還沒記：只講第一步，客人和對帳先不提。
     var isFirstStep: Bool {
@@ -171,6 +173,8 @@ struct MuseumTodayHead: View {
     let gains: [MuseumGain]
     let noSpend: MuseumNoSpend
     let done: Set<MuseumTodayDone>
+    /// 今天是特展日：「今天」旁邊多一個小標。
+    var isShowDay = false
     let onNoSpend: () -> Void
 
     private var credited: Int {
@@ -191,7 +195,7 @@ struct MuseumTodayHead: View {
         } else {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Gap.group) {
-                    title
+                    heading
                     slots(fills: false)
                     Spacer(minLength: 0)
                     noSpendView
@@ -204,11 +208,24 @@ struct MuseumTodayHead: View {
     private var twoRows: some View {
         VStack(alignment: .leading, spacing: Gap.tight) {
             HStack(spacing: Gap.group) {
-                title
+                heading
                 Spacer(minLength: 0)
                 noSpendView
             }
             slots(fills: true)
+        }
+    }
+
+    /// 「今天」，特展日後面多一個小標。
+    private var heading: some View {
+        HStack(spacing: Gap.item) {
+            title
+            if isShowDay {
+                MuseumTag(Words.Late.showDay, .good)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+                    .accessibilityIdentifier("museum-today-show")
+            }
         }
     }
 
