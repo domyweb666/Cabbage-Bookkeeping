@@ -1,3 +1,24 @@
+# Handoff: 經營成本第二段做完（空地三選一、紀念品店、小吃部、休息區、補貨、三個模型），等多米看截圖或真機
+
+> 2026-12-31。分支 work/costs-1230，已 push，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。規劃在 docs/經營成本與設施-規劃-2026-12-30.md（共四段，這是第二段）。規則的數字看下面那一節。
+
+- 規則（ae0915d）：MuseumLots.swift，每館一塊空地，修好 3 個缸才能蓋。
+- 畫面（e942f90、3466d51）：MuseumLotSheet.swift（三選一、補貨、升級、改蓋）、MuseumView+Lots.swift、Words+MuseumLots.swift；設施視窗多「空地」一區，結算單多「店和休息區多賣的」一行；館上面那一條改問 nextSide。
+- 3D（af518b4、76661f9）：草稿 lots.js，匯出後 Museum3D.bin 11.2 MB；空地、三種建築各三級、過濾設備跟等級換款；點空地開空地視窗（MuseumStage.onLot）。E 槽草稿沒進版控，備份在 E:\白菜記帳\design\aquarium\museum-app-backup-1230\。
+- 測試：Linux 規則 744 條全過；MuseumCostsUITests 12 條全過（run 52795202295 重跑那一份，Intel）；MuseumTodayTests、MuseumFlowTests/testOpenThirdHall 在 run 52781779333 過。截圖 483–511 在 design/costs-1230/。
+- 模擬：配得好大致回到加開銷以前的速度；全蓋紀念品店的吃喝派會一直沒貨。
+
+沒做、沒驗
+- 預設鏡頭看不清空地：淺海館的店在右下角被今天卡蓋掉大半，珊瑚館的空地在右上角被切到，標籤都看不到（505、506）。畫面可以拖（鏡頭 x 到 11，空地在 9.85），設施視窗也進得去。要改預設鏡頭或把空地換位置，等多米定。
+- 大字時館縮得很小（511）。
+- 售票亭模型沒放進館；蓋好、升級沒有過場動畫；五館過濾設備同一套。
+- SwiftLint、全部測試、真機、手錶沒跑。487–493、496–504、507–510 沒逐張細看。
+
+下一步
+- 多米看過再說要不要做第三段（員工、薪水、培訓）。併 main、出 29 版先問。
+
+---
+
 # Handoff: 經營成本第二段的規則寫完（空地三選一、紀念品店、小吃部、休息區、補貨），畫面和 3D 還沒接
 
 > 2026-12-30 深夜。分支 work/costs-1230，沒併 main、沒出版。副本在 D:\claude-tmp\baicai-ui-replan-1225。只做規則，app 畫面一行沒動。
