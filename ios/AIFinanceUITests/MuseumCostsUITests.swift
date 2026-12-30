@@ -120,6 +120,10 @@ final class MuseumCostsUITests: MuseumUITestCase {
         enterMuseum()
         collectIfDue()
         let before = try readNumber("museum-tickets")
+        goHall(0)
+        shot("505-館-淺海館有紀念品店")
+        goHall(1)
+        shot("506-館-珊瑚館的空地")
 
         openFacility()
         let sold = try readNumber("museum-bill-sold")
@@ -156,6 +160,7 @@ final class MuseumCostsUITests: MuseumUITestCase {
         XCTAssertTrue(wait("museum-lot-row-1", contains: "小吃部"), "設施那一列跟著變")
         closeFacility()
         expect("museum-tickets", before - 200, "珊瑚館的空地蓋一樣扣 200 張門票")
+        shot("507-館-珊瑚館蓋了小吃部")
     }
 
     /// 蓋好的紀念品店：貨幾份、一份換幾張；補到滿；升 2 級；改蓋休息區先確認，等級留著。
@@ -195,6 +200,10 @@ final class MuseumCostsUITests: MuseumUITestCase {
         launch("lotsOut")
         enterMuseum()
         collectIfDue()
+        goHall(0)
+        shot("508-館-淺海館休息區")
+        goHall(1)
+        shot("509-館-珊瑚館小吃部沒貨")
         openFacility()
         reach("museum-lot-row-1")
         XCTAssertTrue(label("museum-lot-row-1").contains("沒貨"), "沒貨要在那一列看得到")
@@ -219,6 +228,8 @@ final class MuseumCostsUITests: MuseumUITestCase {
         collectIfDue()
         XCTAssertTrue(any("museum-facility").waitForExistence(timeout: patience))
         shot("497-館-有空地可以蓋-深色")
+        goHall(0)
+        shot("510-館-淺海館-深色")
         openFacility()
         reach("museum-lot-row-1")
         shot("498-設施-空地-深色")
@@ -233,6 +244,7 @@ final class MuseumCostsUITests: MuseumUITestCase {
         launch("lots", extra: large)
         enterMuseum()
         collectIfDue()
+        shot("511-館-大字")
         openFacility()
         reach("museum-lot-row-1")
         shot("501-設施-空地-大字")
