@@ -41,7 +41,7 @@ extension Words {
         }
 
         /// 「水電現在 12 張，升級後 9 張。」
-        static func power(now: Int, after: Int) -> String {
+        static func powerChange(now: Int, after: Int) -> String {
             "水電現在 \(Money.grouped(now)) 張，升級後 \(Money.grouped(after)) 張。"
         }
 

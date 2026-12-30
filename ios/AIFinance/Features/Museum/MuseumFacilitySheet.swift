@@ -144,7 +144,7 @@ struct MuseumFacilityCard: View {
             line(Words.Costs.next(facility, level: level, percent: MuseumParams.standard.percent(of: facility, level: level)))
             if facility == .filter {
                 line(
-                    Words.Costs.power(
+                    Words.Costs.powerChange(
                         now: MuseumCosts.power(state), after: MuseumCosts.power(state, filterLevel: level)
                     )
                 )
