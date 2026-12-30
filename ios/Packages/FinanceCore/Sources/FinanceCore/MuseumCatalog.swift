@@ -151,6 +151,14 @@ public enum MuseumFacility: String, Codable, CaseIterable, Sendable {
     case booth
     /// 過濾機房：升級後水電變少。三級對應後場的三款過濾設備。
     case filter
+    /// 飼料間：升級後飼料變少。開始有開銷以後就能蓋。規則在 MuseumLate.swift，下面三樣也是。
+    case pantry
+    /// 導覽板：對上今天客人的那幾缸（招牌缸、導覽員帶去的）每一缸多賣的變多。開到第 3 館以後。
+    case board
+    /// 繁殖室：每隔幾個開館日生一隻小魚。開到第 5 館以後。
+    case nursery
+    /// 表演池：每週六是特展日，那天開館門票多賣一截。開到第 5 館以後。
+    case pool
 }
 
 /// 每間館的空地上可以蓋的三種，一塊地只能蓋一種。順序就是畫面上的順序。
@@ -276,9 +284,15 @@ public struct MuseumParams: Hashable, Sendable {
     /// 水電：蓋在第幾館的缸，一份是十分之幾張門票。越後面的館越耗。
     public var powerHallTenths = [2, 12, 30, 40, 46]
     /// 設施每一級的效果，第 0 個是還沒升級。售票亭是門票多百分之幾，過濾機房是水電少百分之幾。
+    /// 飼料間是飼料少百分之幾（飼育員省完剩下的再省）；導覽板是對上客人的那幾缸，多賣的那一份再多百分之幾；
+    /// 繁殖室是生出大魚的機會百分之幾；表演池是特展日門票多百分之幾。
     public var facilityPercent: [MuseumFacility: [Int]] = [
         .booth: [0, 8, 16, 25],
         .filter: [0, 20, 35, 50],
+        .pantry: [0, 20, 35, 50],
+        .board: [0, 25, 50, 100],
+        .nursery: [0, 10, 20, 30],
+        .pool: [0, 50, 100, 150],
     ]
     /// 設施升到下一級要多少，照 1、2、3 級。材料哪一種都收。
     public var facilityPrice: [MuseumFacility: [MuseumPrice]] = [
@@ -290,7 +304,35 @@ public struct MuseumParams: Hashable, Sendable {
             MuseumPrice(materials: 6, tickets: 60), MuseumPrice(materials: 12, tickets: 500),
             MuseumPrice(materials: 20, tickets: 3000),
         ],
+        .pantry: [
+            MuseumPrice(materials: 6, tickets: 60), MuseumPrice(materials: 12, tickets: 300),
+            MuseumPrice(materials: 20, tickets: 1500),
+        ],
+        .board: [
+            MuseumPrice(materials: 8, tickets: 400), MuseumPrice(materials: 14, tickets: 1800),
+            MuseumPrice(materials: 20, tickets: 6000),
+        ],
+        .nursery: [
+            MuseumPrice(materials: 10, tickets: 2000), MuseumPrice(materials: 16, tickets: 4500),
+            MuseumPrice(materials: 24, tickets: 9000),
+        ],
+        .pool: [
+            MuseumPrice(materials: 10, tickets: 3000), MuseumPrice(materials: 16, tickets: 7000),
+            MuseumPrice(materials: 24, tickets: 14000),
+        ],
     ]
+
+    // 後面四樣設施（第四段，MuseumLate.swift）：飼料間、導覽板、繁殖室、表演池。
+    /// 開到第幾館以後才能蓋。沒寫的不看館數（飼料間另外看有沒有開銷）。
+    public var facilityFromHalls: [MuseumFacility: Int] = [.board: 3, .nursery: 5, .pool: 5]
+    /// 「下一樣」那張卡只在這麼多個開館日內省得回門票價的時候才提飼料間。要升還是隨時能升。
+    public var pantryPaybackDays = 50
+    /// 繁殖室每隔幾個開館日生一隻，照 1、2、3 級。
+    public var nurseryDays = [5, 4, 3]
+    /// 繁殖室最多留幾隻還沒接走的小魚。滿了就先不生，接走了才繼續。
+    public var nurseryRoom = 3
+    /// 特展日是星期幾：0 是週日、6 是週六（跟 Days.weekday 一樣）。
+    public var showWeekday = 6
 
     // 空地（第二段）：每間館一塊，蓋紀念品店、小吃部、休息區其中一樣，各 1 到 3 級。開始有開銷以後才能蓋。
     /// 在第幾館的空地上蓋要多少。材料哪一種都收。
@@ -380,6 +422,12 @@ public struct MuseumParams: Hashable, Sendable {
         guard let steps = facilityPercent[facility], !steps.isEmpty else { return 0 }
         return steps[min(max(level, 0), steps.count - 1)]
     }
+
+    /// 這樣設施要開到第幾館才能蓋。沒有限制是 1。
+    public func fromHalls(of facility: MuseumFacility) -> Int { facilityFromHalls[facility] ?? 1 }
+
+    /// 這一級的繁殖室每隔幾個開館日生一隻。0 級是 0。
+    public func nurseryDays(level: Int) -> Int { level > 0 ? Self.step(nurseryDays, level) : 0 }
 
     /// 空地上蓋的最高幾級。蓋好是 1 級。
     public var lotTopLevel: Int { lotUpgrade.count + 1 }

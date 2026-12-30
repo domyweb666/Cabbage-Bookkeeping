@@ -7,6 +7,8 @@
 // 模擬裡的人每天都會自己收門票、自己補貨，所以售票員代收、採購員補貨在這裡看不出好處，只看得到薪水。
 // node sim-costs.js stage1 會多印第一段原本那張表（有開銷不升設施、開銷占門票幾成）。
 // node sim-costs.js staff 只印員工那張表。
+// 第四張表（後面四樣設施）：飼料間、導覽板、繁殖室、表演池加進來前後，開到各館的天數；開了第 5 館以後多久買齊、每天實收差多少。
+// node sim-costs.js late 只印這張表。前三張表都不算這四樣（跟第三段做完的時候一樣），才看得出前後差多少。
 const fs = require('fs');
 const path = require('path');
 
@@ -18,6 +20,9 @@ const load = () => new Function(found[1] + '\nreturn Rules;')();
 const MAX_DAYS = 2500;
 // 開了第 5 館以後再跑幾天，看五塊空地都有東西時店占幾成。
 const AFTER_DAYS = 60;
+// 第四張表：開了第 5 館以後跑久一點，看後面四樣設施多久買齊。
+const LATE_AFTER_DAYS = 600;
+const LATE_IDS = ['pantry', 'board', 'nursery', 'pool'];
 // 試別的數字：node sim-costs.js '{"powerHallTenths":[2,10,20,30,40],"lot":{"boost":[5,10,15]},"staff":{"fromHalls":3}}'
 // 會蓋掉 index.html 裡 P 的同名欄位，lot、staff 裡面的只蓋有寫的那幾欄。
 const ARGS = process.argv.slice(2);
@@ -64,15 +69,33 @@ function pickStar(R, s, guest) {
 
 // lots：五塊空地的配法（g 紀念品店、s 小吃部、l 休息區，例如 'sglsg'），不給就是不管空地。
 // staff：每種員工最高請到幾級，例如 { clerk: 3, keeper: 2 }，不給就是不請人。guests：有沒有客人（招牌缸對上會多賣）。
-function run({ persona, costs, facilities, big, lots, top, staff, guests }) {
+// 代管只會買「下一樣」裡最便宜的，空地升級被 top 擋住的時候後面的設施就永遠輪不到。
+// 所以後面四樣在這裡另外買：便宜的先，買得起就買。飼料間要省得回來才買（跟「下一樣」那張卡同一條）。
+// hallFirst 是先顧開館：1000 張以上的等五個館都開了才買。
+function buyLate(R, s, hallFirst) {
+  const open = LATE_IDS.filter((id) => R.facilityCost(s, id) && R.canFacility(s, id) && (id !== 'pantry' || R.pantryWorth(s)))
+    .filter((id) => !hallFirst || s.halls >= 5 || R.facilityCost(s, id).tickets < 1000)
+    .sort((a, b) => R.facilityCost(s, a).tickets - R.facilityCost(s, b).tickets);
+  return open.length > 0 && R.buyFacility(s, open[0]);
+}
+
+// late：要不要算後面四樣設施（true 是四樣都算，也可以給一串代號只算那幾樣）。after：開了第 5 館以後再跑幾天。
+function run({ persona, costs, facilities, big, lots, top, staff, guests, late, after, hallFirst }) {
   const R = load();
   extend(R);
   const P = R.P;
   for (const key of Object.keys(OVERRIDE)) {
-    if (key === 'lot' || key === 'staff') Object.assign(P[key], OVERRIDE[key]); else P[key] = OVERRIDE[key];
+    if (key === 'lot' || key === 'staff') Object.assign(P[key], OVERRIDE[key]);
+    else if (key === 'facility') Object.keys(OVERRIDE.facility).forEach((id) => Object.assign(P.facility[id], OVERRIDE.facility[id]));
+    else P[key] = OVERRIDE[key];
   }
   if (!costs) P.costFromTanks = Infinity;
   if (!facilities) R.FACILITIES.forEach((id) => { P.facility[id].price = []; });
+  LATE_IDS.forEach((id) => { if (!(late === true || (Array.isArray(late) && late.includes(id)))) P.facility[id].price = []; });
+  const until = after || AFTER_DAYS;
+  // 後面四樣各在第幾天升到滿級、花了多少門票；開了第 5 館以後繁殖室生了幾隻、特展多賣幾張。
+  const lateDay = {}, lateWas = {};
+  let lateSpent = 0, showSold = 0, allDay = 0;
   R.AUTO.lots = lots ? lots.split('').map((c) => ({ g: 'gift', s: 'snack', l: 'lounge' }[c])) : null;
   R.AUTO.top = top || 3;
   R.AUTO.staff = staff || null;
@@ -81,20 +104,29 @@ function run({ persona, costs, facilities, big, lots, top, staff, guests }) {
   // 每一段（開了幾館）的毛收入、店賣的、開銷加總。
   const stage = {};
   let done = 0;
-  for (let d = 1; d <= MAX_DAYS && done < AFTER_DAYS; d++) {
+  for (let d = 1; d <= MAX_DAYS && done < until; d++) {
     R.recordAs(s, persona);
     // 每天記滿還對帳的人：每週多 5 份自選（對帳），每 30 天多 10 份（月結）。
     if (persona === 'keen') { if (d % 7 === 0) s.free += 5; if (d % 30 === 0) s.free += 10; }
     for (let guard = 0; guard < 2000; guard++) {
       if (big && buyBig(R, s)) continue;
-      if (!R.autoStep(s)) break;
+      if (R.autoStep(s)) continue;
+      if (!(late && buyLate(R, s, hallFirst))) break;
     }
     if (!hallDay[s.halls]) hallDay[s.halls] = d;
+    LATE_IDS.forEach((id) => {
+      const lv = R.level(s, id), was = lateWas[id] || 0;
+      for (let n = was; n < lv; n++) lateSpent += PRICES[id][n];
+      lateWas[id] = lv;
+      if (lv >= 3 && !lateDay[id]) lateDay[id] = d;
+    });
+    if (!allDay && LATE_IDS.every((id) => lateDay[id])) allDay = d;
     const guest = guests ? R.guestOn(s) : undefined;
     if (guest) pickStar(R, s, guest);
     if (R.isRecorded(s)) {
-      const b = R.bill(s, guest);
-      const st = stage[s.halls] || (stage[s.halls] = { gross: 0, shop: 0, cost: 0, cost0: 0, cost3: 0, feed: 0, open: 0, empty: 0, salary: 0, days: 0 });
+      const b = R.bill(s, guest, R.isShowDay(s));
+      const st = stage[s.halls] || (stage[s.halls] = { gross: 0, shop: 0, cost: 0, cost0: 0, cost3: 0, feed: 0, open: 0, empty: 0, salary: 0, days: 0, net: 0 });
+      st.net += b.net; showSold += b.show;
       st.gross += b.gross; st.shop += b.shop; st.cost += b.feed + b.power; st.feed += b.feed; st.salary += b.salary; st.days++;
       st.cost0 += b.feed + Math.min(b.gross - b.feed, R.powerCost(s, 0));
       st.cost3 += b.feed + Math.min(b.gross - b.feed, R.powerCost(s, 3));
@@ -106,8 +138,10 @@ function run({ persona, costs, facilities, big, lots, top, staff, guests }) {
     R.nextDay(s, guest);
     if (s.halls >= 5) done++;
   }
-  return { hallDay, stage, s };
+  return { hallDay, stage, s, lateDay, lateSpent, showSold, allDay };
 }
+// 後面四樣每一級的門票價（規則裡的價錢在 run 裡會被清掉，先抄一份）。
+const PRICES = (() => { const P = load().P, out = {}; LATE_IDS.forEach((id) => { out[id] = P.facility[id].price.map((c) => c[1]); }); return out; })();
 
 const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '-');
 const slower = (a, b) => (a && b ? (b >= a ? '+' : '') + Math.round((b - a) / a * 100) + '%' : '-');
@@ -176,6 +210,35 @@ function staffTable() {
 }
 if (ARGS.includes('staff')) { staffTable(); process.exit(0); }
 
+// ---- 後面四樣設施
+// 每一種人用自己配得最好的空地，請售票員 2 級、飼育員 2 級、導覽員 2 級（導覽板要有對上的缸才有用），有客人。
+function lateTable() {
+  const total = LATE_IDS.reduce((a, id) => a + PRICES[id].reduce((x, y) => x + y, 0), 0);
+  console.log('\n######## 後面四樣設施：加進來前後，開到第 2／3／4／5 館的天數 ########');
+  console.log('四樣全部升滿一共 ' + total + ' 張門票（飼料間 ' + PRICES.pantry.join('、') + '；導覽板 ' + PRICES.board.join('、') + '；繁殖室 ' + PRICES.nursery.join('、') + '；表演池 ' + PRICES.pool.join('、') + '）');
+  const crew = { clerk: 2, keeper: 2, guide: 2 };
+  for (const [big, label] of BUY) {
+    for (const persona of ['food', 'mixed', 'shop', 'keen', 'light']) {
+      const plan = PLANS.map((lots) => tryPlan(persona, big, lots, true)).sort((a, b) => fifth(a.r) - fifth(b.r))[0];
+      const args = { persona, costs: true, facilities: true, big, lots: plan.lots, top: plan.top, staff: crew, guests: true, after: LATE_AFTER_DAYS };
+      const before = run({ ...args, late: false });
+      const after = run({ ...args, late: true });
+      const early = run({ ...args, late: true, hallFirst: true });
+      const net = (r) => { const st = r.stage[5] || {}; return st.days ? Math.round(st.net / st.days) : 0; };
+      const lv = LATE_IDS.map((id) => R0.N.facility[id] + ' ' + R0.level(after.s, id) + ' 級' + (after.lateDay[id] ? '（第 ' + after.lateDay[id] + ' 天滿）' : '')).join('、');
+      const h5 = after.hallDay[5];
+      console.log(`${NAMES[persona]}，${label}（空地 ${plan.lots}）`);
+      console.log(`  加之前　　　　　${days(before)}，開了第 5 館以後開館日平均實收 ${net(before)} 張`);
+      console.log(`  四樣都加、先顧開館 ${days(early)}（第 5 館 ${slower(before.hallDay[5], early.hallDay[5])}），四樣全滿${early.allDay ? '在開第 5 館後 ' + (early.allDay - early.hallDay[5]) + ' 天' : '還沒到'}，實收 ${net(early)} 張（${slower(net(before), net(early))}）`);
+      console.log(`  四樣都加、買得起就買 ${days(after)}（第 5 館 ${slower(before.hallDay[5], h5)}），開了第 5 館以後開館日平均實收 ${net(after)} 張（${slower(net(before), net(after))}）`);
+      console.log(`  　${lv}`);
+      console.log(`  　四樣全滿：${after.allDay ? '第 ' + after.allDay + ' 天（開第 5 館後 ' + (after.allDay - h5) + ' 天）' : '跑到第 ' + (h5 ? h5 + LATE_AFTER_DAYS : MAX_DAYS) + ' 天還沒滿'}；花在這四樣 ${after.lateSpent} 張；繁殖室生了 ${after.s.born || 0} 隻；特展一共多賣 ${after.showSold} 張`);
+    }
+  }
+}
+const R0 = load();
+if (ARGS.includes('late')) { lateTable(); process.exit(0); }
+
 console.log('\n######## 三種情況：開到第 2／3／4／5 館的天數 ########');
 for (const [big, label] of BUY) {
   for (const persona of ['food', 'mixed', 'shop', 'keen', 'light']) {
@@ -208,3 +271,5 @@ for (const [big, label] of BUY) {
 }
 
 staffTable();
+
+lateTable();

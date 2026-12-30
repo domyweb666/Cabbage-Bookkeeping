@@ -106,7 +106,7 @@ var Rules = (function () {
     hall: ['淺海館', '珊瑚館'],
     piece: ['招牌', '門口的燈', '售票口', '大廳的窗', '外牆', '屋頂'],
     decor: { carpet: '新地毯', lamp: '水母燈', screen: '海底大螢幕' },
-    facility: { booth: '售票亭', filter: '過濾機房' },
+    facility: { booth: '售票亭', filter: '過濾機房', pantry: '飼料間', board: '導覽板', nursery: '繁殖室', pool: '表演池' },
     lot: { gift: '紀念品店', snack: '小吃部', lounge: '休息區' },
     staff: { clerk: '售票員', keeper: '飼育員', guide: '導覽員', buyer: '採購員' },
     guest: { 'class': '校外教學', photo: '攝影社', date: '約會的人' }
@@ -152,8 +152,20 @@ var Rules = (function () {
     // 售票亭：門票多百分之幾。過濾機房：水電少百分之幾。
     facility: {
       booth: { pct: [0, 8, 16, 25], price: [[6, 120], [12, 900], [20, 5000]] },
-      filter: { pct: [0, 20, 35, 50], price: [[6, 60], [12, 500], [20, 3000]] }
+      filter: { pct: [0, 20, 35, 50], price: [[6, 60], [12, 500], [20, 3000]] },
+      // 後面四樣（2026-12-31 第四段）。fromHalls 是開到第幾館以後才能蓋，沒寫就不看館數。
+      // 飼料間：飼料少百分之幾（飼育員省完剩下的再省）。開始有開銷以後才能蓋。
+      // paybackDays：「下一樣」那張卡只在這麼多個開館日內省得回門票價的時候才提飼料間（要升還是隨時能升）。
+      pantry: { pct: [0, 20, 35, 50], price: [[6, 60], [12, 300], [20, 1500]], paybackDays: 50 },
+      // 導覽板：對上今天客人的那幾缸（招牌缸、導覽員帶去的），每一缸多賣的那一份再多百分之幾。
+      board: { pct: [0, 25, 50, 100], price: [[8, 400], [14, 1800], [20, 6000]], fromHalls: 3 },
+      // 繁殖室：每隔 days 個開館日生一隻小魚，pct 是生出大魚的機會。最多留 room 隻，滿了先不生。
+      nursery: { pct: [0, 10, 20, 30], price: [[10, 2000], [16, 4500], [24, 9000]], fromHalls: 5, days: [5, 4, 3], room: 3 },
+      // 表演池：特展日（每週第 showDow 天，週六）有開館的話門票多百分之幾。沒開館就沒有，不補。
+      pool: { pct: [0, 50, 100, 150], price: [[10, 3000], [16, 7000], [24, 14000]], fromHalls: 5 }
     },
+    // 特展日是一週的第幾天：1 是週一，6 是週六。
+    showDow: 6,
     // 空地（2026-12-30 第二段）：每間館一塊，蓋紀念品店、小吃部、休息區其中一樣，各 1 到 3 級。
     // 開始有開銷（修好 3 個缸）以後才能蓋。
     lot: {
@@ -197,7 +209,7 @@ var Rules = (function () {
     // 校外教學要看到幾種魚。
     schoolSpecies: 3
   };
-  var FACILITIES = ['booth', 'filter'];
+  var FACILITIES = ['booth', 'filter', 'pantry', 'board', 'nursery', 'pool'];
   var LOTS = ['gift', 'snack', 'lounge'];
   var STAFF = ['clerk', 'keeper', 'guide', 'buyer'];
   // 三種客人，照 app 的順序。試玩版沒有沉船，約會的人永遠對不上。
@@ -235,7 +247,7 @@ var Rules = (function () {
       v: 1, day: 1, tickets: P.startTickets, mats: { food: 0, ride: 0, fun: 0, shop: 0 }, free: P.startFree,
       halls: 1, sites: sites, paid: 0, decor: [], today: { count: 0, credited: 0, noSpend: false },
       earned: 0, closed: 0, starSeen: 1, letter: false, booth: 0, filter: 0, bill: null, lots: [null],
-      staff: newCrew(), star: 0
+      staff: newCrew(), star: 0, pantry: 0, board: 0, nursery: 0, pool: 0, babies: [], breedDays: 0, born: 0
     };
   }
   function week(s) { return Math.floor((s.day - 1) / 7) + 1; }
@@ -302,12 +314,30 @@ var Rules = (function () {
   function level(s, id) { return s[id] || 0; }
   function facilityPct(s, id) { return P.facility[id].pct[level(s, id)]; }
   // 飼料、水電照現在的樣子一天要多少（還沒扣到 0 之前的數字）。缸不到 3 個都是 0。不滿一張的零頭不收。
-  // lv 是飼育員當成幾級來算（0 是沒請），不給就是現在的。
-  function feedCost(s, lv) {
+  // lv 是飼育員當成幾級來算（0 是沒請），plv 是飼料間當成幾級，不給就是現在的。
+  // 兩個是接著省的：飼育員先省，剩下的飼料間再省。都滿級剩原本的 15%，不會變成 0。
+  function feedCost(s, lv, plv) {
     if (tanks(s).length < P.costFromTanks) return 0;
     var tenths = 0, cut = staffStep(P.staff.keeperPct, lv === undefined ? duty(s, 'keeper') : lv);
+    var less = P.facility.pantry.pct[plv === undefined ? level(s, 'pantry') : plv];
     tanks(s).forEach(function (t) { t.fish.forEach(function (id) { tenths += P.feedTenths[FISH_BY[id].size]; }); });
-    return Math.floor(tenths * (100 - cut) / 1000);
+    return Math.floor(tenths * (100 - cut) * (100 - less) / 100000);
+  }
+  // 飼育員和飼料間加起來，飼料一共少百分之幾（不滿 1% 的不算）。
+  function feedCut(s) {
+    var left = (100 - staffStep(P.staff.keeperPct, duty(s, 'keeper'))) * (100 - facilityPct(s, 'pantry'));
+    return 100 - Math.ceil(left / 100);
+  }
+  // 飼料間再升一級，開館一天少付幾張飼料。滿級、省不到一張都是 0。
+  function pantrySaving(s) {
+    var lv = level(s, 'pantry');
+    if (lv >= P.facility.pantry.price.length) return 0;
+    return feedCost(s, undefined, lv) - feedCost(s, undefined, lv + 1);
+  }
+  // 飼料間現在升划不划算：省得到，而且 paybackDays 個開館日內省得回這一級的門票價。
+  function pantryWorth(s) {
+    var c = P.facility.pantry.price[level(s, 'pantry')], save = pantrySaving(s);
+    return !!c && save > 0 && c[1] <= save * P.facility.pantry.paybackDays;
   }
   // 薪水：在職的每一位照等級加起來。
   function salaryCost(s) {
@@ -328,11 +358,21 @@ var Rules = (function () {
     list.sort(function (a, b) { return b.pop - a.pop || a.site - b.site; });
     return list.slice(0, n).map(function (x) { return x.site; });
   }
+  // 今天對上客人的缸位：招牌缸（有對上的話）在前，再來是導覽員帶去的。
+  function hitSites(s, guest) {
+    var star = s.star || 0, list = guest && wants(guest, s.sites[star]) ? [star] : [];
+    return list.concat(guidedSites(s, guest));
+  }
   // 對上客人多賣的：招牌缸對上的（bonus）、導覽員帶去的（guide），各多賣一份那一缸的人氣。guest 不給就是沒對上。
+  // board 是導覽板：對上的每一缸，多賣的那一份再多百分之幾。
   function guestExtra(s, guest) {
-    var star = s.star || 0, bonus = guest && wants(guest, s.sites[star]) ? tankScore(s.sites[star]).pop : 0, guide = 0;
-    guidedSites(s, guest).forEach(function (i) { guide += tankScore(s.sites[i]).pop; });
-    return { bonus: bonus, guide: guide };
+    var star = s.star || 0, bonus = 0, guide = 0, board = 0, pct = facilityPct(s, 'board');
+    hitSites(s, guest).forEach(function (i) {
+      var pop = tankScore(s.sites[i]).pop;
+      if (i === star) bonus += pop; else guide += pop;
+      board += Math.round(pop * pct / 100);
+    });
+    return { bonus: bonus, guide: guide, board: board };
   }
   // 採購員今天會幫哪幾間店補貨：每間館補幾份（0 或 1）。只補沒貨的店，只用那間店賣的那一種材料，自選不動。
   function buyerPlan(s) {
@@ -377,18 +417,20 @@ var Rules = (function () {
   // 開銷只從這一天賣的扣，先扣飼料、再扣水電、最後扣薪水，扣到 0 為止。
   // guest 是今天來哪一種客人，不給就是招牌缸沒對上。採購員會補的店也算有貨（restocked）。
   // booth 是售票亭和售票員一起多賣的：兩邊的百分比先加起來，在同一個數字上算一次。
-  function bill(s, guest) {
-    var pop = popularity(s), hit = guestExtra(s, guest), base = pop.total + hit.bonus + hit.guide;
+  // show 是那天是不是特展日（有表演池才有差）：算在同一個數字上，自己一份，不跟售票亭互乘。
+  function bill(s, guest, show) {
+    var pop = popularity(s), hit = guestExtra(s, guest), base = pop.total + hit.bonus + hit.guide + hit.board;
     var boothOnly = Math.round(base * facilityPct(s, 'booth') / 100);
     var booth = Math.round(base * (facilityPct(s, 'booth') + staffStep(P.staff.clerkPct, duty(s, 'clerk'))) / 100);
-    var sold = base + booth, lots = [], shop = 0, restocked = buyerPlan(s);
+    var showSold = show ? Math.round(base * facilityPct(s, 'pool') / 100) : 0;
+    var sold = base + booth + showSold, lots = [], shop = 0, restocked = buyerPlan(s);
     for (var h = 0; h < s.halls; h++) { lots.push(restocked[h] ? lotSaleOpen(s, h, sold) : lotSale(s, h, sold)); shop += lots[h]; }
     var gross = sold + shop;
     var feed = Math.min(gross, feedCost(s));
     var power = Math.min(gross - feed, powerCost(s));
     var salary = Math.min(gross - feed - power, salaryCost(s));
     return {
-      pop: pop, bonus: hit.bonus, guide: hit.guide, booth: booth, clerk: booth - boothOnly, sold: sold, lots: lots, shop: shop,
+      pop: pop, bonus: hit.bonus, guide: hit.guide, board: hit.board, show: showSold, booth: booth, clerk: booth - boothOnly, sold: sold, lots: lots, shop: shop,
       restocked: restocked, gross: gross, feed: feed, power: power, salary: salary, net: gross - feed - power - salary
     };
   }
@@ -397,16 +439,80 @@ var Rules = (function () {
     var l = lotAt(s, h);
     return l && isShop(l.kind) ? lotSaleOpen(s, h, bill(s).sold) * lotDays(l) : 0;
   }
+  // 特展日：每週六。有沒有表演池另外看。
+  function isShowDay(s) { return dow(s) === P.showDow; }
+
+  // 繁殖室
+  // 跟 app 的 MuseumIncome.stableHash 一樣（FNV-1a，64 位元），字只會是英數。
+  function stableHash(text) {
+    var hash = BigInt('0xcbf29ce484222325'), prime = BigInt('0x100000001b3'), mask = BigInt('0xffffffffffffffff');
+    for (var i = 0; i < text.length; i++) hash = ((hash ^ BigInt(text.charCodeAt(i))) * prime) & mask;
+    return hash;
+  }
+  function babiesOf(s) { return s.babies || []; }
+  function nurseryRoom(s) { return level(s, 'nursery') > 0 ? Math.max(0, P.facility.nursery.room - babiesOf(s).length) : 0; }
+  // 再過幾個開館日生下一隻。還沒蓋是 null；0 是該生了、在等位子。
+  function daysToBaby(s) {
+    var lv = level(s, 'nursery');
+    return lv > 0 ? Math.max(0, P.facility.nursery.days[lv - 1] - (s.breedDays || 0)) : null;
+  }
+  // 館裡有哪幾種魚，照目錄的順序。
+  function ownedFish(s) {
+    var held = {};
+    tanks(s).forEach(function (t) { t.fish.forEach(function (id) { held[id] = 1; }); });
+    return FISH.filter(function (f) { return held[f.id]; });
+  }
+  // 平常生的：館裡有的小魚和中魚。只有大魚的話就生那幾種大魚。
+  function breedable(s) {
+    var owned = ownedFish(s), small = owned.filter(function (f) { return f.size < 3; });
+    return small.length ? small : owned;
+  }
+  // 偶爾生的大魚：買得到的大魚裡挑，館裡沒有的也會出。
+  function rareBabies() { return FISH.filter(function (f) { return f.size === 3; }); }
+  // 下一隻是哪一種：照「生過幾隻」算，重跑幾次都一樣。
+  function nextBaby(s) {
+    var hash = stableHash('baby' + (s.born || 0));
+    var roll = Number(hash % BigInt(100)), pick = Number((hash / BigInt(100)) % BigInt(1000000));
+    var rare = rareBabies(), usual = breedable(s);
+    if (roll < facilityPct(s, 'nursery') && rare.length) return rare[pick % rare.length].id;
+    return usual.length ? usual[pick % usual.length].id : null;
+  }
+  // 過了一個開館日：天數加一，到了而且放得下就生一隻。滿了就停在該生的天數等。
+  function breed(s) {
+    var lv = level(s, 'nursery');
+    if (lv <= 0) return null;
+    var period = P.facility.nursery.days[lv - 1];
+    s.breedDays = Math.min(period, (s.breedDays || 0) + 1);
+    if (s.breedDays < period || babiesOf(s).length >= P.facility.nursery.room) return null;
+    var baby = nextBaby(s);
+    if (!baby) return null;
+    if (!s.babies) s.babies = [];
+    s.babies.push(baby); s.born = (s.born || 0) + 1; s.breedDays = 0;
+    return baby;
+  }
+  // 把繁殖室的第 i 隻放進缸裡，不用門票。放不下就不動。
+  function canPlaceBaby(s, i, site) {
+    var id = babiesOf(s)[i], t = s.sites[site];
+    return !!id && !!t && room(t) >= FISH_BY[id].size;
+  }
+  function placeBaby(s, i, site) {
+    if (!canPlaceBaby(s, i, site)) return false;
+    s.sites[site].fish.push(s.babies.splice(i, 1)[0]);
+    return true;
+  }
+
   // 試玩版的客人照日子輪：校外教學、攝影社、約會的人。app 是照日期算的。
   function guestOn(s) { return GUESTS[(s.day - 1) % GUESTS.length]; }
 
   // 過一天：有記帳才賣票，沒記帳就休館，什麼都不扣。
   // guest 是那天來哪一種客人，不給就是招牌缸沒對上（跟以前一樣）。
   function nextDay(s, guest) {
-    var rec = isRecorded(s), b = bill(s, guest), pop = b.pop, got = rec ? b.net : 0;
-    var rep = { day: s.day, recorded: rec, tickets: got, pop: pop, bill: b, newWeek: false, lotKinds: [], guest: guest || null };
+    var rec = isRecorded(s), show = isShowDay(s), b = bill(s, guest, show), pop = b.pop, got = rec ? b.net : 0;
+    var rep = { day: s.day, recorded: rec, tickets: got, pop: pop, bill: b, newWeek: false, lotKinds: [], guest: guest || null, show: show, born: null };
     for (var k = 0; k < s.halls; k++) rep.lotKinds.push(lotAt(s, k) ? lotAt(s, k).kind : null);
-    s.bill = rec ? { gross: b.gross, feed: b.feed, power: b.power, shop: b.shop, salary: b.salary } : null;
+    s.bill = rec ? { gross: b.gross, feed: b.feed, power: b.power, shop: b.shop, salary: b.salary, show: b.show } : null;
+    // 繁殖室：開館日才算天數，到了就生一隻。
+    if (rec) rep.born = breed(s);
     // 開館的那天，採購員先補貨（扣手上的材料），然後有貨的店用掉一天份的貨。休館不補也不耗貨。
     if (rec) for (var h = 0; h < s.halls; h++) {
       var l = lotAt(s, h);
@@ -598,9 +704,14 @@ var Rules = (function () {
     var c = P.facility[id].price[level(s, id)];
     return c ? { mats: c[0], tickets: c[1] } : null;
   }
+  // 能不能蓋了：飼料間要開始有開銷；導覽板、繁殖室、表演池看開到第幾館。
+  function facilityOpen(s, id) {
+    if (s.halls < (P.facility[id].fromHalls || 1)) return false;
+    return id !== 'pantry' || tanks(s).length >= P.costFromTanks;
+  }
   function canFacility(s, id) {
     var c = facilityCost(s, id);
-    return !!c && haveAny(s) >= c.mats && s.tickets >= c.tickets;
+    return facilityOpen(s, id) && !!c && haveAny(s) >= c.mats && s.tickets >= c.tickets;
   }
   function buyFacility(s, id) {
     if (!canFacility(s, id)) return false;
@@ -608,11 +719,13 @@ var Rules = (function () {
     payAny(s, c.mats); s.tickets -= c.tickets; s[id] = level(s, id) + 1; return true;
   }
   // 下一樣設施：還沒滿級的裡面門票最便宜的那一樣。還沒有水電的時候不推過濾機房。都滿了是 null。
+  // 還不能蓋的不提；飼料間要省得回來才提（pantryWorth）。
   function nextFacility(s) {
     var best = null;
     FACILITIES.forEach(function (id) {
       var c = facilityCost(s, id);
-      if (!c || (id === 'filter' && powerCost(s, 0) === 0)) return;
+      if (!c || !facilityOpen(s, id) || (id === 'filter' && powerCost(s, 0) === 0)) return;
+      if (id === 'pantry' && !pantryWorth(s)) return;
       if (!best || c.tickets < best.tickets) best = { id: id, level: level(s, id) + 1, mats: c.mats, tickets: c.tickets };
     });
     return best;
@@ -705,6 +818,10 @@ var Rules = (function () {
         if (have(s, goods) > (broken >= 0 ? P.repairMats : 0) && restock(s, i)) return 'restock';
       }
     }
+    // 繁殖室的小魚：有缸放得下就放進去（缸位小的先）。
+    for (i = 0; i < babiesOf(s).length; i++) {
+      for (k = 0; k < s.sites.length; k++) if (placeBaby(s, i, k)) return 'baby';
+    }
     for (i = 0; i < s.sites.length; i++) {
       t = s.sites[i];
       if (!t || room(t) < 1 || s.tickets < P.fishPrice[1]) continue;
@@ -777,7 +894,10 @@ var Rules = (function () {
     STAFF: STAFF, GUESTS: GUESTS, staffOf: staffOf, duty: duty, staffStep: staffStep, salaryCost: salaryCost, wants: wants,
     guidedSites: guidedSites, guestExtra: guestExtra, buyerPlan: buyerPlan, guestOn: guestOn, staffOpen: staffOpen,
     hireCost: hireCost, canHire: canHire, hire: hire, trainCost: trainCost, canTrain: canTrain, train: train,
-    dismiss: dismiss, nextStaff: nextStaff
+    dismiss: dismiss, nextStaff: nextStaff,
+    feedCut: feedCut, pantrySaving: pantrySaving, pantryWorth: pantryWorth, hitSites: hitSites, isShowDay: isShowDay, facilityOpen: facilityOpen,
+    stableHash: stableHash, nurseryRoom: nurseryRoom, daysToBaby: daysToBaby, ownedFish: ownedFish, breedable: breedable,
+    rareBabies: rareBabies, nextBaby: nextBaby, breed: breed, canPlaceBaby: canPlaceBaby, placeBaby: placeBaby
   };
 })();
 </script>
@@ -819,6 +939,13 @@ var Rules = (function () {
   // 舊的存檔沒有員工：都當沒請。
   if (!S.staff) S.staff = R.newState().staff;
   if (S.star === undefined) S.star = 0;
+  // 舊的存檔沒有後面四樣設施：都還沒蓋。
+  ['pantry', 'board', 'nursery', 'pool', 'breedDays', 'born'].forEach(function (k) { if (S[k] === undefined) S[k] = 0; });
+  if (!S.babies) S.babies = [];
+  // 試玩版只有兩個館，導覽板（第 3 館）、繁殖室和表演池（第 5 館）本來蓋不到；按過「先試玩」就不看館數。
+  function applyTrial() { if (S.lateTrial) ['board', 'nursery', 'pool'].forEach(function (id) { P.facility[id].fromHalls = 1; }); }
+  var LATE_FROM = { board: P.facility.board.fromHalls, nursery: P.facility.nursery.fromHalls, pool: P.facility.pool.fromHalls };
+  applyTrial();
   var ui = { hall: 0, sheet: S.letter ? null : 'letter', arg: null, data: null, persona: 'food', auto: false, toast: '' };
   var toastTimer = null;
 
@@ -1027,16 +1154,33 @@ var Rules = (function () {
       h += '</div>';
     }
 
-    // 設施：售票亭、過濾機房，各三級
+    // 設施：售票亭、過濾機房、飼料間、導覽板、繁殖室、表演池，各三級
     var goal = R.nextFacility(S), feedNow = R.feedCost(S), powerNow = R.powerCost(S);
     h += '<div class="card"><h2>設施</h2>';
     if (goal) h += '<p><b>下一樣：' + N.facility[goal.id] + ' ' + goal.level + ' 級</b>　門票 ' + Math.min(S.tickets, goal.tickets) + '／' + goal.tickets + ' 張</p>';
     R.FACILITIES.forEach(function (id) {
-      var lv = R.level(S, id), c = R.facilityCost(S, id), pctNow = R.facilityPct(S, id);
-      var what = id === 'booth' ? (lv ? '門票多 ' + pctNow + '%' : '升級後門票會變多') : (lv ? '水電少 ' + pctNow + '%' : '升級後水電會變少');
-      h += '<div class="opt"><div><div class="t">' + N.facility[id] + '　' + lv + ' 級</div><div class="d">' + what + (c ? '。升級要 ' + c.mats + ' 份材料（哪一種都可以）' : '') + '</div></div>' +
+      var lv = R.level(S, id), c = R.facilityCost(S, id), pctNow = R.facilityPct(S, id), open = R.facilityOpen(S, id), what;
+      if (id === 'booth') what = lv ? '門票多 ' + pctNow + '%' : '升級後門票會變多';
+      else if (id === 'filter') what = lv ? '水電少 ' + pctNow + '%' : '升級後水電會變少';
+      else if (id === 'pantry') what = (lv ? '飼料少 ' + pctNow + '%' : '升級後飼料會變少') + (R.duty(S, 'keeper') > 0 && lv ? '，加上飼育員一共少 ' + R.feedCut(S) + '%' : '') + (c && open ? '。再升一級每天省 ' + R.pantrySaving(S) + ' 張' : '');
+      else if (id === 'board') what = lv ? '對上客人的缸，多賣的再多 ' + pctNow + '%' : '升級後，對上今天客人的缸多賣更多';
+      else if (id === 'nursery') what = lv ? '每 ' + P.facility.nursery.days[lv - 1] + ' 個開館日生一隻，' + pctNow + '% 是大魚。' + (R.daysToBaby(S) > 0 ? '再 ' + R.daysToBaby(S) + ' 個開館日' : '該生了，等有位子') : '蓋好以後魚會自己生小魚';
+      else what = lv ? '每週六特展，那天門票多 ' + pctNow + '%' : '蓋好以後每週六有特展，那天門票多賣一截';
+      if (!open) what = id === 'pantry' ? '修好 ' + P.costFromTanks + ' 個缸以後才能蓋' : 'app 裡要開到第 ' + LATE_FROM[id] + ' 館才能蓋';
+      h += '<div class="opt"><div><div class="t">' + N.facility[id] + '　' + lv + ' 級</div><div class="d">' + what + (c && open ? '。升級要 ' + c.mats + ' 份材料（哪一種都可以）' : '') + '</div></div>' +
         (c ? '<button class="btn small" data-a="facility" data-x="' + id + '"' + (R.canFacility(S, id) ? '' : ' disabled') + '>' + c.tickets + ' 張</button>' : '<span class="chip on">最高了</span>') + '</div>';
     });
+    if (!S.lateTrial) h += '<button class="btn sec full" data-a="latetrial">先試玩導覽板、繁殖室、表演池（不看館數）</button>';
+    if (S.babies.length) {
+      h += '<p style="margin-top:var(--s1)"><b>繁殖室的小魚</b>（最多留 ' + P.facility.nursery.room + ' 隻，滿了先不生）</p>';
+      S.babies.forEach(function (id, bi) {
+        var to = -1;
+        S.sites.forEach(function (t, si) { if (to < 0 && R.canPlaceBaby(S, bi, si)) to = si; });
+        h += '<div class="opt"><div><div class="t">' + R.FISH_BY[id].name + '</div><div class="d">' + (to >= 0 ? '放得下的缸：第 ' + (to + 1) + ' 個缸位' : '沒有缸放得下，先留在繁殖室') + '</div></div>' +
+          '<button class="btn small" data-a="baby" data-x="' + bi + '" data-y="' + to + '"' + (to >= 0 ? '' : ' disabled') + '>放進缸</button></div>';
+      });
+    }
+    if (R.level(S, 'pool') > 0) h += '<p class="dim" style="margin-top:var(--s1)">' + (R.isShowDay(S) ? '今天是特展日，有記帳門票就多 ' + R.facilityPct(S, 'pool') + '%。' : '這週的特展在週六（今天是第 ' + R.dow(S) + ' 天）。') + '</p>';
     if (feedNow + powerNow > 0) h += '<p class="dim" style="margin-top:var(--s1)">開館的那天，飼料 ' + feedNow + ' 張、水電 ' + powerNow + ' 張' + (R.salaryCost(S) > 0 ? '、薪水 ' + R.salaryCost(S) + ' 張' : '') + '，從當天的門票裡扣。休館不扣。</p>';
     else h += '<p class="dim" style="margin-top:var(--s1)">修好 ' + P.costFromTanks + ' 個缸以後，開館的那天會有飼料和水電。</p>';
     h += '</div>';
@@ -1118,6 +1262,8 @@ var Rules = (function () {
       if (rep.pop.decorExtra > 0) h += '<li><span>裝修過的館</span><b>多 ' + rep.pop.decorExtra + ' 張</b></li>';
       if (rep.bill.bonus > 0) h += '<li><span>招牌缸對上' + N.guest[rep.guest] + '</span><b>多 ' + rep.bill.bonus + ' 張</b></li>';
       if (rep.bill.guide > 0) h += '<li><span>導覽員帶' + N.guest[rep.guest] + '多看幾缸</span><b>多 ' + rep.bill.guide + ' 張</b></li>';
+      if (rep.bill.board > 0) h += '<li><span>導覽板</span><b>多 ' + rep.bill.board + ' 張</b></li>';
+      if (rep.bill.show > 0) h += '<li><span>特展日</span><b>多 ' + rep.bill.show + ' 張</b></li>';
       if (rep.bill.booth - rep.bill.clerk > 0) h += '<li><span>售票亭</span><b>多 ' + (rep.bill.booth - rep.bill.clerk) + ' 張</b></li>';
       if (rep.bill.clerk > 0) h += '<li><span>售票員</span><b>多 ' + rep.bill.clerk + ' 張</b></li>';
       if (rep.bill.gross === 0) h += '<li><span>缸裡沒有魚，沒有客人</span><b>0 張</b></li>';
@@ -1135,6 +1281,7 @@ var Rules = (function () {
         h += '<li><span>實收</span><b>' + rep.bill.net + ' 張</b></li>';
       }
       h += '</ul>';
+      if (rep.born) h += '<p>繁殖室生了一隻' + R.FISH_BY[rep.born].name + '，到設施那張卡接牠。</p>';
     }
     return h;
   }
@@ -1221,6 +1368,8 @@ var Rules = (function () {
         if (d.done.decor) did.push('做了 ' + d.done.decor + ' 項裝修');
         if (d.done.booth) did.push('售票亭升了 ' + d.done.booth + ' 級');
         if (d.done.filter) did.push('過濾機房升了 ' + d.done.filter + ' 級');
+        ['pantry', 'board', 'nursery', 'pool'].forEach(function (id) { if (d.done[id]) did.push(N.facility[id] + '升了 ' + d.done[id] + ' 級'); });
+        if (d.done.baby) did.push('接了 ' + d.done.baby + ' 隻小魚進缸');
         if (d.done.lot) did.push('空地蓋了 ' + d.done.lot + ' 樣');
         if (d.done.lotup) did.push('空地上的升了 ' + d.done.lotup + ' 級');
         if (d.done.restock) did.push('補了 ' + d.done.restock + ' 份貨');
@@ -1263,6 +1412,10 @@ var Rules = (function () {
       ['水電', '照缸的大小和蓋在哪一館算。淺海館的缸 4 格 0.4 張、6 格 0.6 張、8 格 0.8 張；珊瑚館的缸是 2.4、3.6、4.8 張。'],
       ['售票亭', '三級，門票多 8%、16%、25%。升級要 6、12、20 份材料和 120、900、5000 張門票。'],
       ['過濾機房', '三級，水電少 20%、35%、50%。升級要 6、12、20 份材料和 60、500、3000 張門票。'],
+      ['飼料間', '修好 ' + P.costFromTanks + ' 個缸以後。三級，飼料少 ' + P.facility.pantry.pct.slice(1).join('%、') + '%。跟飼育員是接著省的：飼育員先省，剩下的飼料間再省，兩個都滿剩原本的 15%，不會變成 0。升級要 6、12、20 份材料和 60、300、1500 張門票。「下一樣」只在 50 個開館日內省得回來的時候才提它。'],
+      ['導覽板', 'app 裡開到第 3 館以後。三級，對上今天客人的那幾缸（招牌缸、導覽員帶去的），每一缸多賣的那一份再多 ' + P.facility.board.pct.slice(1).join('%、') + '%。升級要 8、14、20 份材料和 400、1800、6000 張門票。'],
+      ['繁殖室', 'app 裡開到第 5 館以後。每 ' + P.facility.nursery.days.join('、') + ' 個開館日生一隻（1、2、3 級），生的是館裡有的小魚、中魚，' + P.facility.nursery.pct.slice(1).join('%、') + '% 的機會是大魚。最多留 ' + P.facility.nursery.room + ' 隻，滿了先不生，接走就繼續。放進缸不用門票，不能賣。升級要 10、16、24 份材料和 2000、4500、9000 張門票。'],
+      ['表演池', 'app 裡開到第 5 館以後。每週六是特展日，那天有開館門票多 ' + P.facility.pool.pct.slice(1).join('%、') + '%（1、2、3 級）。那天沒開館就沒有，不補。升級要 10、16、24 份材料和 3000、7000、14000 張門票。'],
       ['空地', '修好 ' + P.costFromTanks + ' 個缸以後，每間館一塊，蓋紀念品店、小吃部、休息區其中一樣。蓋要 ' + P.lot.build.slice(0, 2).map(function (c) { return c[0] + ' 份材料和 ' + c[1] + ' 張'; }).join('、') + '（淺海館、珊瑚館）。改蓋別種付一半的門票，等級留著，貨退回來。'],
       ['紀念品店', '賣貝殼。一份貝殼開 1 天，最多放 6 天份。有貨那天每 100 位客人多賣 ' + P.lot.rate.gift.join('、') + ' 張（1、2、3 級）。'],
       ['小吃部', '賣海藻。每 100 位客人多賣 ' + P.lot.rate.snack[0] + ' 張。一份海藻開 ' + P.lot.days.snack.join('、') + ' 天（1、2、3 級），最多放 4 份。'],
@@ -1338,6 +1491,11 @@ var Rules = (function () {
         if (R.buyDecor(S, x)) commit(N.decor[x] + '做好了'); return;
       case 'facility':
         if (R.buyFacility(S, x)) commit(N.facility[x] + '升到 ' + R.level(S, x) + ' 級了'); return;
+      case 'latetrial':
+        S.lateTrial = true; applyTrial(); commit('導覽板、繁殖室、表演池可以蓋了'); return;
+      case 'baby':
+        var babyName = R.FISH_BY[S.babies[+x]] ? R.FISH_BY[S.babies[+x]].name : '';
+        if (R.placeBaby(S, +x, +y)) commit(babyName + '住進缸裡了'); return;
       case 'lotbuild':
         if (R.buildLot(S, site, x)) commit(N.lot[x] + '蓋好了' + (R.isShop(x) ? '，放點貨進去就開張' : '')); return;
       case 'lotchange':

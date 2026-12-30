@@ -413,6 +413,7 @@ final class MuseumStaffTests: XCTestCase {
         state.lots = [MuseumLot(kind: .lounge, level: 3), MuseumLot(kind: .lounge, level: 3)]
         state.boothLevel = 3
         state.filterLevel = 3
+        state.pantryLevel = 3
         return state
     }
 
@@ -459,6 +460,8 @@ final class MuseumStaffTests: XCTestCase {
         guard case let .facility(goal)? = MuseumGoal.nextSide(state) else { return XCTFail("過濾機房 60 張最便宜") }
         XCTAssertEqual(goal.facility, .filter)
         state.filterLevel = 1
+        // 飼料間 60 張更便宜（第四段加的），先當它升過了。
+        state.pantryLevel = 1
         guard case let .staff(staff)? = MuseumGoal.nextSide(state) else { return XCTFail("請採購員 100 張比售票亭 120 張便宜") }
         XCTAssertEqual(staff.kind, .buyer)
         XCTAssertNotNil(MuseumGoal.nextFacility(state), "只問設施的還在")

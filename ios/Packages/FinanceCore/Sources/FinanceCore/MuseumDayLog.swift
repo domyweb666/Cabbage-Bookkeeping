@@ -25,6 +25,10 @@ public struct MuseumDayLog: Codable, Hashable, Sendable {
     public internal(set) var power: Int
     /// 那天扣的薪水。有員工之前的紀錄是 0。
     public internal(set) var salary: Int
+    /// gross 裡面特展多賣的。不是特展日、有表演池之前的紀錄是 0。
+    public internal(set) var show: Int
+    /// 繁殖室那天生的小魚（MuseumFish.id）。沒生是 nil。
+    public internal(set) var born: String?
 
     /// 那天扣的開銷加起來。
     public var costs: Int { feed + power + salary }
@@ -32,7 +36,8 @@ public struct MuseumDayLog: Codable, Hashable, Sendable {
     /// gross 不給就是沒有開銷的一天，跟 tickets 一樣。
     init(
         day: String, mats: MuseumMats = MuseumMats(), free: Int = 0, noSpend: Bool = false, tickets: Int = 0,
-        gross: Int? = nil, feed: Int = 0, power: Int = 0, shop: Int = 0, salary: Int = 0
+        gross: Int? = nil, feed: Int = 0, power: Int = 0, shop: Int = 0, salary: Int = 0, show: Int = 0,
+        born: String? = nil
     ) {
         self.day = day
         self.mats = mats
@@ -44,10 +49,12 @@ public struct MuseumDayLog: Codable, Hashable, Sendable {
         self.feed = feed
         self.power = power
         self.salary = salary
+        self.show = show
+        self.born = born
     }
 
     private enum CodingKeys: String, CodingKey {
-        case day, mats, free, noSpend, tickets, gross, feed, power, shop, salary
+        case day, mats, free, noSpend, tickets, gross, feed, power, shop, salary, show, born
     }
 
     /// 日子一定要有，其他的讀不懂就當沒有。
@@ -64,6 +71,8 @@ public struct MuseumDayLog: Codable, Hashable, Sendable {
         feed = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .feed)) ?? 0)
         power = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .power)) ?? 0)
         salary = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .salary)) ?? 0)
+        show = MuseumLimit.clamp((try? box.decode(Int.self, forKey: .show)) ?? 0)
+        born = try? box.decode(String.self, forKey: .born)
     }
 }
 

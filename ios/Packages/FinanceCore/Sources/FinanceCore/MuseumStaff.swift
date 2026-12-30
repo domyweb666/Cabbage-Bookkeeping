@@ -162,15 +162,13 @@ extension MuseumIncome {
         return Array(wanted.sorted { each[$0] != each[$1] ? each[$0] > each[$1] : $0 < $1 }.prefix(count))
     }
 
-    /// 這種客人來的那天，每個缸位因為對上客人多賣幾張：招牌缸對上的、導覽員帶去的，各多賣一份那一缸的人氣。
+    /// 這種客人來的那天，每個缸位因為對上客人多賣幾張：招牌缸對上的、導覽員帶去的，各多賣一份那一缸的人氣，
+    /// 有導覽板的話每一份再多一截（MuseumLate.swift）。
     static func guestExtras(_ guest: MuseumGuest, state: MuseumState, params: MuseumParams = .standard) -> [Int] {
         let each = popularities(state, params: params)
         var extras = Array(repeating: 0, count: each.count)
-        if starHits(guest, state: state, params: params), each.indices.contains(state.star) {
-            extras[state.star] = each[state.star]
-        }
-        for site in guidedSites(guest, state: state, params: params) {
-            extras[site] = each[site]
+        for site in hitSites(guest, state: state, params: params) {
+            extras[site] = each[site] + boardExtra(each[site], state: state, params: params)
         }
         return extras
     }

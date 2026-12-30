@@ -19,8 +19,10 @@ function shot(s) {
   const each = {};
   pop.tanks.forEach((t) => { each[t.site] = t.pop; });
   const sites = s.sites.map((t, i) => (!t ? '-' : `${t.kind}${t.hall}${t.level}:${t.fish.join('+')}=${each[i]}`));
-  // 最近一次過天的結算單：一共賣的／飼料／水電／其中店賣的／薪水。休館或還沒過過天是 0/0/0/0/0。
-  const bill = s.bill || { gross: 0, feed: 0, power: 0, shop: 0, salary: 0 };
+  // 最近一次過天的結算單：一共賣的／飼料／水電／其中店賣的／薪水／其中特展多賣的。休館或還沒過過天是 0/0/0/0/0/0。
+  const bill = s.bill || { gross: 0, feed: 0, power: 0, shop: 0, salary: 0, show: 0 };
+  // 後面四樣設施的級數（飼料間、導覽板、繁殖室、表演池），繁殖室「過了幾個開館日 # 生過幾隻 [還沒接走的]」。
+  const late = `a${s.pantry}o${s.board}u${s.nursery}c${s.pool} N${s.breedDays}#${s.born}[${s.babies.join('+')}]`;
   // 員工：四位照順序，「幾級」加「在職 + 或不在 -」。招牌缸在第幾個缸位。
   const crew = R.STAFF.map((k) => `${s.staff[k].level}${s.staff[k].on ? '+' : '-'}`).join('');
   // 空地：每間館一塊，沒蓋是 -，蓋了是「哪一種 幾級 : 貨還夠幾天」。
@@ -32,7 +34,7 @@ function shot(s) {
   return `d${s.day} m${R.KINDS.map((k) => s.mats[k]).join(',')} f${s.free} t${s.tickets} h${s.halls}`
     + ` p${s.paid} r[${s.decor.join('+')}] s${R.star(s)}`
     + ` pop${pop.total}=${pop.sum}+${pop.specExtra}+${pop.decorExtra} ${pop.spec.kind}${pop.spec.count}/${pop.spec.pct}`
-    + ` n${need} b${s.booth}w${s.filter} e${bill.gross}/${bill.feed}/${bill.power}/${bill.shop}/${bill.salary} L${lots} S${crew}*${s.star} g${goal} | ${sites.join(' ')}`;
+    + ` n${need} b${s.booth}w${s.filter}${late} e${bill.gross}/${bill.feed}/${bill.power}/${bill.shop}/${bill.salary}/${bill.show} L${lots} S${crew}*${s.star} g${goal} | ${sites.join(' ')}`;
 }
 const bit = (x) => (x ? 1 : 0);
 const OPS = {
@@ -59,6 +61,10 @@ const OPS = {
   fire: (s, k) => bit(R.dismiss(s, k)),
   star: (s, i) => { if (!s.sites[+i]) return 0; s.star = +i; return 1; },
   nextg: (s, guest) => R.nextDay(s, guest).tickets,
+  // 把繁殖室的第 i 隻放進第 site 個缸位。
+  baby: (s, i, site) => bit(R.placeBaby(s, +i, +site)),
+  // 只有測試用：導覽板、繁殖室、表演池改成開到第 n 館就能蓋（試玩版只有兩個館，本來蓋不到）。
+  late: (s, n) => { LATE.forEach((id) => { P.facility[id].fromHalls = +n; }); return 1; },
   // 下面兩個只有測試用：直接塞自選材料和門票、把四種材料設成指定的數字。
   give: (s, free, tickets) => { s.free += +free; s.tickets += +tickets; return 1; },
   mats: (s, ...n) => { R.KINDS.forEach((k, i) => { s.mats[k] = +n[i]; }); return 1; },
@@ -69,7 +75,12 @@ function run(s, step, out) {
   out.push(`${step} > ${result} | ${shot(s)}`);
   return result;
 }
+// 每一套劇本開始前，把 late 改過的館數改回來。
+const LATE = ['board', 'nursery', 'pool'];
+const LATE_FROM = LATE.map((id) => P.facility[id].fromHalls);
+const resetLate = () => LATE.forEach((id, i) => { P.facility[id].fromHalls = LATE_FROM[i]; });
 function play(steps) {
+  resetLate();
   const s = R.newState(), out = [];
   for (const step of steps) {
     // 劇本寫錯時把前幾步印出來，才看得出停在哪裡。
@@ -89,7 +100,8 @@ function stepOf(before, after, name) {
     case 'upgrade': return `up ${grew((t, was) => was && t.level > was.level)}`;
     case 'swap': return `swap ${R.KINDS.find((k) => after.mats[k] < before.mats[k])}`;
     case 'decor': return `refit ${after.decor.slice(-1)[0]}`;
-    case 'booth': case 'filter': return `fac ${name}`;
+    case 'booth': case 'filter': case 'pantry': case 'board': case 'nursery': case 'pool': return `fac ${name}`;
+    case 'baby': { const i = before.babies.findIndex((id, n) => after.babies[n] !== id); return `baby ${i} ${grew((t, was) => was && t.fish.length > was.fish.length)}`; }
     case 'lot': { const h = after.lots.findIndex((l, i) => l && !before.lots[i]); return `lot ${h} ${after.lots[h].kind}`; }
     case 'lotup': return `lotup ${after.lots.findIndex((l, i) => l && before.lots[i] && l.level > before.lots[i].level)}`;
     case 'restock': return `stock ${after.lots.findIndex((l, i) => l && before.lots[i] && l.stock > before.lots[i].stock)}`;
@@ -100,6 +112,7 @@ function stepOf(before, after, name) {
 }
 const copy = (s) => JSON.parse(JSON.stringify(s));
 function live(persona, weeks) {
+  resetLate();
   const s = R.newState(), out = [];
   for (let d = 1; d <= weeks * 7; d++) {
     const plan = R.PERSONAS[persona][(d - 1) % 7];
@@ -206,6 +219,25 @@ SCRIPTS['員工和薪水'] = [
   'fire clerk', 'fire guide', 'fire buyer', ...day('food'), 'hire buyer', 'train buyer', 'train buyer', 'mats 0 0 0 4', ...day('fun'), ...day('fun'),
   'give 40 0', 'fac booth', 'fac booth', 'fac booth', 'hire clerk', ...dayOf('photo', 'fun'), 'hire guide', ...dayOf('photo', 'fun'),
 ];
+// 後面四樣設施：飼料間（三個缸以前不能蓋、跟飼育員接著省）、導覽板（館數不夠不能蓋、招牌缸和導覽員帶的缸都多賣）、
+// 表演池（週六開館才有、休館的週六沒有也不補）、繁殖室（開館日才算天數、滿三隻先不生、接走再生、放不下的缸不收）。
+// 第 1 天是週一，所以第 6、13、20……天是週六。
+// 門票不夠扣、收起來的魚、深海館的大魚、舊存檔在 MuseumLateTests 裡測。
+SCRIPTS['後面四樣設施'] = [
+  'give 400 200000', 'fac pantry', 'fac board', 'fac nursery', 'fac pool', ...[1, 2, 3, 4, 5].map((i) => `repair ${i} food`), 'pay', 'pay', 'pay', 'pay',
+  ...[1, 2, 3, 4, 5].map((i) => `fish ${i} D04`), ...[1, 2, 3, 4, 5].map((i) => `up ${i}`), ...[1, 2, 3, 4].map((i) => `fish ${i} D04`),
+  'fish 5 V01', 'fish 5 D01', ...day('food'),
+  'fac pantry', ...day('food'), 'fac pantry', 'fac pantry', 'fac pantry', ...day('food'),
+  'open', 'hire keeper', ...day('food'), 'train keeper', 'train keeper', ...day('food'),
+  'fac board', 'fac pool', 'fac nursery', 'late 2', 'fac pool', ...day('food'), 'next',
+  'fac board', ...dayOf('photo', 'food'), 'hire guide', ...dayOf('photo', 'food'), 'fac board', 'train guide', ...dayOf('photo', 'food'),
+  'fac board', 'fac board', 'train guide', ...dayOf('photo', 'food'), 'star 5', ...dayOf('photo', 'food'),
+  'fac pool', 'fac booth', 'hire clerk', 'lot 0 snack', 'stock 0', ...dayOf('photo', 'food'),
+  'fac nursery', ...day('food'), ...day('food'), ...day('food'), ...day('food'), ...day('food'), 'next',
+  'fac pool', 'fac pool', 'next', 'fac nursery', 'fac nursery', 'fac nursery',
+  ...week('food'), ...week('food'), 'repair 6 ride', 'baby 0 1', 'baby 5 6', 'baby 0 6', ...day('food'), ...day('food'), ...day('food'),
+  'baby 0 6', 'baby 0 6', 'baby 0 6', 'baby 0 6', 'baby 0 0', 'baby 0 0', 'baby 0 0', ...week('food'), ...week(),
+];
 // 亂按：固定種子，按得成按不成都比。
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const dice = rng(1227);
@@ -225,7 +257,7 @@ SCRIPTS['亂按'] = Array.from({ length: 520 }, (_, n) => (s) => {
   if (x < 0.78) return `up ${site}`;
   if (x < 0.83) return `swap ${kind}`;
   if (x < 0.86) return `refit ${REFITS[r(3)]}`;
-  if (x < 0.89) return `fac ${R.FACILITIES[r(2)]}`;
+  if (x < 0.89) return `fac ${R.FACILITIES[r(6)]}`;
   // 空地：館的編號故意會抽到還沒開的那一間。
   if (x < 0.92) return `lot ${r(2)} ${R.LOTS[r(3)]}`;
   if (x < 0.95) return `stock ${r(2)}`;

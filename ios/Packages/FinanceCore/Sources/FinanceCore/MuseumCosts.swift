@@ -8,7 +8,8 @@ import Foundation
 // 數值跟試玩版（design/takeover-proto-1227/index.html）一樣，MuseumGoldenTests 會逐步比對，要調兩邊一起改。
 
 /// 一天的結算單：賣了多少門票、店多賣多少、扣了哪些開銷、實收多少。
-/// 畫面照這個順序列：門票（tickets）、店和休息區多賣的（lots，一塊空地一行）、飼料、水電、薪水、實收。
+/// 畫面照這個順序列：門票（tickets，特展多賣的在 takings.show）、店和休息區多賣的（lots，一塊空地一行）、
+/// 飼料、水電、薪水、實收；繁殖室那天有生小魚再多一行（born）。
 public struct MuseumBill: Hashable, Sendable {
     /// 門票是怎麼賣出來的，還沒扣開銷。
     public let takings: MuseumTakings
@@ -26,6 +27,8 @@ public struct MuseumBill: Hashable, Sendable {
     public let waived: Int
     /// 售票員換日時幫忙收進來幾張（含以前留著沒收的）。沒請售票員、只是預估的結算單都是 0。
     public internal(set) var collected = 0
+    /// 繁殖室那天生的小魚（MuseumFish.id）。沒生、只是預估的結算單都是 nil。
+    public internal(set) var born: String?
 
     /// 客人買的門票（含售票亭多賣的），不含店賣的。
     public var tickets: Int { takings.total }
@@ -47,13 +50,21 @@ public enum MuseumCosts {
 
     /// 開館一天要多少飼料。魚越多、越大吃越多；不滿一張的零頭不收。還沒有開銷是 0。
     /// 這是照現在的樣子該付的，那天門票不夠就只扣到 0（看 MuseumBill）。
-    /// 已經算進飼育員省的。
+    /// 已經算進飼育員和飼料間省的。
     public static func feed(_ state: MuseumState, params: MuseumParams = .standard) -> Int {
         feed(state, keeperLevel: state.duty(of: .keeper), params: params)
     }
 
-    /// 飼育員是這一級的話（0 是沒請），飼料是多少。畫面要寫「請了以後飼料變成幾張」用這個。
+    /// 飼育員是這一級的話（0 是沒請），飼料是多少。畫面要寫「請了以後飼料變成幾張」用這個。飼料間照現在的級數。
     public static func feed(_ state: MuseumState, keeperLevel: Int, params: MuseumParams = .standard) -> Int {
+        feed(state, keeperLevel: keeperLevel, pantryLevel: state.pantryLevel, params: params)
+    }
+
+    /// 飼育員、飼料間各是這一級的話，飼料是多少。
+    /// 兩個是接著省的：飼育員先省，剩下的飼料間再省。都滿級剩原本的 15%，不會變成 0（見 feedCut）。
+    public static func feed(
+        _ state: MuseumState, keeperLevel: Int, pantryLevel: Int, params: MuseumParams = .standard
+    ) -> Int {
         guard isCharging(state, params: params) else { return 0 }
         var tenths = 0
         for tank in state.sites.compactMap({ $0 }) {
@@ -62,7 +73,9 @@ public enum MuseumCosts {
                 tenths += params.feedTenths(of: fish.size)
             }
         }
-        return tenths * (100 - params.keeperPercent(level: keeperLevel)) / 1000
+        let left = (100 - params.keeperPercent(level: keeperLevel))
+            * (100 - params.percent(of: .pantry, level: pantryLevel))
+        return tenths * left / 100_000
     }
 
     /// 開館一天要多少水電，已經算進過濾機房省的。缸越多、越大耗越多，越後面的館越耗；不滿一張的零頭不收。
@@ -85,19 +98,27 @@ public enum MuseumCosts {
 extension MuseumIncome {
     /// 現在這樣擺，這種客人來的那天的結算單。換日（settle）用的是同一份。
     /// 店有貨才算它賣的；採購員會補的那幾間也算有貨。先扣飼料、再扣水電、最後扣薪水，那天賣的扣完就停。
+    /// 不算特展；那天是不是特展日要一起算，用 bill(_:guest:show:) 或 bill(_:on:days:)。
     public static func bill(
         _ state: MuseumState, guest: MuseumGuest, params: MuseumParams = .standard
     ) -> MuseumBill {
+        bill(state, guest: guest, show: false, params: params)
+    }
+
+    /// 跟上面一樣，show 是那天是不是特展日（有表演池才有差）。
+    public static func bill(
+        _ state: MuseumState, guest: MuseumGuest, show: Bool, params: MuseumParams = .standard
+    ) -> MuseumBill {
         var stocked = state
         let restocked = MuseumRules.runBuyer(&stocked, params: params)
-        return slip(stocked, guest: guest, restocked: restocked, params: params)
+        return slip(stocked, guest: guest, show: show, restocked: restocked, params: params)
     }
 
     /// 採購員已經補過貨的樣子（restocked 是他補了幾份），算出結算單。
     static func slip(
-        _ state: MuseumState, guest: MuseumGuest, restocked: [Int], params: MuseumParams
+        _ state: MuseumState, guest: MuseumGuest, show: Bool = false, restocked: [Int], params: MuseumParams
     ) -> MuseumBill {
-        let takings = Self.takings(state, guest: guest, params: params)
+        let takings = Self.takings(state, guest: guest, show: show, params: params)
         let owedFeed = MuseumCosts.feed(state, params: params)
         let owedPower = MuseumCosts.power(state, params: params)
         let owedSalary = MuseumCosts.salary(state, params: params)

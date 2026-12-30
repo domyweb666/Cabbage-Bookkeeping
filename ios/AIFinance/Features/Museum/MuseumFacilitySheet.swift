@@ -83,7 +83,8 @@ struct MuseumFacilityCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(MuseumFacility.allCases.enumerated()), id: \.element) { index, facility in
+            // 飼料間、導覽板、繁殖室、表演池的規則寫好了，畫面還沒接，這裡先只列原本兩樣。
+            ForEach(Array([MuseumFacility.booth, .filter].enumerated()), id: \.element) { index, facility in
                 if index > 0 { RowDivider() }
                 row(facility)
                     .padding(.top, index > 0 ? Gap.group : 0)

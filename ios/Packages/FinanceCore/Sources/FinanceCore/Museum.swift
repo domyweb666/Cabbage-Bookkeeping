@@ -7,7 +7,7 @@ import Foundation
 //   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換、
 //   MuseumTakeover 開館布置、星等、裝修、開場信，MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標，
 //   MuseumCosts 飼料、水電和結算單，MuseumFacility 售票亭和過濾機房，MuseumLots 空地上的店和休息區，
-//   MuseumStaff 四種員工、薪水和培訓。
+//   MuseumStaff 四種員工、薪水和培訓，MuseumLate 飼料間、導覽板、繁殖室、表演池。
 // 欄位在套件外只能讀，要改一律走規則，缸位的數目才不會跟館數對不上。
 
 /// 四種材料各有幾份。
@@ -301,6 +301,20 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var lots: [MuseumLot?]
     /// 四位員工各幾級、有沒有請。有這一欄之前的存檔是都沒請。
     public internal(set) var staff: MuseumCrew
+    /// 飼料間幾級，0 到 3。這一欄和下面六欄，有它們之前的存檔都是 0、空的（都還沒蓋）。
+    public internal(set) var pantryLevel: Int
+    /// 導覽板幾級，0 到 3。
+    public internal(set) var boardLevel: Int
+    /// 繁殖室幾級，0 到 3。
+    public internal(set) var nurseryLevel: Int
+    /// 表演池幾級，0 到 3。
+    public internal(set) var poolLevel: Int
+    /// 繁殖室裡還沒接走的小魚（MuseumFish.id），照生的先後。最多 MuseumParams.nurseryRoom 隻。
+    public internal(set) var babies: [String]
+    /// 離上一次生小魚過了幾個開館日。到了該生的天數、繁殖室又滿了，就停在那裡等。
+    public internal(set) var breedDays: Int
+    /// 繁殖室一共生過幾隻。下一隻是哪一種魚照這個數字算，重跑幾次都一樣。
+    public internal(set) var bornCount: Int
     public internal(set) var schemaVersion: Int
 
     /// 剛開始：一缸海藻林和兩條小魚，其他缸位都是壞的。
@@ -317,6 +331,13 @@ public struct MuseumState: Codable, Hashable, Sendable {
         filterLevel = 0
         lots = [nil]
         staff = MuseumCrew()
+        pantryLevel = 0
+        boardLevel = 0
+        nurseryLevel = 0
+        poolLevel = 0
+        babies = []
+        breedDays = 0
+        bornCount = 0
         mats = MuseumMats()
         free = params.startFree
         tickets = params.startTickets
@@ -342,6 +363,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         case closedMonths, decor, decorStock, freeShips, gifted, log, schemaVersion
         case takeoverOn, paid, refits, extraDue, isVeteran, introSeen, starsSeen
         case boothLevel, filterLevel, lots, staff
+        case pantryLevel, boardLevel, nurseryLevel, poolLevel, babies, breedDays, bornCount
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -405,6 +427,15 @@ public struct MuseumState: Codable, Hashable, Sendable {
         lots = Self.fitted((plots ?? []).map { $0?.value }, halls: opened)
         // 舊存檔沒有員工：都沒請。
         staff = box.value(.staff) ?? MuseumCrew()
+        // 舊存檔沒有後面四樣設施：都還沒蓋，繁殖室是空的。
+        pantryLevel = min(box.amount(.pantryLevel), params.topLevel(of: .pantry))
+        boardLevel = min(box.amount(.boardLevel), params.topLevel(of: .board))
+        nurseryLevel = min(box.amount(.nurseryLevel), params.topLevel(of: .nursery))
+        poolLevel = min(box.amount(.poolLevel), params.topLevel(of: .pool))
+        // 沒蓋繁殖室不會有小魚；多出來的不留。這一版不認得的魚照留，之後更新 app 就認得了。
+        babies = nurseryLevel > 0 ? Array((box.list(.babies) ?? []).prefix(params.nurseryRoom)) : []
+        breedDays = min(box.amount(.breedDays), params.nurseryDays(level: nurseryLevel))
+        bornCount = box.amount(.bornCount)
     }
 
     /// 空地的數目對齊館數：少了補還沒蓋的，多了丟掉。
@@ -458,6 +489,10 @@ extension MuseumState {
         switch facility {
         case .booth: return boothLevel
         case .filter: return filterLevel
+        case .pantry: return pantryLevel
+        case .board: return boardLevel
+        case .nursery: return nurseryLevel
+        case .pool: return poolLevel
         }
     }
 }

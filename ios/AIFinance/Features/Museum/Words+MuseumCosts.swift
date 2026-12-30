@@ -15,6 +15,10 @@ extension Words {
             switch facility {
             case .booth: "售票亭"
             case .filter: "過濾機房"
+            case .pantry: "飼料間"
+            case .board: "導覽板"
+            case .nursery: "繁殖室"
+            case .pool: "表演池"
             }
         }
 
@@ -37,6 +41,11 @@ extension Words {
             switch facility {
             case .booth: "門票多賣 \(percent)%"
             case .filter: "水電少 \(percent)%"
+            // 後面四樣的畫面還沒接，這四句先讓程式編得過。
+            case .pantry: "飼料少 \(percent)%"
+            case .board: "對上客人的缸多賣 \(percent)%"
+            case .nursery: "生大魚的機會 \(percent)%"
+            case .pool: "特展日門票多賣 \(percent)%"
             }
         }
 

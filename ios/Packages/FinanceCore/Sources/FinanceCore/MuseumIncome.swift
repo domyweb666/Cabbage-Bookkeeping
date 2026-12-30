@@ -60,17 +60,26 @@ public struct MuseumTakings: Hashable, Sendable {
     public let guide: Int
     /// 售票員多賣的。
     public let clerk: Int
+    /// 導覽板多賣的：對上客人的那幾缸（招牌缸、導覽員帶去的），每一缸多賣的那一份再多一截。
+    public let board: Int
+    /// 表演池特展日多賣的。不是特展日、沒有表演池是 0。
+    public let show: Int
 
-    init(base: Int, bonus: Int, extra: Int, booth: Int = 0, guide: Int = 0, clerk: Int = 0) {
+    init(
+        base: Int, bonus: Int, extra: Int, booth: Int = 0, guide: Int = 0, clerk: Int = 0, board: Int = 0,
+        show: Int = 0
+    ) {
         self.base = base
         self.bonus = bonus
         self.extra = extra
         self.booth = booth
         self.guide = guide
         self.clerk = clerk
+        self.board = board
+        self.show = show
     }
 
-    public var total: Int { base + bonus + extra + booth + guide + clerk }
+    public var total: Int { base + bonus + extra + booth + guide + clerk + board + show }
 }
 
 public enum MuseumIncome {
@@ -176,28 +185,41 @@ public enum MuseumIncome {
 
     // MARK: - 門票
 
-    /// 現在這樣擺，這種客人來的那天會賣幾張票。
+    /// 現在這樣擺，這種客人來的那天會賣幾張票。不算特展（要算用下面那個）。
     public static func takings(
         _ state: MuseumState, guest: MuseumGuest, params: MuseumParams = .standard
     ) -> MuseumTakings {
-        let extras = guestExtras(guest, state: state, params: params)
-        let bonus = extras.indices.contains(state.star) ? extras[state.star] : 0
-        let guide = extras.reduce(0, +) - bonus
+        takings(state, guest: guest, show: false, params: params)
+    }
+
+    /// 現在這樣擺，這種客人來的那天會賣幾張票。show 是那天是不是特展日（有表演池才有差）。
+    public static func takings(
+        _ state: MuseumState, guest: MuseumGuest, show: Bool, params: MuseumParams = .standard
+    ) -> MuseumTakings {
+        let each = popularities(state, params: params)
+        let hits = hitSites(guest, state: state, params: params)
+        let bonus = hits.contains(state.star) ? each[state.star] : 0
+        let guide = hits.reduce(0) { $0 + each[$1] } - bonus
+        let board = hits.reduce(0) { $0 + boardExtra(each[$1], state: state, params: params) }
         let all = popularity(state, params: params)
         let extra = all.specExtra + all.refitExtra
-        // 售票亭算在全部門票上：每一缸、招牌和導覽員多賣的、稱號和裝修都算。
+        // 售票亭算在全部門票上：每一缸、招牌、導覽員和導覽板多賣的、稱號和裝修都算。
         // 售票員的百分比跟售票亭的先加起來，在同一個數字上算一次；多出來的那一份記在售票員名下。
-        let sold = all.tanks + bonus + guide + extra
+        let sold = all.tanks + bonus + guide + board + extra
         let percent = params.percent(of: .booth, level: state.boothLevel)
         let booth = rounded(sold * percent)
         let both = rounded(sold * (percent + params.clerkPercent(level: state.duty(of: .clerk))))
+        // 特展算在同一個數字上，自己一份，不跟售票亭互乘。
+        let extraShow = show ? rounded(sold * params.percent(of: .pool, level: state.poolLevel)) : 0
         return MuseumTakings(
-            base: all.tanks, bonus: bonus, extra: extra, booth: booth, guide: guide, clerk: both - booth
+            base: all.tanks, bonus: bonus, extra: extra, booth: booth, guide: guide, clerk: both - booth,
+            board: board, show: extraShow
         )
     }
 
     /// 換日：手上那天過完了，每一缸把那天的門票留著等人來收，回傳一共留了幾張（扣掉開銷之後的實收）。
-    /// 稱號、裝修、售票亭、售票員和店多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
+    /// 稱號、裝修、售票亭、售票員、特展和店多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
+    /// 導覽板多賣的跟著對上客人的那幾缸。
     /// 有請售票員的話，換日的時候他會把留著的門票全部收進來（MuseumBill.collected），不用再按收門票。
     /// 有請採購員的話，沒貨的店先補一份再開張。
     /// 只有拿過材料或按過「今天沒花錢」的日子會留；沒記帳的那天休館，什麼都不扣。同一天只算一次，時鐘倒退不算。
@@ -225,7 +247,9 @@ public enum MuseumIncome {
         let visitor = guest ?? Self.guest(on: past.day, state: state, days: days)
         // 採購員先補貨，補了的店今天就開張。
         let restocked = MuseumRules.runBuyer(&state, params: params)
-        var bill = slip(state, guest: visitor, restocked: restocked, params: params)
+        // 那天是不是特展日照日期算。休館走不到這裡，所以沒開館的特展日就是沒有，不會留到下週。
+        let show = isShowDay(past.day, days: days, params: params)
+        var bill = slip(state, guest: visitor, show: show, restocked: restocked, params: params)
         let extras = guestExtras(visitor, state: state, params: params)
         // 第 n 份之前一共賣了多少，換成扣完開銷剩多少，前後相減就是這一份留下的。
         var sold = 0
@@ -241,7 +265,9 @@ public enum MuseumIncome {
             state.sites[site]?.due += keep(popularity + extras[site])
         }
         state.extraDue = MuseumLimit.clamp(
-            state.extraDue + keep(bill.takings.extra + bill.takings.booth + bill.takings.clerk + bill.shop)
+            state.extraDue + keep(
+                bill.takings.extra + bill.takings.booth + bill.takings.clerk + bill.takings.show + bill.shop
+            )
         )
         // 開館而且有貨的店用掉一天份的貨。沒貨的不動，休館走不到這裡。
         for hall in state.lots.indices {
@@ -252,11 +278,17 @@ public enum MuseumIncome {
             state.note(on: past.day) {
                 $0.gross += bill.gross
                 $0.shop += bill.shop
+                $0.show += bill.takings.show
                 $0.feed += bill.feed
                 $0.power += bill.power
                 $0.salary += bill.salary
                 $0.tickets += bill.net
             }
+        }
+        // 繁殖室：開館日才算天數，到了就生一隻留在繁殖室，等玩家接走。
+        if let baby = MuseumRules.breed(&state, params: params) {
+            bill.born = baby
+            state.note(on: past.day) { $0.born = baby }
         }
         // 售票員上班的日子，把留著的門票都收進來。
         if state.duty(of: .clerk) > 0 {
