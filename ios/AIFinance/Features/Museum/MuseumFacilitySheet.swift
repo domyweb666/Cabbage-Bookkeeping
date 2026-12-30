@@ -270,9 +270,12 @@ struct MuseumFacilitySheet: View {
                     .scrollBounceBehavior(.basedOnSize)
                     .task {
                         guard startsAtStaff else { return }
-                        // 等視窗升好、排好再捲，太早捲不動。
-                        try? await Task.sleep(for: Motion.hallIntroPoll)
-                        proxy.scrollTo(Self.staffAnchor, anchor: .top)
+                        // 視窗還在往上升的時候捲不一定捲得動（第一輪只捲一次，停在最上面），所以隔一下再捲，一共三次。
+                        for _ in 0..<3 {
+                            proxy.scrollTo(Self.staffAnchor, anchor: .top)
+                            try? await Task.sleep(for: Motion.hallIntroPoll)
+                            if Task.isCancelled { return }
+                        }
                     }
             }
         }
