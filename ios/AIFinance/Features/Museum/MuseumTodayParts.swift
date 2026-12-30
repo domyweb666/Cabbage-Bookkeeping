@@ -371,6 +371,8 @@ struct MuseumTodayLine: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // 兩三行的時候，字不要貼到上下的線。
+        .padding(.vertical, Gap.tight)
         .frame(minHeight: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)

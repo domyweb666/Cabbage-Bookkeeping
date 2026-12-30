@@ -12,6 +12,9 @@ extension MuseumView {
         #endif
     }()
 
+    /// 畫面測試要拍做完那一句的時候帶 -museumSlowNote，那一句才會留到拍得到。
+    static let holdsNotes = ProcessInfo.processInfo.arguments.contains("-museumSlowNote")
+
     /// 畫面測試的示範資料（-museumDemo）不出信和舊玩家的說明，免得每一條測試都要先按掉；要測的帶 -museumIntro。
     static let showsIntro: Bool = {
         AppConfig.current.museumDemo == nil || ProcessInfo.processInfo.arguments.contains("-museumIntro")
@@ -362,7 +365,7 @@ extension MuseumView {
         withAnimation(Motion.changeReduced) { note = Note(id: id, text: text) }
         AccessibilityNotification.Announcement(text).post()
         Task { @MainActor in
-            try? await Task.sleep(for: stay)
+            try? await Task.sleep(for: Self.holdsNotes ? Motion.hallNoteStill : stay)
             guard note?.id == id else { return }
             withAnimation(Motion.changeReduced) { note = nil }
         }

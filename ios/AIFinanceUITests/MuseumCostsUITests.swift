@@ -9,7 +9,7 @@ final class MuseumCostsUITests: MuseumCostsCase {
 
     /// 今天的門票：實收是門票扣掉飼料和水電。過濾機房升一級，水電照寫的變少，門票和材料有扣。
     func testBillAndUpgradeFilter() throws {
-        launch("mid")
+        launch("mid", extra: ["-museumSlowNote"])
         enterMuseum()
         collectIfDue()
         XCTAssertTrue(any("museum-facility").waitForExistence(timeout: patience), "館上面要有下一樣設施")
@@ -36,6 +36,7 @@ final class MuseumCostsUITests: MuseumCostsCase {
         shot("472-設施-過濾機房")
 
         tap("museum-facility-filter-go") { label("museum-facility-filter-level").contains("1 級") }
+        XCTAssertTrue(wait("museum-facility-detail-note", contains: "升到 1 級了"), "做完要說一句")
         shot("473-設施-升級之後")
         closeDetail()
         XCTAssertTrue(wait("museum-facility-row-filter", contains: "1 級"), "清單那一列跟著變")

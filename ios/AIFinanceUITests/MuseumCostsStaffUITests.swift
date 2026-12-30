@@ -9,7 +9,7 @@ final class MuseumCostsStaffUITests: MuseumCostsCase {
 
     /// 員工那一區四列都還沒請；請採購員、培訓到 2 級、請走（要確認）、請回來等級留著，門票照價錢扣。
     func testStaffHireTrainDismissAndBack() throws {
-        launch("staff")
+        launch("staff", extra: ["-museumSlowNote"])
         enterMuseum()
         collectIfDue()
         XCTAssertTrue(wait("museum-facility", contains: "採購員"), "館上面那一條要說請採購員")
@@ -38,12 +38,14 @@ final class MuseumCostsStaffUITests: MuseumCostsCase {
         XCTAssertTrue(any("museum-staff-go").isEnabled, "門票夠，可以請")
         shot("515-採購員-還沒請")
         tap("museum-staff-go") { label("museum-staff-level").contains("1 級") }
+        XCTAssertTrue(wait("museum-staff-note", contains: "來上班了"), "做完要說一句")
         XCTAssertFalse(any("museum-staff-go").exists, "請了就沒有請人那一顆")
         shot("516-採購員-請來了")
 
         reach("museum-staff-train")
         XCTAssertEqual(numbers(in: label("museum-staff-salary-next")), [2, 3], "薪水從 2 張變 3 張")
         tap("museum-staff-train") { label("museum-staff-level").contains("2 級") }
+        XCTAssertTrue(wait("museum-staff-note", contains: "升到 2 級了"), "做完要說一句")
         shot("517-採購員-培訓到 2 級")
 
         reach("museum-staff-dismiss")

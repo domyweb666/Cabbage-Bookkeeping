@@ -138,7 +138,7 @@ extension Words {
         static let power = "水電"
         static let net = "實收"
         static func tickets(_ count: Int) -> String { "\(Money.grouped(count)) 張" }
-        static func minus(_ count: Int) -> String { "−\(Money.grouped(count)) 張" }
+        static func minus(_ count: Int) -> String { (count > 0 ? "−" : "") + "\(Money.grouped(count)) 張" }
         static func rowSpoken(_ name: String, _ count: Int, isCost: Bool) -> String {
             "\(name)，\(isCost ? "扣 " : "")\(Money.grouped(count)) 張"
         }

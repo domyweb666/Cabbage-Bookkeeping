@@ -46,9 +46,17 @@ enum MuseumScene {
         return SIMD3(lot.x + lot.w * 0.25, lot.h, lot.z - lot.d * 0.56)
     }
 
-    /// 設施的標籤貼在哪裡：跟缸的標籤一樣貼在腳邊、靠鏡頭那一邊。飼料間緊貼著空地，往左挪一點，不要蓋到店面。
+    /// 設施的標籤貼在哪裡：原則跟缸的標籤一樣貼在腳邊、靠鏡頭那一邊，再各自挪開，不要跟缸的標籤疊在一起。
     static func facilityPoint(_ spot: Museum3DFacilitySpot) -> SIMD3<Float> {
-        let shift: Float = spot.facility == .pantry ? -0.3 : 0
-        return SIMD3(spot.x + spot.w * shift, 0.05, spot.z + spot.d / 2)
+        let foot = SIMD3<Float>(spot.x, 0.05, spot.z + spot.d / 2)
+        switch spot.facility {
+        // 往畫面左邊挪一點，讓開右邊那一缸的標籤。
+        case .booth, .nursery: return foot + SIMD3(-0.28, 0, 0.28)
+        // 板子兩邊都是缸的標籤，貼在它左邊的走道上，板子才看得到。
+        case .board: return foot + SIMD3(-2.7, 0, 0)
+        // 腳邊會被「今天」卡切到，往上提；左邊是最前面那一缸的標籤，往右讓一點。
+        case .pantry: return foot + SIMD3(spot.w * 0.1, 1.05, 0)
+        case .pool, .filter: return foot
+        }
     }
 }

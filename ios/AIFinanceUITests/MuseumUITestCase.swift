@@ -204,6 +204,11 @@ class MuseumUITestCase: XCTestCase {
     func goHall(_ index: Int) {
         let first = "museum-site-\(index * 6)"
         guard !any(first).exists else { return }
+        // 開到四、五館時那一排要捲，遠的那一顆被「收藏」蓋住，直接點會點到收藏。一館一館走過去，隔壁那一顆都看得到。
+        let now = (0..<5).first { any("museum-site-\($0 * 6)").exists } ?? index
+        for next in stride(from: now, to: index, by: index > now ? 1 : -1).dropFirst() {
+            tap("museum-hall-\(next)", opens: "museum-site-\(next * 6)")
+        }
         tap("museum-hall-\(index)", opens: first)
     }
 

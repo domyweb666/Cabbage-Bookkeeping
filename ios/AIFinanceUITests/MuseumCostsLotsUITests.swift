@@ -8,7 +8,7 @@ final class MuseumCostsLotsUITests: MuseumCostsCase {
 
     /// 結算單多一行店賣的；空地三選一，選小吃部蓋下去，剛蓋好沒貨，補一份就有貨。
     func testLotChoicesAndBuild() throws {
-        launch("lots")
+        launch("lots", extra: ["-museumSlowNote"])
         enterMuseum()
         collectIfDue()
         let before = try readNumber("museum-tickets")
@@ -41,6 +41,7 @@ final class MuseumCostsLotsUITests: MuseumCostsCase {
         shot("486-空地-選了小吃部")
 
         tap("museum-lot-go") { any("museum-lot-level").exists }
+        XCTAssertTrue(wait("museum-lot-note", contains: "小吃部蓋好了"), "做完要說一句")
         XCTAssertTrue(wait("museum-lot-level", contains: "1 級"), "蓋好是 1 級")
         XCTAssertTrue(wait("museum-lot-open", contains: "沒貨"), "剛蓋好沒有貨")
         shot("487-小吃部-剛蓋好沒貨")
