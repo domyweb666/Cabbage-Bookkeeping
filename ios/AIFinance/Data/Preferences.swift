@@ -44,6 +44,7 @@ enum Preferences {
         UserDefaults.standard.removeObject(forKey: MuseumLayer.welcomeKey)
         // 第一次有開銷的說明也是。
         UserDefaults.standard.removeObject(forKey: MuseumLayer.costsNoteKey)
+        UserDefaults.standard.removeObject(forKey: MuseumLayer.staffNoteKey)
         // 水族館數到的深度也清掉（進度本身跟紀錄一起清）。
         AquariumCenter.shared.forget()
         // 遇到過哪幾種記帳小魚、看過哪幾張小卡也清掉。

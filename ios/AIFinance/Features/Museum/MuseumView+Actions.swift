@@ -355,13 +355,14 @@ extension MuseumView {
         say(text + "　" + (opens ? Words.Takeover.starsUpOpens(level, hall: state.halls) : Words.Takeover.starsUp(level)))
     }
 
-    func say(_ text: String) {
+    /// stay：留多久。平常的一句話很短，換日後員工那一句比較長，留久一點。
+    func say(_ text: String, stay: Duration = Motion.hallNote) {
         serial += 1
         let id = serial
         withAnimation(Motion.changeReduced) { note = Note(id: id, text: text) }
         AccessibilityNotification.Announcement(text).post()
         Task { @MainActor in
-            try? await Task.sleep(for: Motion.hallNote)
+            try? await Task.sleep(for: stay)
             guard note?.id == id else { return }
             withAnimation(Motion.changeReduced) { note = nil }
         }

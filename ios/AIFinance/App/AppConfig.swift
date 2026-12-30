@@ -26,6 +26,8 @@ struct AppConfig {
     /// 館第一次有開銷（飼料、水電）時跳的說明。畫面測試（資料放記憶體、或帶 -wipeStore）預設不出，
     /// 別的測試才不會被它蓋到；要看帶 -costsNotice。
     let costsNotice: Bool
+    /// 館第一次能請人（開了第 2 館）時跳的說明。跟上面一樣，畫面測試預設不出；要看帶 -staffNotice。
+    let staffNotice: Bool
     /// 更新提示（有新版本、更新後的新功能頁，Packages/UpdateNotice）。畫面測試（資料放記憶體、或帶 -wipeStore）預設整個不掛，
     /// 別的測試才不會被彈出來的視窗蓋到；要看帶 -updateNotice。
     let updateNotice: Bool
@@ -86,6 +88,8 @@ struct AppConfig {
                 || arguments.contains("-smallFishCard"),
             costsNotice: (!inMemory && !arguments.contains("-wipeStore"))
                 || arguments.contains("-costsNotice"),
+            staffNotice: (!inMemory && !arguments.contains("-wipeStore"))
+                || arguments.contains("-staffNotice"),
             updateNotice: (!inMemory && !arguments.contains("-wipeStore"))
                 || arguments.contains("-updateNotice"),
             updateCheck: !inMemory && !arguments.contains("-wipeStore"),

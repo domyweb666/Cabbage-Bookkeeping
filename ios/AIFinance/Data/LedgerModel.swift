@@ -63,6 +63,8 @@ final class LedgerModel {
     var allReconciliations: [Reconciliation] = []
     private(set) var reconciliations: [Reconciliation] = []
     private(set) var aquarium = AquariumState()
+    /// 最近一次換日，售票員代收了幾張、採購員補了幾份（LedgerModel+Museum.swift）。館那一頁看到會說一句。不存檔。
+    var museumStaffReport: MuseumStaffReport?
     /// 帳本選單上每本這個月花多少。紀錄變了就丟掉。
     @ObservationIgnored private var cachedLedgerTotals: [UUID: Int] = [:]
 

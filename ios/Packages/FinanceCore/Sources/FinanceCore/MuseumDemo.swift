@@ -22,6 +22,13 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     case lots
     /// 空地的畫面測試用：館跟 mid 一樣，淺海館是休息區（2 級），珊瑚館是小吃部（1 級）沒貨，手上沒有海藻也沒有自選材料。
     case lotsOut
+    /// 員工的畫面測試用：館跟 mid 一樣，兩塊空地都蓋了（淺海館紀念品店 2 級有貨、珊瑚館休息區），售票亭和過濾機房各 1 級，
+    /// 一位都還沒請，門票夠請人、培訓、請走再請回來。館上面那一條會是「可以請採購員了」。
+    case staff
+    /// 員工的畫面測試用：售票員 2 級、飼育員 1 級、採購員 1 級在職，導覽員 2 級已經請走。
+    /// 淺海館的紀念品店沒貨、手上有貝殼，珊瑚館的小吃部有貨。昨天記過帳、還沒換日：
+    /// 打開 app 才換日，看得到售票員代收、採購員補貨那一句。
+    case staffOn
 
     /// 沒指定今天時用這一天（週三，這一週還沒對帳）。
     public static let today = "2026-12-23"
@@ -30,13 +37,15 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
     private var length: Int {
         switch self {
         case .start: return 1
-        case .mid, .upgrade, .veteran, .lots, .lotsOut: return 33
+        case .mid, .upgrade, .veteran, .lots, .lotsOut, .staff, .staffOn: return 33
         case .rich: return 60
         }
     }
 
     /// 館照 mid 的樣子玩出來、擺出來的幾種。
-    private var isMid: Bool { self == .mid || self == .veteran || self == .lots || self == .lotsOut }
+    private var isMid: Bool {
+        self == .mid || self == .veteran || self == .lots || self == .lotsOut || self == .staff || self == .staffOn
+    }
 
     /// 從第幾天起只存門票，留著開下一館。
     private var savesFrom: Int { self == .rich ? 34 : 999 }
@@ -128,13 +137,16 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
             Self.play(&museum, number: number, saves: number >= savesFrom, holds: number > length - 3)
             Self.pickStar(&museum, day: day, days: days)
         }
-        MuseumIncome.settle(&museum, today: today, days: days, params: Self.history)
+        // staffOn 留著昨天不換日，打開 app 才換，售票員和採購員那時候才上工。
+        if self != .staffOn { MuseumIncome.settle(&museum, today: today, days: days, params: Self.history) }
         if isMid {
             Self.ensure(&museum, tanks: 8, paid: 4)
             Self.arrange(&museum)
         }
         if self == .lots { Self.stock(&museum) }
         if self == .lotsOut { Self.sellOut(&museum) }
+        if self == .staff { Self.staffReady(&museum) }
+        if self == .staffOn { Self.staffWorking(&museum) }
         if self == .veteran {
             museum.takeoverOn = nil
             museum.paid = 0
@@ -302,6 +314,34 @@ public enum MuseumDemo: String, CaseIterable, Sendable {
         state.lots[1] = MuseumLot(kind: .snack, level: 1)
         state.mats = MuseumMats(food: 0, ride: 3, fun: 1, shop: 0)
         state.free = 0
+    }
+
+    /// 員工的示範：一位都還沒請。空地都蓋了、設施各升一級，下一樣最便宜的就是請採購員（100 張）。
+    /// 直接擺上去，沒有從門票和材料扣。門票補到請人、培訓、請走再請回來都夠。
+    private static func staffReady(_ state: inout MuseumState) {
+        guard state.lots.indices.contains(1) else { return }
+        state.lots[0] = MuseumLot(kind: .gift, level: 2, stock: 2)
+        state.lots[1] = MuseumLot(kind: .lounge, level: 1)
+        state.boothLevel = 1
+        state.filterLevel = 1
+        state.mats = MuseumMats(food: 6, ride: 3, fun: 1, shop: 5)
+        state.free = 0
+        state.tickets = max(state.tickets, 800)
+    }
+
+    /// 員工的示範：三位在職、一位請走。紀念品店沒貨、手上有貝殼，採購員換日時會補一份。
+    private static func staffWorking(_ state: inout MuseumState) {
+        guard state.lots.indices.contains(1) else { return }
+        state.lots[0] = MuseumLot(kind: .gift, level: 1, stock: 0)
+        state.lots[1] = MuseumLot(kind: .snack, level: 1, stock: 4)
+        state.boothLevel = 1
+        state.staff[.clerk] = MuseumStaff(level: 2, isHired: true)
+        state.staff[.keeper] = MuseumStaff(level: 1, isHired: true)
+        state.staff[.guide] = MuseumStaff(level: 2, isHired: false)
+        state.staff[.buyer] = MuseumStaff(level: 1, isHired: true)
+        state.mats = MuseumMats(food: 2, ride: 3, fun: 1, shop: 5)
+        state.free = 0
+        state.tickets = max(state.tickets, 800)
     }
 
     /// 第 60 天的樣子：珊瑚館第二缸最大，放了沉船和兩個造景，也是招牌；另外幾缸各放一個。

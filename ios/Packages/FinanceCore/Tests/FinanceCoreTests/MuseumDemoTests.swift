@@ -72,6 +72,63 @@ final class MuseumDemoTests: XCTestCase {
         XCTAssertGreaterThan(MuseumRules.restockRoom(at: 1, state: museum), 0)
     }
 
+    /// 員工的畫面測試認的條件：一位都沒請，館上面那一條是請採購員，門票夠請、培訓、請走再請回來。
+    func testStaffDemoCanHireTheBuyer() throws {
+        var museum = try XCTUnwrap(make(.staff).state.museum)
+        MuseumIncome.collect(&museum)
+        XCTAssertTrue(MuseumRules.staffIsOpen(museum))
+        XCTAssertEqual(MuseumCosts.salary(museum), 0)
+        for kind in MuseumStaffKind.allCases {
+            XCTAssertEqual(museum.staff[kind].level, 0, kind.rawValue)
+            XCTAssertTrue(MuseumRules.canHire(kind, state: museum), kind.rawValue)
+        }
+        guard case let .staff(goal)? = MuseumGoal.nextSide(museum) else { return XCTFail("下一樣要是員工") }
+        XCTAssertEqual(goal.kind, .buyer)
+        XCTAssertTrue(goal.isHire)
+        XCTAssertGreaterThan(museum.lot(at: 0)?.stock ?? 0, 0, "店有貨，那一條才不會先說沒貨")
+
+        let before = museum.tickets
+        XCTAssertTrue(MuseumRules.hire(.buyer, state: &museum))
+        XCTAssertTrue(MuseumRules.train(.buyer, state: &museum))
+        XCTAssertTrue(MuseumRules.dismiss(.buyer, state: &museum))
+        XCTAssertTrue(MuseumRules.hire(.buyer, state: &museum))
+        XCTAssertEqual(museum.tickets, before - 100 - 200 - 100)
+        XCTAssertEqual(museum.staff[.buyer], MuseumStaff(level: 2, isHired: true))
+        XCTAssertTrue(MuseumRules.canHire(.clerk, state: museum), "還請得起售票員")
+    }
+
+    /// 打開 app 才換日：售票員把門票收進來，採購員補一份貝殼。換完沒有門票等著收。
+    func testStaffOnDemoSettlesWhenOpened() throws {
+        var museum = try XCTUnwrap(make(.staffOn).state.museum)
+        XCTAssertEqual(museum.today?.day, "2026-12-22", "昨天還沒換日")
+        XCTAssertEqual(museum.today?.isRecorded, true)
+        XCTAssertEqual(museum.due, 0)
+        XCTAssertEqual(museum.duty(of: .clerk), 2)
+        XCTAssertEqual(museum.duty(of: .guide), 0, "導覽員請走了")
+        XCTAssertEqual(museum.staff[.guide].level, 2, "等級留著")
+        XCTAssertTrue(MuseumRules.canHire(.guide, state: museum), "請得回來")
+        XCTAssertTrue(MuseumRules.canTrain(.keeper, state: museum))
+
+        let tickets = museum.tickets
+        let shells = museum.mats[.shop]
+        let bill = try XCTUnwrap(MuseumIncome.settleBill(&museum, today: today, days: days))
+        XCTAssertGreaterThan(bill.collected, 0, "售票員代收")
+        XCTAssertEqual(bill.collected, bill.net)
+        XCTAssertEqual(museum.tickets, tickets + bill.collected)
+        XCTAssertEqual(museum.due, 0, "沒有門票等著收")
+        XCTAssertEqual(bill.restocked.reduce(0, +), 1, "採購員補一份")
+        XCTAssertEqual(museum.mats[.shop], shells - 1)
+        XCTAssertGreaterThan(bill.salary, 0)
+        XCTAssertEqual(bill.net, bill.gross - bill.feed - bill.power - bill.salary)
+
+        // 今天的結算單：採購員會再補，店照算；薪水有一行。
+        let guest = MuseumIncome.guest(on: today, state: museum, days: days)
+        let next = MuseumIncome.bill(museum, guest: guest)
+        XCTAssertEqual(next.salary, MuseumCosts.salary(museum))
+        XCTAssertEqual(MuseumRules.buyerPlan(museum).first, 1)
+        XCTAssertGreaterThan(next.shop, 0)
+    }
+
     func testVeteranIsAnOldSaveWithTheSameMuseum() throws {
         let old = try XCTUnwrap(make(.veteran).state.museum)
         let mid = try XCTUnwrap(make(.mid).state.museum)

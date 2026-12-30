@@ -9,8 +9,8 @@ extension Theme.Part {
 
 /// 館上面那一條現在要說哪一件事。一次只說一件，照這個順序：
 ///   1. 有店沒貨、手上又有貨可以補：補一下就好的事先說，補完這一條就換下一件，不會一直停在這裡。
-///      手上沒貨可補就不提，免得玩家什麼都做不了還一直被提醒。
-///   2. 下一樣（MuseumGoal.nextSide）：空地能蓋沒蓋的先，不然是設施和空地升級裡最便宜的。
+///      手上沒貨可補就不提，免得玩家什麼都做不了還一直被提醒。採購員開館那天會補的那幾間也不提。
+///   2. 下一樣（MuseumGoal.nextSide）：空地能蓋沒蓋的先，不然是設施、空地升級、請人和培訓裡最便宜的。
 enum MuseumSideHint: Equatable {
     /// 第幾館的店沒貨了，手上有貨可以補。
     case restock(hall: Int, kind: MuseumLotKind)
@@ -20,9 +20,11 @@ enum MuseumSideHint: Equatable {
     case done
 
     static func current(_ state: MuseumState) -> MuseumSideHint {
+        let buyer = MuseumRules.buyerPlan(state)
         for hall in state.lots.indices {
             guard let lot = state.lots[hall], lot.kind.isShop, lot.stock <= 0,
                   MuseumRules.restockable(at: hall, state: state) > 0 else { continue }
+            if buyer.indices.contains(hall), buyer[hall] > 0 { continue }
             return .restock(hall: hall, kind: lot.kind)
         }
         guard let goal = MuseumGoal.nextSide(state) else { return .done }
@@ -54,7 +56,7 @@ enum MuseumSideHint: Equatable {
     }
 }
 
-/// 館上面第三排：下一樣（設施或空地）還差多少，按下去開設施的視窗，空地也從那裡進去。
+/// 館上面第三排：下一樣（設施、空地或員工）還差多少，按下去開設施的視窗，空地和員工也從那裡進去。
 /// 修缸、開館是主線，寫在下面那張今天卡；這一條是旁邊的目標，兩邊不重複。
 /// 夠了就改寫「可以升了」「有空地可以蓋」，掛小紅點；有店沒貨又補得了，先說這個。
 /// 都做到底了只剩「設施」兩個字，還是按得進去。

@@ -1,16 +1,20 @@
 import FinanceCore
 import SwiftUI
 
-// 設施：館上面那一條按下去的視窗。上面一張今天的門票怎麼算（有開銷之後才有），中間一張各館的空地，下面一張售票亭和過濾機房。
-// 規則在 FinanceCore 的 MuseumCosts、MuseumFacility、MuseumLots，這裡只畫。空地自己的視窗在 MuseumLotSheet.swift。
+// 設施：館上面那一條按下去的視窗。上面一張今天的門票怎麼算（有開銷之後才有），再來各館的空地、員工，最下面一張售票亭和過濾機房。
+// 規則在 FinanceCore 的 MuseumCosts、MuseumFacility、MuseumLots、MuseumStaff，這裡只畫。
+// 空地自己的視窗在 MuseumLotSheet.swift，員工那一區和視窗在 MuseumStaffSheet.swift。
 
-/// 今天的門票：賣幾張、店裡賣幾張、扣飼料、扣水電、實收幾張。照現在的樣子算，跟換日用的是同一份。
+/// 今天的門票：賣幾張、店裡賣幾張、扣飼料、扣水電、扣薪水、實收幾張。照現在的樣子算，跟換日用的是同一份。
+/// 售票員、導覽員多賣的算在「門票」那一行裡，不另外列。
 struct MuseumBillCard: View {
     let bill: FinanceCore.MuseumBill
     /// 今天記過了（或按過「今天沒花錢」），館有開。
     let hasRecorded: Bool
     /// 空地上蓋了東西才多「店裡賣的」那一行。幾間店合成一行，五間館也不會長到要捲。
     var showsShop = false
+    /// 有員工在職才多「薪水」那一行。
+    var showsSalary = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Gap.group) {
@@ -32,6 +36,10 @@ struct MuseumBillCard: View {
                 RowDivider()
                 row(Words.Costs.power, bill.power, isCost: true, id: "museum-bill-power")
                 RowDivider()
+                if showsSalary {
+                    row(Words.Staff.billSalary, bill.salary, isCost: true, id: "museum-bill-salary")
+                    RowDivider()
+                }
                 row(Words.Costs.net, bill.net, isTotal: true, id: "museum-bill-net")
             }
             note(bill.waived > 0 ? Words.Costs.waived : Words.Costs.billNote)
@@ -237,36 +245,35 @@ struct MuseumFacilitySheet: View {
     let guest: MuseumGuest
     let hasRecorded: Bool
     let said: String?
+    /// 換日後員工做了什麼那一句，今天才有。
+    var staffReport: String?
+    /// 一打開就捲到員工那一區（館上面那一條說的是員工的事）。
+    var startsAtStaff = false
     let onUpgrade: (MuseumFacility) -> Void
     /// 第幾館的空地要做的事，第二個是關掉空地視窗。
     let lotActions: (Int, @escaping () -> Void) -> MuseumLotActions
+    /// 哪一位員工要做的事，第二個是關掉員工視窗。
+    let staffActions: (MuseumStaffKind, @escaping () -> Void) -> MuseumStaffActions
     let onClose: () -> Void
 
     @State private var lot: MuseumLotPick?
+    @State private var staff: MuseumStaffPick?
+
+    private static let staffAnchor = "museum-staff-anchor"
 
     var body: some View {
         VStack(spacing: 0) {
             MuseumSheetHead(title: Words.Costs.title, closeID: "museum-facility-close", onClose: onClose)
-            ScrollView {
-                VStack(spacing: Gap.section) {
-                    // 還沒有開銷的人不用看一排 0。
-                    if MuseumCosts.isCharging(state) {
-                        MuseumBillCard(
-                            bill: MuseumIncome.bill(state, guest: guest), hasRecorded: hasRecorded,
-                            showsShop: state.lots.contains(where: { $0 != nil })
-                        )
+            ScrollViewReader { proxy in
+                ScrollView { cards }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .task {
+                        guard startsAtStaff else { return }
+                        // 等視窗升好、排好再捲，太早捲不動。
+                        try? await Task.sleep(for: Motion.hallIntroPoll)
+                        proxy.scrollTo(Self.staffAnchor, anchor: .top)
                     }
-                    MuseumLotsCard(state: state) { hall in
-                        Haptics.selected()
-                        lot = MuseumLotPick(hall: hall)
-                    }
-                    MuseumFacilityCard(state: state, onUpgrade: onUpgrade)
-                }
-                .padding(.horizontal, Gap.screenMargin)
-                .padding(.top, Gap.item)
-                .padding(.bottom, Gap.section)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .background(Theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) { saidView }
@@ -279,11 +286,43 @@ struct MuseumFacilitySheet: View {
             .presentationDragIndicator(.visible)
             .presentationBackground(Theme.background)
         }
+        .sheet(item: $staff) { pick in
+            MuseumStaffSheet(state: state, kind: pick.kind, said: said, actions: staffActions(pick.kind) { staff = nil })
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.background)
+        }
+    }
+
+    private var cards: some View {
+        VStack(spacing: Gap.section) {
+            // 還沒有開銷的人不用看一排 0。
+            if MuseumCosts.isCharging(state) {
+                MuseumBillCard(
+                    bill: MuseumIncome.bill(state, guest: guest), hasRecorded: hasRecorded,
+                    showsShop: state.lots.contains(where: { $0 != nil }),
+                    showsSalary: MuseumCosts.salary(state) > 0
+                )
+            }
+            MuseumLotsCard(state: state) { hall in
+                Haptics.selected()
+                lot = MuseumLotPick(hall: hall)
+            }
+            MuseumStaffCard(state: state, report: staffReport) { kind in
+                Haptics.selected()
+                staff = MuseumStaffPick(kind: kind)
+            }
+            .id(Self.staffAnchor)
+            MuseumFacilityCard(state: state, onUpgrade: onUpgrade)
+        }
+        .padding(.horizontal, Gap.screenMargin)
+        .padding(.top, Gap.item)
+        .padding(.bottom, Gap.section)
     }
 
     @ViewBuilder private var saidView: some View {
-        // 空地的視窗開著時由它自己寫，這裡不重複。
-        if let said, lot == nil {
+        // 空地、員工的視窗開著時由它自己寫，這裡不重複。
+        if let said, lot == nil, staff == nil {
             Text(said)
                 .font(Typo.subheadline.font.monospacedDigit())
                 .foregroundStyle(Theme.background)

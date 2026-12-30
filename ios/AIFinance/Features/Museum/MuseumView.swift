@@ -68,6 +68,15 @@ struct MuseumView: View {
     @State var showsCostsNote = false
     /// 說過了沒有。畫面測試每次打開都從頭（Preferences.forget）。
     @AppStorage(MuseumLayer.costsNoteKey) var hasToldCosts = false
+    /// 這次打開 app 才剛說過開銷。同一次就不接著說員工，免得連跳兩個。
+    @State var toldCostsNow = false
+    /// 設施視窗一打開要不要先捲到員工那一區。
+    @State var facilityStartsAtStaff = false
+    /// 第一次能請人的說明。動作在 MuseumView+Staff.swift。
+    @State var showsStaffNote = false
+    @AppStorage(MuseumLayer.staffNoteKey) var hasToldStaff = false
+    /// 換日後員工做了什麼，說過的那一份。
+    @State var toldStaffReport: MuseumStaffReport?
     /// 一打開先看的信（或舊玩家的說明）。
     @State var intro: MuseumIntroCard?
     @State private var hudBottom: CGFloat = 0
@@ -113,6 +122,14 @@ struct MuseumView: View {
             Text(Words.Costs.noteBody)
         }
         .task(id: wantsCostsNote) { await offerCostsNote() }
+        .alert(Words.Staff.noteTitle, isPresented: $showsStaffNote) {
+            Button(Words.Staff.noteGo) { openStaffAfterNote() }
+            Button(Words.Staff.noteOK, role: .cancel) {}
+        } message: {
+            Text(Words.Staff.noteBody)
+        }
+        .task(id: wantsStaffNote) { await offerStaffNote() }
+        .task(id: model.museumStaffReport) { await tellStaffReport() }
         .onAppear { enter() }
         .onChange(of: model.today) {
             collected = 0
@@ -132,6 +149,13 @@ struct MuseumView: View {
     var wantsCostsNote: Bool {
         return AppConfig.current.costsNotice && !hasToldCosts && !isWelcomeWaiting && !wantsIntro && intro == nil
             && !model.loadFailed && MuseumCosts.isCharging(model.museum)
+    }
+
+    /// 能請人了、還沒說過，前面幾個說明也都看完了。
+    var wantsStaffNote: Bool {
+        return AppConfig.current.staffNotice && !hasToldStaff && !isWelcomeWaiting && !wantsIntro && intro == nil
+            && !model.loadFailed && !wantsCostsNote && !showsCostsNote && !toldCostsNow
+            && MuseumRules.staffIsOpen(model.museum)
     }
 
     private var dockShare: CGFloat {

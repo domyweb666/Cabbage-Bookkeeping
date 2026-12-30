@@ -7,7 +7,10 @@ extension MuseumView {
     func facilitySheet(_ state: MuseumState) -> some View {
         MuseumFacilitySheet(
             state: state, guest: model.museumGuest, hasRecorded: hasRecorded(state), said: note?.text,
+            staffReport: MuseumStaffFacts.reportLine(model.museumStaffReport, today: model.today),
+            startsAtStaff: facilityStartsAtStaff,
             onUpgrade: upgradeFacility, lotActions: { hall, close in lotActions(hall, close: close) },
+            staffActions: { kind, close in staffActions(kind, close: close) },
             onClose: { showsFacility = false }
         )
         .presentationDetents([.large])
@@ -15,9 +18,15 @@ extension MuseumView {
         .presentationBackground(Theme.background)
     }
 
+    /// 館上面那一條說的是員工的事（請人、培訓），打開就先捲到員工那一區。
     func openFacility() {
         Haptics.selected()
         mode = nil
+        if case .goal(.staff, _) = MuseumSideHint.current(model.museum) {
+            facilityStartsAtStaff = true
+        } else {
+            facilityStartsAtStaff = false
+        }
         afterPanel { showsFacility = true }
     }
 
@@ -41,6 +50,7 @@ extension MuseumView {
         guard wantsCostsNote, !showsCostsNote else { return }
         // 跳出來就算說過，中途關掉 app 也不再跳。
         hasToldCosts = true
+        toldCostsNow = true
         showsCostsNote = true
     }
 
@@ -52,6 +62,7 @@ extension MuseumView {
                 if !MuseumScreens.hasPresented { break }
             }
             mode = nil
+            facilityStartsAtStaff = false
             afterPanel { showsFacility = true }
         }
     }

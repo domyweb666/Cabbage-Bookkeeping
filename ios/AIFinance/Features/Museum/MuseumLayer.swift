@@ -12,6 +12,9 @@ enum MuseumLayer {
     /// 第一次有開銷（飼料、水電）的說明看過了。跟上面一樣不放進存檔。
     static let costsNoteKey = "baicai.museum.costsNote"
 
+    /// 第一次能請人（開了第 2 館）的說明看過了。
+    static let staffNoteKey = "baicai.museum.staffNote"
+
     static var isOn: Bool { GameLayer.isOn && !AppConfig.current.oldAquarium }
 
     /// 畫面用：stored 是 `@AppStorage(GameLayer.storageKey)` 讀到的值。

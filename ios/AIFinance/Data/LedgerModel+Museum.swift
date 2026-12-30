@@ -15,6 +15,14 @@ enum MuseumNoSpend {
     case done
 }
 
+/// 換日的時候員工幫忙做了什麼：售票員代收幾張門票、採購員補了幾份貨。兩個都是 0 就不會有這一份。
+/// day 是換日之後的那一天（今天），隔天就不再提。
+struct MuseumStaffReport: Equatable {
+    let day: String
+    let collected: Int
+    let restocked: Int
+}
+
 /// 算過的「今天自己記了幾筆」。共用帳本誰記的變了就不能再用。
 struct MuseumEntryCache {
     let authors: [UUID: String]
@@ -49,8 +57,12 @@ extension LedgerModel {
         let checks = allReconciliations
         let isUpgrade = aquarium.museum == nil && aquarium.hasStarted
         var gains: [MuseumGain] = []
+        var bill: FinanceCore.MuseumBill?
         let saved = updateAquarium { state in
             var next = MuseumUpgrade.museum(state.museum, from: state, on: day)
+            // 先換日，把那天的結算單拿回來：售票員代收、採購員補貨要說一句。
+            // creditEntries 裡面還會再換一次，那時候已經換過了，不會算兩次。
+            bill = MuseumIncome.settleBill(&next, today: day, days: calendar)
             gains = MuseumRules.creditEntries(
                 &next, today: day, transactions: rows, reconciliations: checks, days: calendar,
                 kindOf: { MuseumKind(category: categories.category(of: $0)) }
@@ -60,6 +72,12 @@ extension LedgerModel {
             AquariumRules.start(&state, on: day)
         }
         guard saved else { return [] }
+        if let bill {
+            let restocked = bill.restocked.reduce(0, +)
+            if bill.collected > 0 || restocked > 0 {
+                museumStaffReport = MuseumStaffReport(day: day, collected: bill.collected, restocked: restocked)
+            }
+        }
         // 玩過舊水族館的人，換過來要看一次改版說明。沒換成的下次再說。
         if isUpgrade { UserDefaults.standard.set(true, forKey: MuseumLayer.welcomeKey) }
         return gains

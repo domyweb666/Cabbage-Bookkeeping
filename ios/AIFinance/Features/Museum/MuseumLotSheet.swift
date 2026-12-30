@@ -345,8 +345,14 @@ private struct MuseumLotBuilt: View {
     }
 
     private var openLine: String {
-        guard lot.stock > 0 else { return Words.Lots.closedNoStock }
+        guard lot.stock > 0 else { return buyerRestocks ? Words.Staff.buyerWillLine : Words.Lots.closedNoStock }
         return hasRecorded ? Words.Lots.openToday : Words.Lots.openWhenRecorded
+    }
+
+    /// 這間店沒貨，但採購員開館那天會先補一份。
+    private var buyerRestocks: Bool {
+        let plan = MuseumRules.buyerPlan(state)
+        return plan.indices.contains(hall) && plan[hall] > 0
     }
 
     // MARK: 貨
@@ -568,16 +574,25 @@ struct MuseumLotRow: View {
         )
     }
 
-    /// 右邊的小標：空地蓋得起、店沒貨才有。
+    /// 右邊的小標：空地蓋得起、店沒貨才有。沒貨但採購員開館那天會補，就寫採購員會補。
     private func mark(_ lot: MuseumLot?) -> MuseumTag? {
         if let lot {
-            return lot.kind.isShop && lot.stock <= 0 ? MuseumTag(Words.Lots.noStock, .warn) : nil
+            guard lot.kind.isShop, lot.stock <= 0 else { return nil }
+            return buyerRestocks ? MuseumTag(Words.Staff.buyerWill, .plain) : MuseumTag(Words.Lots.noStock, .warn)
         }
         return MuseumRules.canBuildLot(at: hall, state: state) ? MuseumTag(Words.Lots.rowCanBuild, .good) : nil
     }
 
     private func spoken(_ lot: MuseumLot?, _ detail: String) -> String {
-        if let lot { return lot.kind.isShop && lot.stock <= 0 ? detail + "，" + Words.Lots.noStock : detail }
+        if let lot {
+            guard lot.kind.isShop, lot.stock <= 0 else { return detail }
+            return detail + "，" + (buyerRestocks ? Words.Staff.buyerWill : Words.Lots.noStock)
+        }
         return MuseumRules.canBuildLot(at: hall, state: state) ? Words.Lots.rowCanBuild : detail
+    }
+
+    private var buyerRestocks: Bool {
+        let plan = MuseumRules.buyerPlan(state)
+        return plan.indices.contains(hall) && plan[hall] > 0
     }
 }

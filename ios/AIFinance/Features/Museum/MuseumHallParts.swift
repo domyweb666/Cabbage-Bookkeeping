@@ -73,6 +73,9 @@ extension Motion {
     static let hallBurstRest: Double = 0.15
     /// 上面跳出來的一句話留多久。
     static let hallNote: Duration = .milliseconds(2200)
+    /// 換日後員工做了什麼那一句比較長，留久一點。畫面測試（isStill）再久一點，才拍得到。
+    static let hallNoteLong: Duration = .milliseconds(4000)
+    static let hallNoteStill: Duration = .milliseconds(9000)
     /// 開新館時暗一下再亮。
     static let hallVeilIn = Animation.easeIn(duration: 0.2)
     static let hallVeilStay: Duration = .milliseconds(700)

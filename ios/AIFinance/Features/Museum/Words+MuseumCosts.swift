@@ -110,11 +110,13 @@ extension Words {
         static let billNote = "開銷只從當天賣的門票裡出，存起來的門票不會少。"
         static let waived = "今天賣的門票不夠付開銷，付到 0 張就停，剩下的不用補。"
 
-        /// 今天卡那一句後面接的：「賣 120 張，飼料 15、水電 12。」沒扣到的那一種不寫。
-        static func breakdown(sold: Int, feed: Int, power: Int) -> String {
+        /// 今天卡那一句後面接的：「賣 120 張，飼料 15、水電 12、薪水 8。」沒扣到的那一種不寫。
+        /// 賣的減掉後面幾樣，就是前面那一句的實收。
+        static func breakdown(sold: Int, feed: Int, power: Int, salary: Int) -> String {
             var parts: [String] = []
             if feed > 0 { parts.append("\(Self.feed) \(Money.grouped(feed))") }
             if power > 0 { parts.append("\(Self.power) \(Money.grouped(power))") }
+            if salary > 0 { parts.append("\(Staff.billSalary) \(Money.grouped(salary))") }
             return "賣 \(Money.grouped(sold)) 張，" + parts.joined(separator: "、") + "。"
         }
 
