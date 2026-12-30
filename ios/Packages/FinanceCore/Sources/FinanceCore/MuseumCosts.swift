@@ -3,14 +3,17 @@ import Foundation
 // 開館那天的開銷：飼料和水電（docs/經營成本與設施-規劃-2026-12-30.md 第一段）。薪水等員工做了再加。
 // 三條不能破的規則：
 //   1. 只有開館的那天（有記帳或按過「今天沒花錢」）才有開銷，休館完全不扣。
-//   2. 開銷只從那天賣的門票裡扣，最多扣到 0。存起來的、還沒收的門票都不動，不會變成負的，也不會留到隔天。
+//   2. 開銷只從那天賣的門票（加店賣的）裡扣，最多扣到 0。存起來的、還沒收的門票都不動，不會變成負的，也不會留到隔天。
 //   3. 修好的缸不到 3 個（MuseumParams.costFromTanks）沒有開銷。
 // 數值跟試玩版（design/takeover-proto-1227/index.html）一樣，MuseumGoldenTests 會逐步比對，要調兩邊一起改。
 
-/// 一天的結算單：賣了多少門票、扣了哪些開銷、實收多少。
+/// 一天的結算單：賣了多少門票、店多賣多少、扣了哪些開銷、實收多少。
+/// 畫面照這個順序列：門票（tickets）、店和休息區多賣的（lots，一塊空地一行）、飼料、水電、實收。
 public struct MuseumBill: Hashable, Sendable {
     /// 門票是怎麼賣出來的，還沒扣開銷。
     public let takings: MuseumTakings
+    /// 每間館的空地那天多賣幾張，照館的順序（對 state.lots）。還沒蓋、店沒貨是 0。
+    public let lots: [Int]
     /// 扣的飼料。
     public let feed: Int
     /// 扣的水電。
@@ -18,8 +21,12 @@ public struct MuseumBill: Hashable, Sendable {
     /// 開銷比門票多的時候，沒扣到的那些。不用補，隔天也不會再算。
     public let waived: Int
 
-    /// 一共賣了幾張門票（含售票亭多賣的）。
-    public var gross: Int { takings.total }
+    /// 客人買的門票（含售票亭多賣的），不含店賣的。
+    public var tickets: Int { takings.total }
+    /// 店和休息區多賣的，全部加起來。
+    public var shop: Int { lots.reduce(0, +) }
+    /// 那天一共賣了幾張：門票加店賣的，還沒扣開銷。
+    public var gross: Int { takings.total + shop }
     /// 開銷加起來。之後多一種開銷（薪水）就多一欄，加在這裡。
     public var costs: Int { feed + power }
     /// 實收：門票扣掉開銷，最少是 0。
@@ -65,15 +72,19 @@ public enum MuseumCosts {
 
 extension MuseumIncome {
     /// 現在這樣擺，這種客人來的那天的結算單。換日（settle）用的是同一份。
-    /// 先扣飼料再扣水電，門票扣完就停。
+    /// 店有貨才算它賣的。先扣飼料再扣水電，那天賣的扣完就停。
     public static func bill(
         _ state: MuseumState, guest: MuseumGuest, params: MuseumParams = .standard
     ) -> MuseumBill {
         let takings = Self.takings(state, guest: guest, params: params)
         let owedFeed = MuseumCosts.feed(state, params: params)
         let owedPower = MuseumCosts.power(state, params: params)
-        let feed = min(takings.total, owedFeed)
-        let power = min(takings.total - feed, owedPower)
-        return MuseumBill(takings: takings, feed: feed, power: power, waived: owedFeed + owedPower - feed - power)
+        let lots = lotSales(state, tickets: takings.total, params: params)
+        let gross = takings.total + lots.reduce(0, +)
+        let feed = min(gross, owedFeed)
+        let power = min(gross - feed, owedPower)
+        return MuseumBill(
+            takings: takings, lots: lots, feed: feed, power: power, waived: owedFeed + owedPower - feed - power
+        )
     }
 }

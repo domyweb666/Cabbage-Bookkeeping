@@ -106,7 +106,8 @@ var Rules = (function () {
     hall: ['淺海館', '珊瑚館'],
     piece: ['招牌', '門口的燈', '售票口', '大廳的窗', '外牆', '屋頂'],
     decor: { carpet: '新地毯', lamp: '水母燈', screen: '海底大螢幕' },
-    facility: { booth: '售票亭', filter: '過濾機房' }
+    facility: { booth: '售票亭', filter: '過濾機房' },
+    lot: { gift: '紀念品店', snack: '小吃部', lounge: '休息區' }
   };
   var P = {
     startTickets: 20,
@@ -150,9 +151,33 @@ var Rules = (function () {
     facility: {
       booth: { pct: [0, 8, 16, 25], price: [[6, 120], [12, 900], [20, 5000]] },
       filter: { pct: [0, 20, 35, 50], price: [[6, 60], [12, 500], [20, 3000]] }
+    },
+    // 空地（2026-12-30 第二段）：每間館一塊，蓋紀念品店、小吃部、休息區其中一樣，各 1 到 3 級。
+    // 開始有開銷（修好 3 個缸）以後才能蓋。
+    lot: {
+      // 在第幾館的空地上蓋，要的 [材料, 門票]。材料哪一種都收。
+      build: [[4, 60], [4, 200], [4, 400], [6, 800], [6, 1500]],
+      // 升到 2 級、3 級要的 [材料, 門票]，照空地在第幾館。
+      upgrade: [[[4, 100], [4, 250], [6, 500], [6, 1000], [8, 2000]], [[6, 250], [6, 600], [8, 1200], [8, 2400], [10, 4500]]],
+      // 改蓋別種：付這塊地蓋的時候那個門票價的百分之幾，不收材料。等級留著，店裡剩的貨退回手上。
+      changePct: 50,
+      // 店賣的貨是哪一種材料。自選材料哪一種貨都能當。
+      goods: { gift: 'shop', snack: 'food' },
+      // 有貨的那天，每 100 張門票店多賣幾張。照 1、2、3 級。紀念品店升級是賣更多，小吃部升級是一份貨撐更久。
+      rate: { gift: [6, 8, 10], snack: [4, 4, 4] },
+      // 一份貨夠開張幾天。
+      days: { gift: [1, 1, 1], snack: [2, 3, 4] },
+      // 店裡最多放幾天份的貨。
+      room: { gift: [6, 6, 6], snack: [8, 12, 16] },
+      // 休息區：每一間店多賣百分之幾（有幾間休息區就加幾次）、自己讓門票多百分之幾。
+      boost: [5, 10, 15],
+      own: [1, 2, 3]
     }
   };
   var FACILITIES = ['booth', 'filter'];
+  var LOTS = ['gift', 'snack', 'lounge'];
+  // 代管怎麼用空地：第幾館蓋哪一種（null 是不管空地）、最高升到幾級。模擬會換成別的配法。
+  var AUTO = { lots: ['snack', 'gift', 'lounge', 'snack', 'gift'], top: 2 };
   var FISH = [
     ['D01', '孔雀魚', 'food', 1], ['D02', '小丑魚', 'food', 1], ['V01', '河豚', 'food', 2], ['D04', '海龜', 'food', 3],
     ['D10', '雀鯛', 'ride', 1], ['D05', '清潔蝦', 'ride', 1], ['D12', '飛魚', 'ride', 2], ['V03', '翻車魚', 'ride', 3],
@@ -177,7 +202,7 @@ var Rules = (function () {
     return {
       v: 1, day: 1, tickets: P.startTickets, mats: { food: 0, ride: 0, fun: 0, shop: 0 }, free: P.startFree,
       halls: 1, sites: sites, paid: 0, decor: [], today: { count: 0, credited: 0, noSpend: false },
-      earned: 0, closed: 0, starSeen: 1, letter: false, booth: 0, filter: 0, bill: null
+      earned: 0, closed: 0, starSeen: 1, letter: false, booth: 0, filter: 0, bill: null, lots: [null]
     };
   }
   function week(s) { return Math.floor((s.day - 1) / 7) + 1; }
@@ -252,21 +277,53 @@ var Rules = (function () {
     tanks(s).forEach(function (t) { tenths += P.powerUnits[t.level] * P.powerHallTenths[t.hall]; });
     return Math.floor(tenths * (100 - cut) / 1000);
   }
-  // 結算單：門票（含售票亭多賣的）減飼料減水電。開銷只從這一天的門票扣，先扣飼料再扣水電，扣到 0 為止。
+  // 空地上蓋的：紀念品店、小吃部、休息區。舊的存檔沒有 lots，當成都還沒蓋。
+  function lotAt(s, h) { return (s.lots && s.lots[h]) || null; }
+  function isShop(kind) { return kind === 'gift' || kind === 'snack'; }
+  function lotsOpen(s) { return tanks(s).length >= P.costFromTanks; }
+  function lotDays(l) { return P.lot.days[l.kind][l.level - 1]; }
+  // 全館的休息區讓每一間店多賣百分之幾。
+  function loungeBoost(s) {
+    var sum = 0;
+    for (var h = 0; h < s.halls; h++) { var l = lotAt(s, h); if (l && l.kind === 'lounge') sum += P.lot.boost[l.level - 1]; }
+    return sum;
+  }
+  // 那天賣了 tickets 張門票的話，這塊空地多賣幾張。店不看有沒有貨（有貨才真的賣，看 lotSale）。
+  function lotSaleOpen(s, h, tickets) {
+    var l = lotAt(s, h);
+    if (!l) return 0;
+    if (l.kind === 'lounge') return Math.round(tickets * P.lot.own[l.level - 1] / 100);
+    return Math.round(tickets * P.lot.rate[l.kind][l.level - 1] * (100 + loungeBoost(s)) / 10000);
+  }
+  function lotSale(s, h, tickets) {
+    var l = lotAt(s, h);
+    return l && isShop(l.kind) && l.stock <= 0 ? 0 : lotSaleOpen(s, h, tickets);
+  }
+  // 結算單：門票（含售票亭多賣的）加店賣的，減飼料減水電。開銷只從這一天賣的扣，先扣飼料再扣水電，扣到 0 為止。
   function bill(s) {
     var pop = popularity(s);
     var booth = Math.round(pop.total * facilityPct(s, 'booth') / 100);
-    var gross = pop.total + booth;
+    var sold = pop.total + booth, lots = [], shop = 0;
+    for (var h = 0; h < s.halls; h++) { lots.push(lotSale(s, h, sold)); shop += lots[h]; }
+    var gross = sold + shop;
     var feed = Math.min(gross, feedCost(s));
     var power = Math.min(gross - feed, powerCost(s));
-    return { pop: pop, booth: booth, gross: gross, feed: feed, power: power, net: gross - feed - power };
+    return { pop: pop, booth: booth, sold: sold, lots: lots, shop: shop, gross: gross, feed: feed, power: power, net: gross - feed - power };
+  }
+  // 一份貨換幾張門票：照現在的來客，這間店一份貨開張的那幾天一共多賣幾張。
+  function ticketsPerItem(s, h) {
+    var l = lotAt(s, h);
+    return l && isShop(l.kind) ? lotSaleOpen(s, h, bill(s).sold) * lotDays(l) : 0;
   }
 
   // 過一天：有記帳才賣票，沒記帳就休館，什麼都不扣。
   function nextDay(s) {
     var rec = isRecorded(s), b = bill(s), pop = b.pop, got = rec ? b.net : 0;
-    var rep = { day: s.day, recorded: rec, tickets: got, pop: pop, bill: b, newWeek: false };
-    s.bill = rec ? { gross: b.gross, feed: b.feed, power: b.power } : null;
+    var rep = { day: s.day, recorded: rec, tickets: got, pop: pop, bill: b, newWeek: false, lotKinds: [] };
+    for (var k = 0; k < s.halls; k++) rep.lotKinds.push(lotAt(s, k) ? lotAt(s, k).kind : null);
+    s.bill = rec ? { gross: b.gross, feed: b.feed, power: b.power, shop: b.shop } : null;
+    // 開館而且有貨的店用掉一天份的貨。休館不耗貨。
+    if (rec) for (var h = 0; h < s.halls; h++) { var l = lotAt(s, h); if (l && isShop(l.kind) && l.stock > 0) l.stock--; }
     s.tickets += got; s.earned += got;
     if (!rec) s.closed++;
     s.day++;
@@ -370,6 +427,75 @@ var Rules = (function () {
     if (!canOpenHall(s)) return false;
     s.tickets -= P.nextHalls[s.halls - 1][1]; s.halls++;
     for (var i = 0; i < P.sitesPerHall; i++) s.sites.push(null);
+    setLot(s, s.halls - 1, null);
+    return true;
+  }
+
+  // 空地：蓋、改蓋、升級、補貨
+  function setLot(s, h, l) {
+    if (!s.lots) s.lots = [];
+    while (s.lots.length < s.halls) s.lots.push(null);
+    s.lots[h] = l;
+  }
+  function lotBuildCost(h) { var c = P.lot.build[h]; return { mats: c[0], tickets: c[1] }; }
+  function canBuildLot(s, h, kind) {
+    if (!lotsOpen(s) || h < 0 || h >= s.halls || lotAt(s, h) || LOTS.indexOf(kind) < 0) return false;
+    var c = lotBuildCost(h);
+    return haveAny(s) >= c.mats && s.tickets >= c.tickets;
+  }
+  function buildLot(s, h, kind) {
+    if (!canBuildLot(s, h, kind)) return false;
+    var c = lotBuildCost(h);
+    payAny(s, c.mats); s.tickets -= c.tickets;
+    setLot(s, h, { kind: kind, level: 1, stock: 0 });
+    return true;
+  }
+  function lotChangeCost(h) { return Math.round(P.lot.build[h][1] * P.lot.changePct / 100); }
+  function canChangeLot(s, h, kind) {
+    var l = lotAt(s, h);
+    return !!l && l.kind !== kind && LOTS.indexOf(kind) >= 0 && s.tickets >= lotChangeCost(h);
+  }
+  // 店裡剩的貨換回幾份材料：不滿一份的算一份，貨不會白白不見。
+  function stockItems(l) { return isShop(l.kind) ? Math.ceil(l.stock / lotDays(l)) : 0; }
+  function changeLot(s, h, kind) {
+    if (!canChangeLot(s, h, kind)) return false;
+    var l = lotAt(s, h);
+    if (isShop(l.kind)) s.mats[P.lot.goods[l.kind]] += stockItems(l);
+    s.tickets -= lotChangeCost(h);
+    l.kind = kind; l.stock = 0;
+    return true;
+  }
+  function lotUpgradeCost(s, h) {
+    var l = lotAt(s, h);
+    if (!l || l.level > P.lot.upgrade.length) return null;
+    var c = P.lot.upgrade[l.level - 1][h];
+    return { mats: c[0], tickets: c[1] };
+  }
+  function canUpgradeLot(s, h) {
+    var c = lotUpgradeCost(s, h);
+    return !!c && haveAny(s) >= c.mats && s.tickets >= c.tickets;
+  }
+  function upgradeLot(s, h) {
+    if (!canUpgradeLot(s, h)) return false;
+    var c = lotUpgradeCost(s, h);
+    payAny(s, c.mats); s.tickets -= c.tickets; lotAt(s, h).level++;
+    return true;
+  }
+  // 還放得下幾份貨。
+  function restockRoom(s, h) {
+    var l = lotAt(s, h);
+    if (!l || !isShop(l.kind)) return 0;
+    return Math.max(0, Math.floor((P.lot.room[l.kind][l.level - 1] - l.stock) / lotDays(l)));
+  }
+  function canRestock(s, h) {
+    var l = lotAt(s, h);
+    return restockRoom(s, h) > 0 && have(s, P.lot.goods[l.kind]) >= 1;
+  }
+  // 補一份貨：先用這間店賣的那一種材料，沒有才用自選。
+  function restock(s, h) {
+    if (!canRestock(s, h)) return false;
+    var l = lotAt(s, h);
+    payMats(s, P.lot.goods[l.kind], 1); l.stock += lotDays(l);
     return true;
   }
 
@@ -403,6 +529,26 @@ var Rules = (function () {
     return best;
   }
 
+  // 下一樣可以加強的：有空地還沒蓋先蓋（館小的先），都蓋了就拿設施和店的升級裡門票最便宜的。都滿了是 null。
+  function nextSide(s) {
+    var h, c;
+    if (lotsOpen(s)) {
+      for (h = 0; h < s.halls; h++) {
+        if (lotAt(s, h)) continue;
+        c = lotBuildCost(h);
+        return { type: 'build', hall: h, level: 1, mats: c.mats, tickets: c.tickets };
+      }
+    }
+    var fac = nextFacility(s);
+    var best = fac ? { type: 'facility', id: fac.id, level: fac.level, mats: fac.mats, tickets: fac.tickets } : null;
+    for (h = 0; h < s.halls; h++) {
+      c = lotUpgradeCost(s, h);
+      if (!c || (best && best.tickets <= c.tickets)) continue;
+      best = { type: 'upgrade', hall: h, kind: lotAt(s, h).kind, level: lotAt(s, h).level + 1, mats: c.mats, tickets: c.tickets };
+    }
+    return best;
+  }
+
   // 代管：照固定順序做一件事，沒事可做回傳 null。模擬和「幫我做」共用。
   function autoStep(s) {
     if (payDebt(s)) return 'pay';
@@ -416,6 +562,15 @@ var Rules = (function () {
       }
       if (pickKind && repair(s, broken, pickKind)) return 'repair';
     }
+    // 補貨：店裡不到 2 天份就補一份。還有缸要修的時候，留 6 份給修缸。
+    if (AUTO.lots) {
+      for (i = 0; i < s.halls; i++) {
+        var lot = lotAt(s, i);
+        if (!lot || !isShop(lot.kind) || lot.stock >= 2 || restockRoom(s, i) < 1) continue;
+        var goods = P.lot.goods[lot.kind];
+        if (have(s, goods) > (broken >= 0 ? P.repairMats : 0) && restock(s, i)) return 'restock';
+      }
+    }
     for (i = 0; i < s.sites.length; i++) {
       t = s.sites[i];
       if (!t || room(t) < 1 || s.tickets < P.fishPrice[1]) continue;
@@ -425,13 +580,22 @@ var Rules = (function () {
       if (buyFish(s, i, pickFish.id)) return 'fish';
     }
     if (openHall(s)) return 'open';
-    var fac = nextFacility(s);
-    if (fac && buyFacility(s, fac.id)) return fac.id;
+    if (AUTO.lots) {
+      var side = nextSide(s);
+      if (side && side.type === 'build' && buildLot(s, side.hall, AUTO.lots[side.hall])) return 'lot';
+      if (side && side.type === 'upgrade' && side.level <= AUTO.top && upgradeLot(s, side.hall)) return 'lotup';
+      if (side && side.type === 'facility' && buyFacility(s, side.id)) return side.id;
+    } else {
+      var fac = nextFacility(s);
+      if (fac && buyFacility(s, fac.id)) return fac.id;
+    }
     if (broken < 0) {
       for (i = 0; i < KINDS.length; i++) {
         k = KINDS[i];
         var useful = tanks(s).some(function (x) { return x.kind === k && x.level < P.capacity.length - 1; });
-        if (!useful && swap(s, k)) return 'swap';
+        // 店要賣的那一種也留著，不拿去換。
+        var sells = !!AUTO.lots && s.lots.some(function (x) { return x && P.lot.goods[x.kind] === k; });
+        if (!useful && !sells && swap(s, k)) return 'swap';
       }
     }
     for (i = 0; i < s.sites.length; i++) if (upgrade(s, i)) return 'upgrade';
@@ -461,7 +625,12 @@ var Rules = (function () {
     canUpgrade: canUpgrade, upgrade: upgrade, canOpenHall: canOpenHall, openHall: openHall, decorPrice: decorPrice,
     canDecor: canDecor, buyDecor: buyDecor, autoStep: autoStep, autoManage: autoManage, recordAs: recordAs,
     FACILITIES: FACILITIES, level: level, facilityPct: facilityPct, feedCost: feedCost, powerCost: powerCost, bill: bill,
-    haveAny: haveAny, facilityCost: facilityCost, canFacility: canFacility, buyFacility: buyFacility, nextFacility: nextFacility
+    haveAny: haveAny, facilityCost: facilityCost, canFacility: canFacility, buyFacility: buyFacility, nextFacility: nextFacility,
+    LOTS: LOTS, AUTO: AUTO, lotAt: lotAt, isShop: isShop, lotsOpen: lotsOpen, lotDays: lotDays, loungeBoost: loungeBoost,
+    lotSaleOpen: lotSaleOpen, lotSale: lotSale, ticketsPerItem: ticketsPerItem, lotBuildCost: lotBuildCost,
+    canBuildLot: canBuildLot, buildLot: buildLot, lotChangeCost: lotChangeCost, canChangeLot: canChangeLot,
+    stockItems: stockItems, changeLot: changeLot, lotUpgradeCost: lotUpgradeCost, canUpgradeLot: canUpgradeLot,
+    upgradeLot: upgradeLot, restockRoom: restockRoom, canRestock: canRestock, restock: restock, nextSide: nextSide
   };
 })();
 </script>
@@ -497,6 +666,9 @@ var Rules = (function () {
   })();
 
   var S = store.load() || R.newState();
+  // 舊的存檔沒有空地：都當還沒蓋。
+  if (!S.lots) S.lots = [];
+  while (S.lots.length < S.halls) S.lots.push(null);
   var ui = { hall: 0, sheet: S.letter ? null : 'letter', arg: null, data: null, persona: 'food', auto: false, toast: '' };
   var toastTimer = null;
 
@@ -570,6 +742,61 @@ var Rules = (function () {
     return h + '</svg>';
   }
 
+  // ---------- 空地 ----------
+  function goodsName(kind) { return N.mat[P.lot.goods[kind]]; }
+  // 這塊空地現在怎麼樣，一句話。
+  function lotLine(h) {
+    var l = R.lotAt(S, h), sold = R.bill(S).sold;
+    if (l.kind === 'lounge') return '客人待更久：每間店多賣 ' + P.lot.boost[l.level - 1] + '%，門票也多 ' + P.lot.own[l.level - 1] + '%（今天多 ' + R.lotSaleOpen(S, h, sold) + ' 張）';
+    var days = l.stock > 0 ? '貨還夠開 ' + l.stock + ' 天' : '沒貨，今天不開張';
+    return days + '。開張的那天多賣 ' + R.lotSaleOpen(S, h, sold) + ' 張';
+  }
+  // 這一種蓋好是什麼樣子，給選的時候看。
+  function lotPitch(kind) {
+    if (kind === 'gift') return '賣' + goodsName(kind) + '做的紀念品。有貨那天，每 100 位客人多賣 ' + P.lot.rate.gift[0] + ' 張。一份' + goodsName(kind) + '開 1 天。升級後賣更多';
+    if (kind === 'snack') return '賣' + goodsName(kind) + '做的點心。有貨那天，每 100 位客人多賣 ' + P.lot.rate.snack[0] + ' 張。一份' + goodsName(kind) + '開 ' + P.lot.days.snack[0] + ' 天。升級後一份撐更久';
+    return '不用進貨。客人待更久，每間店多賣 ' + P.lot.boost[0] + '%，門票也多 ' + P.lot.own[0] + '%';
+  }
+  // 升到下一級會變怎樣。
+  function lotNextLine(l) {
+    var n = l.level;
+    if (l.kind === 'gift') return '每 100 位客人多賣的，從 ' + P.lot.rate.gift[n - 1] + ' 張變 ' + P.lot.rate.gift[n] + ' 張';
+    if (l.kind === 'snack') return '一份' + goodsName(l.kind) + '從開 ' + P.lot.days.snack[n - 1] + ' 天變 ' + P.lot.days.snack[n] + ' 天，也放得下更多';
+    return '每間店多賣的從 ' + P.lot.boost[n - 1] + '% 變 ' + P.lot.boost[n] + '%，門票多的從 ' + P.lot.own[n - 1] + '% 變 ' + P.lot.own[n] + '%';
+  }
+  function lotSheet(h) {
+    var l = R.lotAt(S, h), out = '', c, lackM, lackT;
+    if (!l) {
+      c = R.lotBuildCost(h); lackM = c.mats - R.haveAny(S); lackT = c.tickets - S.tickets;
+      out = '<h2>' + N.hall[h] + '的空地</h2><p class="dim">只能蓋一樣。要 ' + c.mats + ' 份材料（哪一種都可以），加 ' + c.tickets + ' 張門票。之後想換別種，付 ' + R.lotChangeCost(h) + ' 張就能改。</p><div class="pick">';
+      R.LOTS.forEach(function (k) {
+        var note = lackM > 0 ? '材料還差 ' + lackM + ' 份' : lackT > 0 ? '門票還差 ' + lackT + ' 張' : lotPitch(k);
+        out += '<button class="btn sec" data-a="lotbuild" data-x="' + k + '"' + (R.canBuildLot(S, h, k) ? '' : ' disabled') + '>' + N.lot[k] + '<small>' + (R.canBuildLot(S, h, k) ? note : note + '。' + lotPitch(k)) + '</small></button>';
+      });
+      return out + '</div><div class="foot"><button class="btn link" data-a="close">先不蓋</button></div>';
+    }
+    out = '<h2>' + N.hall[h] + '：' + N.lot[l.kind] + '　' + l.level + ' 級</h2><p>' + lotLine(h) + '</p>';
+    if (R.isShop(l.kind)) {
+      var goods = P.lot.goods[l.kind], room = R.restockRoom(S, h), haveGoods = R.have(S, goods);
+      out += '<p class="dim">一份' + N.mat[goods] + '換 ' + R.ticketsPerItem(S, h) + ' 張門票（開 ' + R.lotDays(l) + ' 天）。沒有' + N.mat[goods] + '可以用自選材料。</p>' +
+        '<button class="btn full" data-a="restock"' + (R.canRestock(S, h) ? '' : ' disabled') + '>' + (room < 1 ? '放滿了' : haveGoods < 1 ? '沒有' + N.mat[goods] + '了' : '補一份貨（還放得下 ' + room + ' 份）') + '</button>' +
+        '<p class="dim" style="margin-top:var(--s1)">你有 ' + S.mats[goods] + ' 份' + N.mat[goods] + '、' + S.free + ' 份自選材料。</p>';
+    }
+    c = R.lotUpgradeCost(S, h);
+    if (c) {
+      lackM = c.mats - R.haveAny(S); lackT = c.tickets - S.tickets;
+      out += '<h2 style="margin-top:var(--s3)">升到 ' + (l.level + 1) + ' 級</h2><p class="dim">' + lotNextLine(l) + '。要 ' + c.mats + ' 份材料（哪一種都可以），加 ' + c.tickets + ' 張門票。</p>' +
+        '<button class="btn full" data-a="lotup"' + (R.canUpgradeLot(S, h) ? '' : ' disabled') + '>' + (lackM > 0 ? '材料還差 ' + lackM + ' 份' : lackT > 0 ? '門票還差 ' + lackT + ' 張' : '升級') + '</button>';
+    } else out += '<p class="dim" style="margin-top:var(--s3)">已經最高級了。</p>';
+    var fee = R.lotChangeCost(h);
+    out += '<details style="margin-top:var(--s3)"><summary>改蓋別種</summary><p class="dim">付 ' + fee + ' 張門票。等級留著' + (R.isShop(l.kind) && l.stock > 0 ? '，店裡剩的貨會退 ' + R.stockItems(l) + ' 份' + goodsName(l.kind) + '給你' : '') + '。</p><div class="pick">';
+    R.LOTS.forEach(function (k) {
+      if (k === l.kind) return;
+      out += '<button class="btn sec" data-a="lotchange" data-x="' + k + '"' + (R.canChangeLot(S, h, k) ? '' : ' disabled') + '>改成' + N.lot[k] + '<small>' + (S.tickets < fee ? '門票還差 ' + (fee - S.tickets) + ' 張' : lotPitch(k)) + '</small></button>';
+    });
+    return out + '</div></details><div class="foot"><button class="btn sec full" data-a="close">好了</button></div>';
+  }
+
   // ---------- 主畫面 ----------
   function needText(n) {
     var left = n.need - n.have, done = left <= 0;
@@ -635,6 +862,27 @@ var Rules = (function () {
     else h += '<p class="dim" style="margin-top:var(--s1)">修好 ' + P.costFromTanks + ' 個缸以後，開館的那天會有飼料和水電。</p>';
     h += '</div>';
 
+    // 空地：每間館一塊，蓋紀念品店、小吃部、休息區其中一樣
+    h += '<div class="card"><h2>空地</h2>';
+    if (!R.lotsOpen(S)) h += '<p class="dim">修好 ' + P.costFromTanks + ' 個缸以後，每間館的空地可以蓋一樣東西。</p>';
+    else {
+      var side = R.nextSide(S);
+      if (side && side.type === 'build') h += '<p><b>' + N.hall[side.hall] + '有一塊空地還沒蓋</b>　門票 ' + Math.min(S.tickets, side.tickets) + '／' + side.tickets + ' 張</p>';
+      for (var lh = 0; lh < S.halls; lh++) {
+        var lot = R.lotAt(S, lh);
+        if (!lot) {
+          var bc = R.lotBuildCost(lh);
+          h += '<div class="opt"><div><div class="t">' + N.hall[lh] + '的空地</div><div class="d">還沒蓋。要 ' + bc.mats + ' 份材料（哪一種都可以）</div></div>' +
+            '<button class="btn small" data-a="open" data-x="lot" data-y="' + lh + '">' + bc.tickets + ' 張</button></div>';
+        } else {
+          h += '<div class="opt"><div><div class="t">' + N.hall[lh] + '：' + N.lot[lot.kind] + '　' + lot.level + ' 級</div><div class="d">' + lotLine(lh) + '</div></div>' +
+            '<button class="btn small sec" data-a="open" data-x="lot" data-y="' + lh + '">' + (R.canRestock(S, lh) ? '補貨' : '看看') + '</button></div>';
+        }
+      }
+      h += '<p class="dim" style="margin-top:var(--s1)">店要有貨才開張。沒貨、休館都不會扣東西，貨也不會壞。</p>';
+    }
+    h += '</div>';
+
     // 材料
     h += '<div class="card"><div class="row between"><h2 style="margin:0">材料</h2><button class="btn link" data-a="open" data-x="swap">換材料</button></div><div class="mats">';
     R.KINDS.concat(['free']).forEach(function (k) {
@@ -689,8 +937,11 @@ var Rules = (function () {
       if (rep.pop.decorExtra > 0) h += '<li><span>裝修過的館</span><b>多 ' + rep.pop.decorExtra + ' 張</b></li>';
       if (rep.bill.booth > 0) h += '<li><span>售票亭</span><b>多 ' + rep.bill.booth + ' 張</b></li>';
       if (rep.bill.gross === 0) h += '<li><span>缸裡沒有魚，沒有客人</span><b>0 張</b></li>';
+      rep.bill.lots.forEach(function (n, lh) {
+        if (n > 0) h += '<li><span>' + N.hall[lh] + '的' + N.lot[rep.lotKinds[lh]] + '</span><b>多 ' + n + ' 張</b></li>';
+      });
       if (rep.bill.feed + rep.bill.power > 0) {
-        h += '<li><span>門票一共</span><b>' + rep.bill.gross + ' 張</b></li>';
+        h += '<li><span>一共賣了</span><b>' + rep.bill.gross + ' 張</b></li>';
         if (rep.bill.feed > 0) h += '<li><span>飼料</span><b>−' + rep.bill.feed + ' 張</b></li>';
         if (rep.bill.power > 0) h += '<li><span>水電</span><b>−' + rep.bill.power + ' 張</b></li>';
         h += '<li><span>實收</span><b>' + rep.bill.net + ' 張</b></li>';
@@ -782,11 +1033,16 @@ var Rules = (function () {
         if (d.done.decor) did.push('做了 ' + d.done.decor + ' 項裝修');
         if (d.done.booth) did.push('售票亭升了 ' + d.done.booth + ' 級');
         if (d.done.filter) did.push('過濾機房升了 ' + d.done.filter + ' 級');
+        if (d.done.lot) did.push('空地蓋了 ' + d.done.lot + ' 樣');
+        if (d.done.lotup) did.push('空地上的升了 ' + d.done.lotup + ' 級');
+        if (d.done.restock) did.push('補了 ' + d.done.restock + ' 份貨');
         if (did.length) h += '<p style="margin-top:var(--s2)">幫你做的：' + did.join('、') + '。</p>';
         else if (!ui.auto) h += '<p class="dim" style="margin-top:var(--s2)">門票和材料都留著，去修缸、買魚吧。</p>';
         return h + extraNotes(d) + '<div class="foot"><button class="btn full" data-a="close">回館裡看看</button></div>';
       case 'reset':
         return '<h2>重新開始？</h2><p>現在的進度會全部清掉，回到剛接手的那一天。</p><div class="foot"><button class="btn full" data-a="reset">清掉，重新開始</button><button class="btn sec full" data-a="close">不要，繼續玩</button></div>';
+      case 'lot':
+        return lotSheet(site);
       case 'rules':
         return rulesHtml();
     }
@@ -817,6 +1073,12 @@ var Rules = (function () {
       ['水電', '照缸的大小和蓋在哪一館算。淺海館的缸 4 格 0.4 張、6 格 0.6 張、8 格 0.8 張；珊瑚館的缸是 2.4、3.6、4.8 張。'],
       ['售票亭', '三級，門票多 8%、16%、25%。升級要 6、12、20 份材料和 120、900、5000 張門票。'],
       ['過濾機房', '三級，水電少 20%、35%、50%。升級要 6、12、20 份材料和 60、500、3000 張門票。'],
+      ['空地', '修好 ' + P.costFromTanks + ' 個缸以後，每間館一塊，蓋紀念品店、小吃部、休息區其中一樣。蓋要 ' + P.lot.build.slice(0, 2).map(function (c) { return c[0] + ' 份材料和 ' + c[1] + ' 張'; }).join('、') + '（淺海館、珊瑚館）。改蓋別種付一半的門票，等級留著，貨退回來。'],
+      ['紀念品店', '賣貝殼。一份貝殼開 1 天，最多放 6 天份。有貨那天每 100 位客人多賣 ' + P.lot.rate.gift.join('、') + ' 張（1、2、3 級）。'],
+      ['小吃部', '賣海藻。每 100 位客人多賣 ' + P.lot.rate.snack[0] + ' 張。一份海藻開 ' + P.lot.days.snack.join('、') + ' 天（1、2、3 級），最多放 4 份。'],
+      ['休息區', '不用貨。每間店多賣 ' + P.lot.boost.join('、') + '%，門票也多 ' + P.lot.own.join('、') + '%（1、2、3 級）。'],
+      ['補貨', '自己把材料放進店裡，自選材料也可以。開館而且有貨的那天才用掉一天份；沒貨、休館都不扣，貨不會壞。'],
+      ['空地升級', '升到 2 級、3 級：淺海館 ' + P.lot.upgrade.map(function (u) { return u[0][0] + ' 份材料和 ' + u[0][1] + ' 張'; }).join('、') + '；珊瑚館 ' + P.lot.upgrade.map(function (u) { return u[1][0] + ' 份材料和 ' + u[1][1] + ' 張'; }).join('、') + '。'],
       ['試玩版沒做', '三種客人、招牌缸、造景、把魚搬走。']
     ];
     rows.forEach(function (r) { h += '<tr><th style="white-space:nowrap">' + r[0] + '</th><td>' + r[1] + '</td></tr>'; });
@@ -880,6 +1142,14 @@ var Rules = (function () {
         if (R.buyDecor(S, x)) commit(N.decor[x] + '做好了'); return;
       case 'facility':
         if (R.buyFacility(S, x)) commit(N.facility[x] + '升到 ' + R.level(S, x) + ' 級了'); return;
+      case 'lotbuild':
+        if (R.buildLot(S, site, x)) commit(N.lot[x] + '蓋好了' + (R.isShop(x) ? '，放點貨進去就開張' : '')); return;
+      case 'lotchange':
+        if (R.changeLot(S, site, x)) commit('改成' + N.lot[x] + '了'); return;
+      case 'lotup':
+        if (R.upgradeLot(S, site)) commit(N.lot[R.lotAt(S, site).kind] + '升到 ' + R.lotAt(S, site).level + ' 級了'); return;
+      case 'restock':
+        if (R.restock(S, site)) commit('補好了，貨夠開 ' + R.lotAt(S, site).stock + ' 天'); return;
       case 'persona': ui.auto = !!($('autoBox') && $('autoBox').checked); ui.persona = x; renderOver(); return;
       case 'playweek':
         ui.auto = !!($('autoBox') && $('autoBox').checked);

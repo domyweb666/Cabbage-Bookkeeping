@@ -6,7 +6,7 @@ import Foundation
 // Museum 開頭的檔不碰存檔的讀寫和畫面：
 //   MuseumCatalog 目錄和數值、MuseumRules 材料與花用、MuseumIncome 人氣與門票、MuseumUpgrade 舊玩家轉換、
 //   MuseumTakeover 開館布置、星等、裝修、開場信，MuseumDayLog 每天拿到什麼、MuseumGoal 下一個目標，
-//   MuseumCosts 飼料、水電和結算單，MuseumFacility 售票亭和過濾機房。
+//   MuseumCosts 飼料、水電和結算單，MuseumFacility 售票亭和過濾機房，MuseumLots 空地上的店和休息區。
 // 欄位在套件外只能讀，要改一律走規則，缸位的數目才不會跟館數對不上。
 
 /// 四種材料各有幾份。
@@ -106,6 +106,34 @@ public struct MuseumTank: Codable, Hashable, Sendable {
     }
 }
 
+/// 一塊空地上蓋的東西：紀念品店、小吃部或休息區。
+public struct MuseumLot: Codable, Hashable, Sendable {
+    public internal(set) var kind: MuseumLotKind
+    /// 幾級，1 到 3。蓋好是 1 級，改蓋別種不會變。
+    public internal(set) var level: Int
+    /// 店裡的貨還夠開張幾天。休息區一直是 0。貨不會壞，休館、沒人補都留著。
+    public internal(set) var stock: Int
+
+    init(kind: MuseumLotKind, level: Int = 1, stock: Int = 0) {
+        self.kind = kind
+        self.level = level
+        self.stock = stock
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, level, stock
+    }
+
+    /// 種類讀不懂就整塊當還沒蓋（丟出去，外面接成 nil）。等級和貨夾在範圍裡。
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        let params = MuseumParams.standard
+        kind = try box.decode(MuseumLotKind.self, forKey: .kind)
+        level = min(max(box.amount(.level, 1), 1), params.lotTopLevel)
+        stock = kind.isShop ? min(box.amount(.stock), params.shopRoom(of: kind, level: level)) : 0
+    }
+}
+
 /// 還沒換日的那一天做了什麼。拿過材料或按過「今天沒花錢」才會有。
 public struct MuseumDay: Codable, Hashable, Sendable {
     /// yyyy-MM-dd
@@ -148,7 +176,10 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var free: Int
     public internal(set) var tickets: Int
     /// 開了幾個館，1 到 5。
-    public internal(set) var halls: Int
+    public internal(set) var halls: Int {
+        // 每間館一塊空地，館數變了空地跟著補齊。
+        didSet { lots = Self.fitted(lots, halls: halls) }
+    }
     /// 全部缸位，一館 6 個接著排，壞掉還沒修的是 nil。數目一定等於 halls × 6。
     public internal(set) var sites: [MuseumTank?]
     /// 收起來的魚，可以重複。放回缸裡不用門票。
@@ -191,6 +222,8 @@ public struct MuseumState: Codable, Hashable, Sendable {
     public internal(set) var boothLevel: Int
     /// 過濾機房幾級，0 到 3。有這一欄之前的存檔是 0。
     public internal(set) var filterLevel: Int
+    /// 每間館的空地上蓋了什麼，照館的順序，還沒蓋是 nil。數目一定等於 halls。有這一欄之前的存檔都是還沒蓋。
+    public internal(set) var lots: [MuseumLot?]
     public internal(set) var schemaVersion: Int
 
     /// 剛開始：一缸海藻林和兩條小魚，其他缸位都是壞的。
@@ -205,6 +238,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         starsSeen = 1
         boothLevel = 0
         filterLevel = 0
+        lots = [nil]
         mats = MuseumMats()
         free = params.startFree
         tickets = params.startTickets
@@ -229,7 +263,7 @@ public struct MuseumState: Codable, Hashable, Sendable {
         case openedOn, mats, free, tickets, halls, sites, store, star, today, lastDay, lastReconcileWeek
         case closedMonths, decor, decorStock, freeShips, gifted, log, schemaVersion
         case takeoverOn, paid, refits, extraDue, isVeteran, introSeen, starsSeen
-        case boothLevel, filterLevel
+        case boothLevel, filterLevel, lots
     }
 
     /// 每一欄都是「讀得懂就用，不然用初值」：少一欄、壞一欄都只影響那一欄。
@@ -288,6 +322,15 @@ public struct MuseumState: Codable, Hashable, Sendable {
         // 舊存檔沒有這兩欄：設施都還沒升級。不用換版本號，少了就是 0。
         boothLevel = min(box.amount(.boothLevel), params.topLevel(of: .booth))
         filterLevel = min(box.amount(.filterLevel), params.topLevel(of: .filter))
+        // 舊存檔沒有空地：每間館都還沒蓋。壞掉的那一塊也當還沒蓋。
+        let plots: [LooseItem<MuseumLot>?]? = box.value(.lots)
+        lots = Self.fitted((plots ?? []).map { $0?.value }, halls: opened)
+    }
+
+    /// 空地的數目對齊館數：少了補還沒蓋的，多了丟掉。
+    private static func fitted(_ lots: [MuseumLot?], halls: Int) -> [MuseumLot?] {
+        let count = max(halls, 0)
+        return Array(lots.prefix(count)) + Array(repeating: nil, count: max(0, count - lots.count))
     }
 
     /// 以前買過的造景，每種收著一個。沉船另外算在 freeShips。
@@ -321,6 +364,11 @@ extension MuseumState {
 
     /// 修好的缸有幾個。
     public var tankCount: Int { sites.reduce(0) { $0 + ($1 == nil ? 0 : 1) } }
+
+    /// 這間館的空地上蓋的。還沒蓋、館還沒開都是 nil。
+    public func lot(at hall: Int) -> MuseumLot? {
+        lots.indices.contains(hall) ? lots[hall] : nil
+    }
 
     /// 這樣設施現在幾級。
     public func level(of facility: MuseumFacility) -> Int {

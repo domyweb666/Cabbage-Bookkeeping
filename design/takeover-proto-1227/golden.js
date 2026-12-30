@@ -19,13 +19,18 @@ function shot(s) {
   const each = {};
   pop.tanks.forEach((t) => { each[t.site] = t.pop; });
   const sites = s.sites.map((t, i) => (!t ? '-' : `${t.kind}${t.hall}${t.level}:${t.fish.join('+')}=${each[i]}`));
-  // 最近一次過天的結算單：門票／飼料／水電。休館或還沒過過天是 0/0/0。
-  const bill = s.bill || { gross: 0, feed: 0, power: 0 };
+  // 最近一次過天的結算單：一共賣的／飼料／水電／其中店賣的。休館或還沒過過天是 0/0/0/0。
+  const bill = s.bill || { gross: 0, feed: 0, power: 0, shop: 0 };
+  // 空地：每間館一塊，沒蓋是 -，蓋了是「哪一種 幾級 : 貨還夠幾天」。
+  const lots = s.lots.map((l) => (l ? `${l.kind}${l.level}:${l.stock}` : '-')).join(',');
+  // 下一樣可以加強的：蓋空地、升設施、升空地上的。
+  const side = R.nextSide(s);
+  const goal = !side ? '-' : (side.type === 'facility' ? side.id : side.type + side.hall) + `>${side.level}@${side.mats}/${side.tickets}`;
   const need = needs ? `${needs.next}:` + needs.list.map((n) => `${KEY[n.key]}${n.have}/${n.need}`).join(',') : '-';
   return `d${s.day} m${R.KINDS.map((k) => s.mats[k]).join(',')} f${s.free} t${s.tickets} h${s.halls}`
     + ` p${s.paid} r[${s.decor.join('+')}] s${R.star(s)}`
     + ` pop${pop.total}=${pop.sum}+${pop.specExtra}+${pop.decorExtra} ${pop.spec.kind}${pop.spec.count}/${pop.spec.pct}`
-    + ` n${need} b${s.booth}w${s.filter} e${bill.gross}/${bill.feed}/${bill.power} | ${sites.join(' ')}`;
+    + ` n${need} b${s.booth}w${s.filter} e${bill.gross}/${bill.feed}/${bill.power}/${bill.shop} L${lots} g${goal} | ${sites.join(' ')}`;
 }
 const bit = (x) => (x ? 1 : 0);
 const OPS = {
@@ -41,6 +46,11 @@ const OPS = {
   open: (s) => bit(R.openHall(s)),
   refit: (s, id) => bit(R.buyDecor(s, id)),
   fac: (s, id) => bit(R.buyFacility(s, id)),
+  // 空地：蓋、改蓋別種、升級、補一份貨。
+  lot: (s, h, kind) => bit(R.buildLot(s, +h, kind)),
+  lotto: (s, h, kind) => bit(R.changeLot(s, +h, kind)),
+  lotup: (s, h) => bit(R.upgradeLot(s, +h)),
+  stock: (s, h) => bit(R.restock(s, +h)),
   // 下面兩個只有測試用：直接塞自選材料和門票、把四種材料設成指定的數字。
   give: (s, free, tickets) => { s.free += +free; s.tickets += +tickets; return 1; },
   mats: (s, ...n) => { R.KINDS.forEach((k, i) => { s.mats[k] = +n[i]; }); return 1; },
@@ -72,6 +82,9 @@ function stepOf(before, after, name) {
     case 'swap': return `swap ${R.KINDS.find((k) => after.mats[k] < before.mats[k])}`;
     case 'decor': return `refit ${after.decor.slice(-1)[0]}`;
     case 'booth': case 'filter': return `fac ${name}`;
+    case 'lot': { const h = after.lots.findIndex((l, i) => l && !before.lots[i]); return `lot ${h} ${after.lots[h].kind}`; }
+    case 'lotup': return `lotup ${after.lots.findIndex((l, i) => l && before.lots[i] && l.level > before.lots[i].level)}`;
+    case 'restock': return `stock ${after.lots.findIndex((l, i) => l && before.lots[i] && l.stock > before.lots[i].stock)}`;
     default: throw new Error('不認得的一步：' + name);
   }
 }
@@ -149,12 +162,27 @@ SCRIPTS['兩個館的水電'] = [
   ...[6, 7, 8, 9, 10, 11].map((i) => `repair ${i} ride`), ...day('food'), ...[6, 7, 8, 9].map((i) => `up ${i}`), 'up 6', 'up 7', ...day('food'),
   'fac filter', 'fac filter', 'fac filter', 'fac filter', ...day('food'), ...day(), 'none', 'next',
 ];
+// 空地和店：三個缸以前不能蓋、三選一、補貨和上限、沒貨不賣、休館不耗貨、升級、改蓋退貨、休息區讓店多賣、第二館的空地。
+SCRIPTS['空地和店'] = [
+  'give 30 2000', 'lot 0 gift', 'repair 1 food', 'repair 2 food', 'fish 1 D04', 'fish 2 D04', 'fish 2 V01',
+  'lot 1 gift', 'lot 0 soup', 'lot 0 gift', 'lot 0 snack', ...day('food'),
+  'mats 0 0 0 2', 'stock 0', 'stock 0', 'stock 0', 'stock 0', 'stock 0', 'stock 0', 'stock 0', ...day('shop'), ...day('shop'), 'next', 'none', 'next',
+  'lotup 0', ...day('fun'), 'lotup 0', 'lotup 0', ...day('fun'), ...day('fun'), ...day('fun'), ...day('fun'),
+  'lotto 0 gift', 'stock 0', 'stock 0', 'stock 0', 'lotto 0 snack', ...day('ride'), 'mats 3 0 0 0',
+  'stock 0', 'stock 0', 'stock 0', 'stock 0', 'stock 0', ...day('ride'), ...day(), ...day('ride'),
+  'lotto 0 lounge', 'stock 0', ...day('ride'), 'give 200 15000',
+  'repair 3 food', 'repair 4 food', 'repair 5 food', 'pay', 'pay', 'pay', 'pay', 'fish 3 D04', 'fish 4 D04', 'fish 5 D04',
+  ...[1, 2, 3, 4, 5].map((i) => `up ${i}`), ...[1, 2, 3, 4, 5].map((i) => `fish ${i} D04`), ...day('food'),
+  'open', 'lot 1 snack', 'stock 1', 'stock 1', ...day('food'), 'lotup 1', 'lotup 0', ...day('food'),
+  'lotto 1 gift', 'stock 1', 'stock 1', ...day('shop'), 'lotto 0 snack', 'stock 0', ...day('shop'), ...day('shop'), ...day('shop'),
+  'fac booth', 'lotup 1', 'lotup 1', ...day('shop'),
+];
 // 亂按：固定種子，按得成按不成都比。
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const dice = rng(1227);
 const CATS = ['food', 'ride', 'fun', 'shop', 'other'];
 const REFITS = P.decor.map((d) => d[0]);
-SCRIPTS['亂按'] = Array.from({ length: 420 }, (_, n) => (s) => {
+SCRIPTS['亂按'] = Array.from({ length: 520 }, (_, n) => (s) => {
   const r = (m) => Math.floor(dice() * m), x = dice();
   const site = r(s.sites.length), kind = R.KINDS[r(4)], fish = R.FISH[r(16)].id;
   if (n % 60 === 0) return `give ${r(30)} ${r(1500)}`;
@@ -162,13 +190,18 @@ SCRIPTS['亂按'] = Array.from({ length: 420 }, (_, n) => (s) => {
   if (x < 0.16) return s.today.noSpend ? 'next' : `rec ${CATS[r(5)]}`;
   if (x < 0.30) return 'next';
   if (x < 0.32) return 'none';
-  if (x < 0.40) return 'pay';
-  if (x < 0.56) return `repair ${site} ${kind}`;
-  if (x < 0.78) return `fish ${site} ${fish}`;
-  if (x < 0.85) return `up ${site}`;
-  if (x < 0.91) return `swap ${kind}`;
-  if (x < 0.95) return `refit ${REFITS[r(3)]}`;
-  if (x < 0.98) return `fac ${R.FACILITIES[r(2)]}`;
+  if (x < 0.38) return 'pay';
+  if (x < 0.52) return `repair ${site} ${kind}`;
+  if (x < 0.72) return `fish ${site} ${fish}`;
+  if (x < 0.78) return `up ${site}`;
+  if (x < 0.83) return `swap ${kind}`;
+  if (x < 0.86) return `refit ${REFITS[r(3)]}`;
+  if (x < 0.89) return `fac ${R.FACILITIES[r(2)]}`;
+  // 空地：館的編號故意會抽到還沒開的那一間。
+  if (x < 0.92) return `lot ${r(2)} ${R.LOTS[r(3)]}`;
+  if (x < 0.95) return `stock ${r(2)}`;
+  if (x < 0.97) return `lotup ${r(2)}`;
+  if (x < 0.985) return `lotto ${r(2)} ${R.LOTS[r(3)]}`;
   // 試玩版只有兩個館，app 有五個，開第三館之後的不在這裡比。
   return s.halls < 2 ? 'open' : 'pay';
 });

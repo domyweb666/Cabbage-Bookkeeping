@@ -186,7 +186,7 @@ public enum MuseumIncome {
     }
 
     /// 換日：手上那天過完了，每一缸把那天的門票留著等人來收，回傳一共留了幾張（扣掉開銷之後的實收）。
-    /// 稱號、裝修和售票亭多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
+    /// 稱號、裝修、售票亭和店多賣的不屬於哪一缸，留在 state.extraDue，收的時候一起收。
     /// 只有拿過材料或按過「今天沒花錢」的日子會留；沒記帳的那天休館，什麼都不扣。同一天只算一次，時鐘倒退不算。
     /// 打開 app、跨過半夜都要先叫這個。guest 不給就照日期算，測試可以指定。
     @discardableResult
@@ -225,10 +225,18 @@ public enum MuseumIncome {
         for (site, popularity) in popularities(state, params: params).enumerated() {
             state.sites[site]?.due += keep(hit && site == state.star ? popularity * 2 : popularity)
         }
-        state.extraDue = MuseumLimit.clamp(state.extraDue + keep(bill.takings.extra + bill.takings.booth))
+        state.extraDue = MuseumLimit.clamp(
+            state.extraDue + keep(bill.takings.extra + bill.takings.booth + bill.shop)
+        )
+        // 開館而且有貨的店用掉一天份的貨。沒貨的不動，休館走不到這裡。
+        for hall in state.lots.indices {
+            guard let lot = state.lots[hall], lot.kind.isShop, lot.stock > 0 else { continue }
+            state.lots[hall]?.stock -= 1
+        }
         if bill.gross > 0 {
             state.note(on: past.day) {
                 $0.gross += bill.gross
+                $0.shop += bill.shop
                 $0.feed += bill.feed
                 $0.power += bill.power
                 $0.tickets += bill.net

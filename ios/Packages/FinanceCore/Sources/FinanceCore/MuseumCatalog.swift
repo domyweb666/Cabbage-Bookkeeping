@@ -153,6 +153,28 @@ public enum MuseumFacility: String, Codable, CaseIterable, Sendable {
     case filter
 }
 
+/// 每間館的空地上可以蓋的三種，一塊地只能蓋一種。順序就是畫面上的順序。
+public enum MuseumLotKind: String, Codable, CaseIterable, Sendable {
+    /// 紀念品店：賣貝殼做的紀念品。升級後每天賣更多。
+    case gift
+    /// 小吃部：賣海藻做的點心。升級後一份貨撐更久。
+    case snack
+    /// 休息區：不用貨。客人待更久，每間店多賣一點，門票也多一點。
+    case lounge
+
+    /// 這種店賣的貨是哪一種材料（自選材料也能當）。休息區不用貨，是 nil。
+    public var goods: MuseumKind? {
+        switch self {
+        case .gift: return .shop
+        case .snack: return .food
+        case .lounge: return nil
+        }
+    }
+
+    /// 是不是要進貨的店。
+    public var isShop: Bool { goods != nil }
+}
+
 /// 專精的一級。
 public struct MuseumSpecStep: Hashable, Sendable {
     public var tanks: Int
@@ -258,6 +280,39 @@ public struct MuseumParams: Hashable, Sendable {
         ],
     ]
 
+    // 空地（第二段）：每間館一塊，蓋紀念品店、小吃部、休息區其中一樣，各 1 到 3 級。開始有開銷以後才能蓋。
+    /// 在第幾館的空地上蓋要多少。材料哪一種都收。
+    public var lotBuild = [
+        MuseumPrice(materials: 4, tickets: 60), MuseumPrice(materials: 4, tickets: 200),
+        MuseumPrice(materials: 4, tickets: 400), MuseumPrice(materials: 6, tickets: 800),
+        MuseumPrice(materials: 6, tickets: 1500),
+    ]
+    /// 升到 2 級、3 級要多少，照空地在第幾館。三種都一樣價錢。
+    public var lotUpgrade = [
+        [
+            MuseumPrice(materials: 4, tickets: 100), MuseumPrice(materials: 4, tickets: 250),
+            MuseumPrice(materials: 6, tickets: 500), MuseumPrice(materials: 6, tickets: 1000),
+            MuseumPrice(materials: 8, tickets: 2000),
+        ],
+        [
+            MuseumPrice(materials: 6, tickets: 250), MuseumPrice(materials: 6, tickets: 600),
+            MuseumPrice(materials: 8, tickets: 1200), MuseumPrice(materials: 8, tickets: 2400),
+            MuseumPrice(materials: 10, tickets: 4500),
+        ],
+    ]
+    /// 改蓋別種：付那塊地蓋的時候門票價的百分之幾，不收材料。等級留著，店裡剩的貨退回手上。
+    public var lotChangePercent = 50
+    /// 店有貨的那天，每 100 張門票多賣幾張，照 1、2、3 級。紀念品店升級是賣更多。
+    public var shopPercent: [MuseumLotKind: [Int]] = [.gift: [6, 8, 10], .snack: [4, 4, 4]]
+    /// 一份貨夠開張幾天，照 1、2、3 級。小吃部升級是一份撐更久。
+    public var shopDays: [MuseumLotKind: [Int]] = [.gift: [1, 1, 1], .snack: [2, 3, 4]]
+    /// 店裡最多放幾天份的貨，照 1、2、3 級。紀念品店是 6 份，小吃部是 4 份。
+    public var shopRoom: [MuseumLotKind: [Int]] = [.gift: [6, 6, 6], .snack: [8, 12, 16]]
+    /// 休息區讓每一間店多賣百分之幾，照 1、2、3 級。有幾間休息區就加幾次。
+    public var loungeBoost = [5, 10, 15]
+    /// 休息區自己讓門票多百分之幾，照 1、2、3 級。
+    public var loungeOwn = [1, 2, 3]
+
     /// 舊玩家一顆珍珠換幾張門票。
     public var ticketsPerPearl = 1
 
@@ -290,6 +345,30 @@ public struct MuseumParams: Hashable, Sendable {
     public func percent(of facility: MuseumFacility, level: Int) -> Int {
         guard let steps = facilityPercent[facility], !steps.isEmpty else { return 0 }
         return steps[min(max(level, 0), steps.count - 1)]
+    }
+
+    /// 空地上蓋的最高幾級。蓋好是 1 級。
+    public var lotTopLevel: Int { lotUpgrade.count + 1 }
+
+    /// 這種店在這一級，有貨的那天每 100 張門票多賣幾張。休息區是 0。
+    public func shopPercent(of kind: MuseumLotKind, level: Int) -> Int { Self.step(shopPercent[kind], level) }
+
+    /// 這種店在這一級，一份貨夠開張幾天。休息區是 0。
+    public func shopDays(of kind: MuseumLotKind, level: Int) -> Int { Self.step(shopDays[kind], level) }
+
+    /// 這種店在這一級，最多放幾天份的貨。休息區是 0。
+    public func shopRoom(of kind: MuseumLotKind, level: Int) -> Int { Self.step(shopRoom[kind], level) }
+
+    /// 這一級的休息區讓每一間店多賣百分之幾。
+    public func loungeBoost(level: Int) -> Int { Self.step(loungeBoost, level) }
+
+    /// 這一級的休息區自己讓門票多百分之幾。
+    public func loungeOwn(level: Int) -> Int { Self.step(loungeOwn, level) }
+
+    /// 照 1、2、3 級排的表裡拿這一級的。級數超出範圍照最近的算，沒有表是 0。
+    private static func step(_ steps: [Int]?, _ level: Int) -> Int {
+        guard let steps, !steps.isEmpty else { return 0 }
+        return steps[min(max(level, 1), steps.count) - 1]
     }
 
     /// 買一條要幾張門票。
