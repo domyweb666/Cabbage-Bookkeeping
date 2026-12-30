@@ -242,8 +242,7 @@ struct MuseumFacilitySheet: View {
     let lotActions: (Int, @escaping () -> Void) -> MuseumLotActions
     let onClose: () -> Void
 
-    @State private var lotHall = 0
-    @State private var showsLot = false
+    @State private var lot: MuseumLotPick?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -259,8 +258,7 @@ struct MuseumFacilitySheet: View {
                     }
                     MuseumLotsCard(state: state) { hall in
                         Haptics.selected()
-                        lotHall = hall
-                        showsLot = true
+                        lot = MuseumLotPick(hall: hall)
                     }
                     MuseumFacilityCard(state: state, onUpgrade: onUpgrade)
                 }
@@ -272,10 +270,10 @@ struct MuseumFacilitySheet: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) { saidView }
-        .sheet(isPresented: $showsLot) {
+        .sheet(item: $lot) { pick in
             MuseumLotSheet(
-                state: state, hall: lotHall, guest: guest, hasRecorded: hasRecorded, said: said,
-                actions: lotActions(lotHall) { showsLot = false }
+                state: state, hall: pick.hall, guest: guest, hasRecorded: hasRecorded, said: said,
+                actions: lotActions(pick.hall) { lot = nil }
             )
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
@@ -285,7 +283,7 @@ struct MuseumFacilitySheet: View {
 
     @ViewBuilder private var saidView: some View {
         // 空地的視窗開著時由它自己寫，這裡不重複。
-        if let said, !showsLot {
+        if let said, lot == nil {
             Text(said)
                 .font(Typo.subheadline.font.monospacedDigit())
                 .foregroundStyle(Theme.background)

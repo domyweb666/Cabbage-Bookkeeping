@@ -63,8 +63,7 @@ struct MuseumView: View {
     /// 設施（售票亭、過濾機房）和今天的門票怎麼算那個視窗。
     @State var showsFacility = false
     /// 空地（紀念品店、小吃部、休息區）的視窗，和它是第幾館的。動作在 MuseumView+Lots.swift。
-    @State var showsLot = false
-    @State var lotHall = 0
+    @State var lot: MuseumLotPick?
     /// 第一次有開銷的說明。
     @State var showsCostsNote = false
     /// 說過了沒有。畫面測試每次打開都從頭（Preferences.forget）。
@@ -106,7 +105,7 @@ struct MuseumView: View {
         }
         .task(id: wantsIntro) { await offerIntro() }
         .sheet(isPresented: $showsFacility) { facilitySheet(state) }
-        .sheet(isPresented: $showsLot) { lotSheet(state) }
+        .sheet(item: $lot) { pick in lotSheet(state, hall: pick.hall) }
         .alert(Words.Costs.noteTitle, isPresented: $showsCostsNote) {
             Button(Words.Costs.noteGo) { openFacilityAfterNote() }
             Button(Words.Costs.noteOK, role: .cancel) {}

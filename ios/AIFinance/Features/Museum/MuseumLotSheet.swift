@@ -12,6 +12,12 @@ extension Theme.Part {
     static let lotIconShare: CGFloat = 0.42
 }
 
+/// 開哪一館的空地視窗。視窗跟著這個走（sheet(item:)），不會開到上一次那一館。
+struct MuseumLotPick: Identifiable, Equatable {
+    let hall: Int
+    var id: Int { hall }
+}
+
 /// 空地視窗按下去要做的事。動作在 MuseumView+Lots.swift。
 struct MuseumLotActions {
     let build: (MuseumLotKind) -> Void

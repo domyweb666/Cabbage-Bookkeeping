@@ -10,15 +10,14 @@ extension MuseumView {
         guard model.museum.lots.indices.contains(hall) else { return }
         Haptics.selected()
         mode = nil
-        lotHall = hall
-        afterPanel { showsLot = true }
+        afterPanel { lot = MuseumLotPick(hall: hall) }
     }
 
     /// 空地的視窗。開到最高，幾張卡用捲的。
-    func lotSheet(_ state: MuseumState) -> some View {
+    func lotSheet(_ state: MuseumState, hall: Int) -> some View {
         MuseumLotSheet(
-            state: state, hall: lotHall, guest: model.museumGuest, hasRecorded: hasRecorded(state),
-            said: note?.text, actions: lotActions(lotHall) { showsLot = false }
+            state: state, hall: hall, guest: model.museumGuest, hasRecorded: hasRecorded(state),
+            said: note?.text, actions: lotActions(hall) { lot = nil }
         )
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
