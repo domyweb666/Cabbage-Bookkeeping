@@ -210,7 +210,8 @@ struct MuseumView: View {
             MuseumStage(
                 state: state, spots: MuseumScene.spots(state), aim: aim(size, safe), tags: tags,
                 burst: burst, isMoving: isMoving,
-                onTap: { site in tapCanvas(site, state) }, onTag: { site in tapSite(site, state) }
+                onTap: { site in tapCanvas(site, state) }, onTag: { site in tapSite(site, state) },
+                onLot: { hall in tapLot(hall: hall) }
             )
         } else {
             ScrollView {
