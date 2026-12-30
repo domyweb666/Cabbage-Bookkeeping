@@ -374,12 +374,18 @@ final class Museum3DWorldTests: XCTestCase {
             XCTAssertEqual(Museum3DPlan.hitLot(from: aim - way * 40, toward: way, lots: lots), lot.hall)
             XCTAssertEqual(Museum3DPlan.tap(from: aim - way * 40, toward: way, spots: spots, lots: lots), .lot(lot.hall))
             XCTAssertNil(Museum3DPlan.hit(from: aim - way * 40, toward: way, spots: spots), "空地不算缸位")
-            // 空地在後場靠鏡頭那一半，不壓到前場和機房。
-            XCTAssertGreaterThan(lot.x - lot.w / 2, Museum3DPlan.hallWidth / 2 + 0.17)
-            XCTAssertLessThan(lot.x + lot.w / 2, Museum3DPlan.hallWidth / 2 + Museum3DPlan.staffWidth)
+            // 預設鏡頭保證看得到的那一塊：寬 16.4、高 12.5，中心在館的 x -0.65、高 0.9、z -0.1（MuseumCamera.home）。
+            // 地上的點要 x - z ≤ 11.05（右邊）、x + z ≤ 11.88（下面，「今天」卡的上緣），整塊空地都要在裡面。
             let near = lot.z - Museum3DPlan.z(ofHall: lot.hall)
-            XCTAssertGreaterThan(near - lot.d / 2, 0.5)
-            XCTAssertLessThan(near + lot.d / 2, Museum3DPlan.hallDepth / 2)
+            XCTAssertLessThanOrEqual((lot.x + lot.w / 2) - (near - lot.d / 2), 11.05 + 1e-4, "右邊不被切")
+            XCTAssertLessThan((lot.x + lot.w / 2) + (near + lot.d / 2), 11.88 - 0.3, "下面不被今天卡蓋住")
+            // 不壓到客人走的那一圈（走到 x 6 就回頭），也不壓到缸。
+            XCTAssertGreaterThan(lot.x - lot.w / 2, 6.5)
+            XCTAssertLessThan(lot.x + lot.w / 2, Museum3DPlan.hallWidth / 2 + Museum3DPlan.staffWidth)
+            for spot in spots {
+                let apart = abs(spot.x - lot.x) > (spot.w + lot.w) / 2 || abs(spot.z - lot.z) > (spot.d + lot.d) / 2
+                XCTAssertTrue(apart, "空地不疊到缸位")
+            }
         }
         for (site, spot) in spots.enumerated() {
             let aim = SIMD3<Float>(spot.x, spot.h, spot.z)
@@ -401,11 +407,11 @@ final class Museum3DWorldTests: XCTestCase {
             let staff = try XCTUnwrap(world.frame(halls: 0...0).items.last { $0.bones >= 0 })
             let at = corner(staff)
             XCTAssertEqual(at.x, 9.7, accuracy: 1e-4)
-            XCTAssertLessThan(at.z, edge - 1, "離空地至少一步")
+            XCTAssertLessThan(at.z, edge - 0.3, "不走進空地")
             XCTAssertGreaterThan(at.z, -Museum3DPlan.hallDepth / 2 + 1)
             reach = step == 0 ? at.z...at.z : min(reach.lowerBound, at.z)...max(reach.upperBound, at.z)
         }
-        XCTAssertGreaterThan(reach.upperBound - reach.lowerBound, 3, "真的有來回走")
+        XCTAssertGreaterThan(reach.upperBound - reach.lowerBound, 2, "真的有來回走")
     }
 
     func testMatrices() {

@@ -22,12 +22,12 @@ enum MuseumScene {
     /// 這台裝置開不開得了立體畫面。
     static var isAvailable: Bool { MuseumRenderer.shared != nil }
 
-    /// 點到哪個缸位。走道、後場的空地都是 nil。
+    /// 點到哪個缸位。走道、空地都是 nil。
     static func site(at point: CGPoint, camera: MuseumCamera, size: CGSize, spots: [Museum3DSpot]) -> Int? {
         Museum3DPlan.hit(from: camera.start(of: point, in: size), toward: -MuseumCamera.toward, spots: spots)
     }
 
-    /// 點到缸位還是後場的空地（含蓋好的店）。都沒點到是 nil。
+    /// 點到缸位還是空地（含蓋好的店）。都沒點到是 nil。
     static func tap(
         at point: CGPoint, camera: MuseumCamera, size: CGSize, spots: [Museum3DSpot], lots: [Museum3DLot]
     ) -> Museum3DTap? {
@@ -37,9 +37,9 @@ enum MuseumScene {
     }
 
     /// 空地的標籤貼在哪裡（世界座標）：地上、靠鏡頭那一邊，跟缸的標籤一樣貼在腳邊。
-    /// 貼在正上方會跟前排最右邊那一缸的標籤擠在一起。開不了立體畫面也算得出來。
+    /// 貼在正上方會跟後排最右邊那一缸的標籤擠在一起；再往鏡頭靠，標籤的下半會被「今天」卡蓋住。開不了立體畫面也算得出來。
     static func lotPoint(hall: Int, state: MuseumState) -> SIMD3<Float>? {
         guard let lot = Museum3DPlan.lots(state).first(where: { $0.hall == hall }) else { return nil }
-        return SIMD3(lot.x + lot.w * 0.12, 0.05, lot.z + lot.d * 0.31)
+        return SIMD3(lot.x + lot.w * 0.15, 0.05, lot.z + lot.d * 0.22)
     }
 }

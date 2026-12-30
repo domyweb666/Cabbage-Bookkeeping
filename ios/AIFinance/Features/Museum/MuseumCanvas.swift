@@ -20,7 +20,7 @@ struct MuseumCanvas: UIViewRepresentable {
     let theme: TankTheme
     /// 點到哪個缸位，nil 是沒點到東西。
     let onTap: (_ site: Int?) -> Void
-    /// 點到第幾館後場的空地（含蓋好的店）。
+    /// 點到第幾館空地（含蓋好的店）。
     let onLot: (_ hall: Int) -> Void
 
     init(

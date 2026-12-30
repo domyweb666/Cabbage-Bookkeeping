@@ -274,9 +274,9 @@ struct Museum3DCrowd {
 
     // MARK: 給人畫
 
-    /// 館員在後場來回走：只走過濾設備那一半（z 從 -4.6 到 -0.6），不進空地。
-    static let staffMiddle: Float = -2.6
-    static let staffReach: Float = 2
+    /// 館員在後場來回走：只走過濾設備那一半（z 從 -4.6 到 -2），不進空地。
+    static let staffMiddle: Float = -3.3
+    static let staffReach: Float = 1.3
 
     /// 骨頭接在 bones 後面。
     func items(bones: inout [Museum3DMatrix]) -> [Museum3DItem] {

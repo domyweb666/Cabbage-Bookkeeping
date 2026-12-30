@@ -133,7 +133,7 @@ struct MuseumStage: View {
     let onTap: (Int?) -> Void
     /// 點到標籤。
     let onTag: (Int) -> Void
-    /// 點到後場的空地或它的標籤：第幾館。
+    /// 點到空地或它的標籤：第幾館。
     var onLot: (Int) -> Void = { _ in }
 
     @State private var camera = MuseumCamera()

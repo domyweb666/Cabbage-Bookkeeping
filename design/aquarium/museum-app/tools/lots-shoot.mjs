@@ -15,11 +15,11 @@ try {
   const ev = (expression) => new Promise((r) => { const id = ++n; wait[id] = r; ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } })); }).then((r) => { if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || "頁面出錯"); return r.result.value; });
   for (let i = 0; i < 100 && !(await ev("!!window.LotShots")); i++) await zz(200);
   const out = path.resolve(arg("--out") || "."); fs.mkdirSync(out, { recursive: true });
-  const save = async (name, filter, lot, near) => { const b = Buffer.from((await ev(`LotShots.shot(${filter}, ${JSON.stringify(lot)}, ${near})`)).split(",")[1], "base64"), f = path.join(out, name + ".png"); fs.writeFileSync(f, b); console.log(f, Math.round(b.length / 1024) + " KB"); };
+  const save = async (name, filter, lot, near, box = false) => { const b = Buffer.from((await ev(`LotShots.shot(${filter}, ${JSON.stringify(lot)}, ${near}, 0, ${box})`)).split(",")[1], "base64"), f = path.join(out, name + ".png"); fs.writeFileSync(f, b); console.log(f, Math.round(b.length / 1024) + " KB"); };
   const only = arg("--only");
   const list = [["過濾0級-還不能蓋", 0, null], ["過濾1級-空地", 1, {}], ["過濾2級-紀念品店1級", 2, { kind: "gift", level: 1 }], ["過濾3級-紀念品店3級", 3, { kind: "gift", level: 3 }], ["小吃部1級", 3, { kind: "snack", level: 1 }], ["小吃部3級", 3, { kind: "snack", level: 3 }], ["休息區1級", 3, { kind: "lounge", level: 1 }], ["休息區3級", 3, { kind: "lounge", level: 3 }], ["紀念品店2級", 3, { kind: "gift", level: 2 }], ["小吃部2級", 3, { kind: "snack", level: 2 }], ["休息區2級", 3, { kind: "lounge", level: 2 }]];
   for (const [name, filter, lot] of list) { if (only && !name.includes(only)) continue; await save("近看-" + name, filter, lot, true); }
-  for (const [name, filter, lot] of [["空地", 0, {}], ["紀念品店3級", 3, { kind: "gift", level: 3 }], ["小吃部3級", 3, { kind: "snack", level: 3 }], ["休息區3級", 3, { kind: "lounge", level: 3 }]]) { if (only && !name.includes(only)) continue; await save("預設鏡頭-" + name, filter, lot, false); }
+  for (const [name, filter, lot] of [["還不能蓋", 0, null], ["空地", 0, {}], ["紀念品店3級", 3, { kind: "gift", level: 3 }], ["小吃部3級", 3, { kind: "snack", level: 3 }], ["休息區3級", 3, { kind: "lounge", level: 3 }]]) { if (only && !name.includes(only)) continue; await save("預設鏡頭-" + name, filter, lot, false); await save("保證看得到-" + name, filter, lot, false, true); }
   ws.close();
 } catch (x) { console.error(x); bad = 1; }
 chrome.kill(); srv.close(); await zz(500); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5 }); } catch {} process.exit(bad);

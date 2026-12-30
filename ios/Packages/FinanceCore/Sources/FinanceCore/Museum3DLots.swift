@@ -1,6 +1,6 @@
 import Foundation
 
-/// 一間館後場的空地（世界座標）。位置和大小照草稿 lots.js 的 LOT，點擊和標籤都照這個。
+/// 一間館的空地（世界座標）。位置和大小照草稿 lots.js 的 LOT，點擊和標籤都照這個。
 public struct Museum3DLot: Equatable, Sendable {
     /// 第幾館。
     public let hall: Int
@@ -23,12 +23,14 @@ public enum Museum3DTap: Equatable, Sendable {
 }
 
 extension Museum3DPlan {
-    /// 空地在館裡的中心（x、z）和長寬：後場靠鏡頭那一半。過濾設備和館員在另一半。
-    static let lotMiddle = SIMD2<Float>(9.85, 3.1)
-    static let lotSize = SIMD2<Float>(3.8, 4.8)
+    /// 空地在館裡的中心（x、z）和長寬：跨在前場和後場中間那道矮牆的缺口上，預設鏡頭一打開就看得到。
+    /// 鏡頭保證看得到的那一塊（寬 16.4、高 12.5，中心 x -0.65、z -0.1）在地上是 x - z ≤ 11.05、x + z ≤ 11.88，
+    /// 整塊空地要在裡面。過濾設備和館員在後場離鏡頭遠的那一半。
+    static let lotMiddle = SIMD2<Float>(8.025, 0.2)
+    static let lotSize = SIMD2<Float>(2.85, 3.6)
     /// 圍欄多高、蓋好的多高（含招牌、遮棚）。
-    static let lotFence: Float = 0.7
-    static let lotRoof: Float = 1.8
+    static let lotFence: Float = 0.53
+    static let lotRoof: Float = 1.35
     /// 過濾設備最多疊到 filter/3。
     static let filterTop = 3
 
