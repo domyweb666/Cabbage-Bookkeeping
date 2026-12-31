@@ -1,4 +1,4 @@
-# Handoff: 經營成本四段全部做完，準備出 TestFlight 0.2.0（29）
+# Handoff: 經營成本四段全部做完，TestFlight 0.2.0（29）已上傳，等多米真機
 
 > 2026-12-31。分支 work/costs-1230。多米交代「一路做到完」「做完直接出 29 版到 TestFlight」，只到 TestFlight，送 App Store 審查要另外問。出版結果看這一節最下面。
 
@@ -13,6 +13,12 @@
 - 模擬：先顧開館的人第五間館 −5%～+7%，買得起就買的人最多慢 18%。
 - 草稿沒進版控，備份在 E:\白菜記帳\design\aquarium\museum-app-backup-0101\。Museum3D.bin 11.4 MB，12 MB 是我們自己在 Museum3DTests 設的門檻。
 - 測試檔拆成 MuseumCostsUITests、MuseumCostsLotsUITests、MuseumCostsStaffUITests，共用 MuseumCostsCase。截圖 470–562 在 design/costs-1230/。
+
+出版（2026-12-31）
+- work/costs-1230 快轉併進 main（cd4c8cd），上傳 run 52918278121 成功，手錶 app 有包進去；Apple 處理完沒有還沒看到。下一版 30 出版先問。
+- 全部測試 run 52879645088（085e6c7）：手錶、規則、水族館綠；其他 149 條全過，但收尾撞 4 小時上限被算取消，已把設施那幾份拆成第五組；記帳四條是模擬器卡住。
+- 新館紅一條是真的錯：大字時空地的標籤蓋住缸，點缸開到空地。改成館很擠時空地和設施的標籤不貼（9ee2349、cd4c8cd），補跑 run 52910362903 的 25 條全綠，含記帳那四條。改完沒有再跑一次全部測試。
+- 真機清單在 docs/TESTFLIGHT_CHECKLIST.md 的「0.2.0（29）起」那一節。
 
 知道但沒改的
 - 繁殖室的標籤會蓋住繁殖室，飼料間的標籤壓在自己的矮櫃上。
