@@ -137,8 +137,6 @@ struct MuseumLotPill: View {
         .fixedSize()
     }
 
-    }
-
     private var ink: Color {
         switch tag.look {
         case .can: Theme.onAccentSoft
