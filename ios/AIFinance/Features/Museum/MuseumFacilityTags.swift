@@ -57,29 +57,19 @@ struct MuseumFacilityTag: Identifiable, Equatable {
 /// 設施標籤的膠囊，樣子跟空地的 MuseumLotPill 同一套。
 struct MuseumFacilityPill: View {
     let tag: MuseumFacilityTag
-    /// 擠的時候只畫一個記號，名字留給讀螢幕念。
-    var isShort = false
 
     var body: some View {
-        Group {
-            if isShort {
-                Image(systemName: MuseumFacilityIcon.symbol(tag.facility))
-                    .font(Typo.caption.font.weight(.semibold))
-                    .dynamicTypeSize(...DynamicTypeSize.large)
-            } else {
-                HStack(spacing: Gap.tight) {
-                    Text(tag.title).font(Typo.subheadline.font.weight(tag.look == .void ? .medium : .semibold))
-                    if let extra = tag.extra {
-                        Text(extra)
-                            .font(Typo.footnote.font.weight(.medium).monospacedDigit())
-                            .foregroundStyle(Theme.secondaryText)
-                    }
-                }
+        HStack(spacing: Gap.tight) {
+            Text(tag.title).font(Typo.subheadline.font.weight(tag.look == .void ? .medium : .semibold))
+            if let extra = tag.extra {
+                Text(extra)
+                    .font(Typo.footnote.font.weight(.medium).monospacedDigit())
+                    .foregroundStyle(Theme.secondaryText)
             }
         }
         .foregroundStyle(ink)
-        .padding(.horizontal, isShort ? 7 : 10)
-        .padding(.vertical, isShort ? 1 : 3)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 3)
         .modifier(MuseumLifted(fill: fill, shape: .capsule))
         .fixedSize()
     }

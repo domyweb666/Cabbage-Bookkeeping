@@ -120,40 +120,23 @@ struct MuseumLotTag: Equatable {
 /// 空地標籤的膠囊，樣子跟缸位的 MuseumPill 同一套。
 struct MuseumLotPill: View {
     let tag: MuseumLotTag
-    /// 擠的時候只畫一個記號，名字留給讀螢幕念。
-    var isShort = false
 
     var body: some View {
-        Group {
-            if isShort {
-                Image(systemName: symbol)
-                    .font(Typo.caption.font.weight(.semibold))
-                    .dynamicTypeSize(...DynamicTypeSize.large)
-            } else {
-                HStack(spacing: Gap.tight) {
-                    Text(tag.title).font(Typo.subheadline.font.weight(tag.look == .void ? .medium : .semibold))
-                    if tag.look == .out {
-                        Text(Words.LotTags.out)
-                            .font(Typo.footnote.font.weight(.medium))
-                            .foregroundStyle(Theme.secondaryText)
-                    }
-                }
+        HStack(spacing: Gap.tight) {
+            Text(tag.title).font(Typo.subheadline.font.weight(tag.look == .void ? .medium : .semibold))
+            if tag.look == .out {
+                Text(Words.LotTags.out)
+                    .font(Typo.footnote.font.weight(.medium))
+                    .foregroundStyle(Theme.secondaryText)
             }
         }
         .foregroundStyle(ink)
-        .padding(.horizontal, isShort ? 7 : 10)
-        .padding(.vertical, isShort ? 1 : 3)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 3)
         .modifier(MuseumLifted(fill: fill, shape: .capsule))
         .fixedSize()
     }
 
-    private var symbol: String {
-        switch tag.look {
-        case .can: "plus"
-        case .void: "square.dashed"
-        case .open: "bag"
-        case .out: "shippingbox"
-        }
     }
 
     private var ink: Color {

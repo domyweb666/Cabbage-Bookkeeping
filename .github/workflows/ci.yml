@@ -121,7 +121,7 @@ jobs:
           path: ios/watch-*.log
           retention-days: 14
 
-  # 畫面測試分成哪幾份。平常四份同時跑；手動觸發時填了 tests，就只開一份跑那幾條。
+  # 畫面測試分成哪幾份。平常五份同時跑；手動觸發時填了 tests，就只開一份跑那幾條。
   plan:
     name: 畫面測試怎麼分
     runs-on: ubuntu-latest
@@ -137,7 +137,7 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
 
-          # 前三份點名，「其他」跑沒點名的全部，新增的測試檔不會漏掉。
+          # 前四份點名，「其他」跑沒點名的全部，新增的測試檔不會漏掉。
           groups = [
               ("記帳", "entry", ["AIFinanceUITests", "WeeklyBidUITests"]),
               ("水族館", "aquarium", [
@@ -146,6 +146,10 @@ jobs:
               ("新館", "museum", [
                   "EntryMaterialTests", "LedgerDayTests", "MuseumFinishTests", "MuseumFlowTests", "MuseumLooksTests",
                   "MuseumNeedsTests", "MuseumTodayTests", "RootTabsTests", "TankThemeTests",
+              ]),
+              ("設施", "costs", [
+                  "MuseumCostsLotsUITests", "MuseumCostsStaffUITests", "MuseumCostsUITests", "MuseumGlowUITests",
+                  "MuseumSampleTests", "MuseumSwapUITests", "MuseumTakeoverUITests",
               ]),
           ]
           only = [t.strip() for t in os.environ.get("TESTS", "").split(",") if t.strip()]
@@ -165,7 +169,7 @@ jobs:
           PY
 
   ios:
-    # 畫面測試一輪要 75 分鐘以上，拆四份同時跑，怎麼分看上面的 plan。
+    # 畫面測試一輪要 75 分鐘以上，拆五份同時跑，怎麼分看上面的 plan。
     name: iOS（${{ matrix.part }}）
     needs: plan
     runs-on: ${{ inputs.runner || 'macos-26' }}

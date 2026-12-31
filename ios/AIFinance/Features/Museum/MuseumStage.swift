@@ -190,7 +190,8 @@ struct MuseumStage: View {
 
     // MARK: 標籤
 
-    /// 字很大或手機很小時，館只剩窄窄一條，標籤寫全名會疊成一團，改寫短的。
+    /// 字很大或手機很小時，館只剩窄窄一條，標籤寫全名會疊成一團：
+    /// 缸的改寫短的，空地和設施的先不貼，不然會蓋住缸，點缸會開到空地。那兩種從「全部設施」進得去。
     private var isCrowded: Bool { home.zoom < Theme.Part.hallCrowdedZoom }
 
     private var labels: some View {
@@ -212,7 +213,7 @@ struct MuseumStage: View {
                 Button {
                     onLot(lotTag.hall)
                 } label: {
-                    MuseumLotPill(tag: lotTag, isShort: isCrowded)
+                    MuseumLotPill(tag: lotTag)
                         .frame(minWidth: Metric.touch, minHeight: Metric.touch)
                         .contentShape(Rectangle())
                 }
@@ -225,7 +226,7 @@ struct MuseumStage: View {
                 Button {
                     onFacility(tag.facility)
                 } label: {
-                    MuseumFacilityPill(tag: tag, isShort: isCrowded)
+                    MuseumFacilityPill(tag: tag)
                         .frame(minWidth: Metric.touch, minHeight: Metric.touch)
                         .contentShape(Rectangle())
                 }
@@ -240,13 +241,13 @@ struct MuseumStage: View {
 
     /// 眼前這一館空地的標籤。空地還不能用、正在搬缸的時候不貼。
     private var lotTag: MuseumLotTag? {
-        guard !tags.contains(where: { $0.look == .held || $0.look == .aim }) else { return nil }
+        guard !isCrowded, !tags.contains(where: { $0.look == .held || $0.look == .aim }) else { return nil }
         return MuseumLotTag.make(hall: aim.hall, state: state)
     }
 
     /// 眼前這一館設施的標籤。正在搬缸的時候不貼。
     private var facilityTags: [MuseumFacilityTag] {
-        guard !tags.contains(where: { $0.look == .held || $0.look == .aim }) else { return [] }
+        guard !isCrowded, !tags.contains(where: { $0.look == .held || $0.look == .aim }) else { return [] }
         return MuseumFacilityTag.all(hall: aim.hall, state: state, show: show)
     }
 
